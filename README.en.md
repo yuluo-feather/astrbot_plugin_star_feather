@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.11.0-f8a5c2" alt="v0.11.0"/>
+<img src="https://img.shields.io/badge/version-v0.11.1-f8a5c2" alt="v0.11.1"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -291,6 +291,10 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.11.1
+
+- Fixed a few known bugs.
+
 #### v0.11.0
 
 - Added: Feather Memory default enrollment — an eligible private reading starts remembering preferences after the one-time notice; disabling or clearing memory keeps old context from being read back
@@ -329,11 +333,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 - Fixed: a failed delivery no longer claims the reading was sent; the disclaimer is no longer skipped when the AI returns no reading or delivery falls back to plain text
 
-#### v0.9.3
-
-- Changed: card art resolves by trying the same file name with .png, .webp and .jpg in that order; PNG art dropped in place works without editing the manifest
-
-> Full per-version details for v0.9.2 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.9.3 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 

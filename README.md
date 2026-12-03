@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.11.0-f8a5c2" alt="v0.11.0"/>
+<img src="https://img.shields.io/badge/version-v0.11.1-f8a5c2" alt="v0.11.1"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -276,6 +276,10 @@
 
 ## 📜 更新记录
 
+#### v0.11.1
+
+- 修复了一些已知 bug
+
 #### v0.11.0
 
 - 新增：羽忆默认登记——符合条件的私聊占卜在首次提示后开始自动记住偏好；关闭或清空记忆后，旧内容不会再被读回
@@ -314,11 +318,7 @@
 
 - 修复：结果没发出去时不再提示「已发送」；AI 未返回解读或转纯文字补发时，免责声明不再漏发
 
-#### v0.9.3
-
-- 变更：素材加载按同名扩展名取第一个存在的（`.png` → `.webp` → `.jpg`），自备 PNG 素材无需改清单即可生效
-
-> 更早版本（v0.9.2 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
+> 更早版本（v0.9.3 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
 
 ---
 
