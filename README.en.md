@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.10.1-f8a5c2" alt="v0.10.1"/>
+<img src="https://img.shields.io/badge/version-v0.11.0-f8a5c2" alt="v0.11.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -291,6 +291,16 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.11.0
+
+- Added: Feather Memory default enrollment — an eligible private reading starts remembering preferences after the one-time notice; disabling or clearing memory keeps old context from being read back
+- Added: the observer now supports deep-linked tabs, keyboard switching and screen-reader semantics, with dialog focus and scroll behavior covered
+- Added: observer sections can retry in place after failures, and a failed host connection starts with empty data and recovers automatically
+- Changed: the tool entry's fixed closing line and the model's follow-up are now two separate messages
+- Changed: unified observer visuals, suit filtering in the card gallery, and entrance motion for pages, dialogs and preview
+- Fixed: better long-running stability; damaged rate-limit counters are treated as no record; far meteors no longer respawn after stop
+- Fixed: observer personas now show in Chinese, dark native controls and scrollbars are styled, and several list/preview interactions were corrected
+
 #### v0.10.1
 
 - Added: the observer view (WebUI) — today's readings, topic interpretations, all 78 cards with their meanings, the four spreads, and a preview workbench (draw locally, request the AI reading only on click; no quota, no cache writes, no messages)
@@ -323,11 +333,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 - Changed: card art resolves by trying the same file name with .png, .webp and .jpg in that order; PNG art dropped in place works without editing the manifest
 
-#### v0.9.2
-
-- Fixed: a corrupt daily-reading cache bucket is no longer treated as a hit — empty or structurally invalid content is regenerated and overwritten instead of silently delivering nothing
-
-> Full per-version details for v0.9.0 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.9.2 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 

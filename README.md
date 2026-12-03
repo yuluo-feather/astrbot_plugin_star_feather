@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.10.1-f8a5c2" alt="v0.10.1"/>
+<img src="https://img.shields.io/badge/version-v0.11.0-f8a5c2" alt="v0.11.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -276,6 +276,16 @@
 
 ## 📜 更新记录
 
+#### v0.11.0
+
+- 新增：羽忆默认登记——符合条件的私聊占卜在首次提示后开始自动记住偏好；关闭或清空记忆后，旧内容不会再被读回
+- 新增：观测台支持页签深链、键盘切换与读屏语义；弹窗焦点与滚动行为补齐
+- 新增：观测台各区域失败可原地重试，宿主连接异常时以空数据启动并自动恢复
+- 变更：工具入口的固定收尾句与模型补充回复改为两条独立消息
+- 变更：观测台视觉统一，牌意图鉴支持按花色筛选，页面切换与弹窗补入场动效
+- 修复：长期运行更稳定；限流计数损坏时按无记录处理；远景流星停止后不再补生成
+- 修复：观测台人设显示中文，深色控件与滚动条配色补齐，列表与预览的若干交互修复
+
 #### v0.10.1
 
 - 新增：插件观测台（WebUI 视图）——今日牌运浏览、各主题解读、78 张牌意图鉴、四种牌阵说明，以及占卜预览工作台（本地抽牌看牌义，AI 解读只在点击后请求，不消耗次数、不写缓存、不发送消息）
@@ -308,11 +318,7 @@
 
 - 变更：素材加载按同名扩展名取第一个存在的（`.png` → `.webp` → `.jpg`），自备 PNG 素材无需改清单即可生效
 
-#### v0.9.2
-
-- 修复：损坏的解读缓存不再被当成命中——内容为空或结构无效时按未命中重新生成并覆盖，避免用户收不到解读
-
-> 更早版本（v0.9.0 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
+> 更早版本（v0.9.2 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
 
 ---
 
