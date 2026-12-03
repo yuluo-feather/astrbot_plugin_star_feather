@@ -193,10 +193,15 @@ _mk_module("astrbot.api.event", AstrMessageEvent=AstrMessageEvent,
 _mk_module("astrbot.api.message_components", At=At, Image=Image,
            Node=Node, Nodes=Nodes, Plain=Plain)
 
-@pytest.fixture(autouse=True, scope="session")
-def _bind_test_logger():
-    """测试侧把框架 logger 桩注入门面；运行时代码默认仍是 no-op。"""
+@pytest.fixture(autouse=True)
+def _bind_test_logger(request):
+    """只在需要 caplog 的用例里注入框架 logger 桩；其余用例保持 no-op。"""
+    if "caplog" not in request.fixturenames:
+        yield
+        return
     from data.plugins.astrbot_plugin_star_feather.core import log as log_mod
 
+    original = log_mod.log._target
     log_mod.bind(_FRAMEWORK_LOGGER)
     yield
+    log_mod.log._target = original

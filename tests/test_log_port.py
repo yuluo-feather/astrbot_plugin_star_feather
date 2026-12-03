@@ -39,8 +39,8 @@ def _recorder(name: str):
     return logger, handler.records
 
 
-def test_default_target_is_noop_namespace(monkeypatch):
-    monkeypatch.setattr(log_mod.log, "_target", log_mod._NullLogger())
+def test_default_target_is_noop_namespace():
+    assert isinstance(log_mod.log._target, log_mod._NullLogger)
     assert log_mod.log.name == "star_feather"
 
 
@@ -106,6 +106,52 @@ def test_runtime_code_does_not_import_stdlib_logging():
                 for alias in node.names:
                     if alias.name == "logging" or alias.name.startswith("logging."):
                         hits.append(f"{path}:{node.lineno} import {alias.name}")
-            elif isinstance(node, ast.ImportFrom) and node.module == "logging":
+            elif isinstance(node, ast.ImportFrom) and (
+                node.module == "logging"
+                or (node.module or "").startswith("logging.")
+            ):
                 hits.append(f"{path}:{node.lineno} from logging import ...")
     assert not hits, "运行时代码不得使用 stdlib logging：" + "；".join(hits)
+
+def test_bind_failure_is_exposed(monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather.adapters import log as adapter_log
+
+    class FakeHost:
+        def __init__(self):
+            self.errors = []
+
+        def error(self, *args, **kwargs):
+            self.errors.append((args, kwargs))
+
+    def _fail(target):
+        raise RuntimeError("no bind")
+
+    fake = FakeHost()
+    monkeypatch.setattr(adapter_log, "bind", _fail)
+    monkeypatch.setattr(adapter_log, "host_logger", fake)
+    monkeypatch.setattr(adapter_log, "_BIND_ERROR", None)
+
+    adapter_log.bind_host_logger()
+
+    assert "no bind" in (adapter_log.bind_error() or "")
+    assert fake.errors
+
+
+def test_bind_failure_falls_back_to_stderr(monkeypatch, capsys):
+    from data.plugins.astrbot_plugin_star_feather.adapters import log as adapter_log
+
+    class BrokenHost:
+        def error(self, *args, **kwargs):
+            raise RuntimeError("host down")
+
+    def _fail(target):
+        raise RuntimeError("no bind")
+
+    monkeypatch.setattr(adapter_log, "bind", _fail)
+    monkeypatch.setattr(adapter_log, "host_logger", BrokenHost())
+    monkeypatch.setattr(adapter_log, "_BIND_ERROR", None)
+
+    adapter_log.bind_host_logger()
+
+    assert "no bind" in (adapter_log.bind_error() or "")
+    assert "host logger bind failed" in capsys.readouterr().err
