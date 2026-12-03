@@ -3,7 +3,9 @@
 核心层不再 import 框架日志；宿主在启动时把 logger 注入门面。这里守住三条：
 已导入的引用在注入后仍有效、注入不增删 handler、级别与异常栈不经二次加工。
 """
+import ast
 import logging
+import os
 
 import pytest
 from data.plugins.astrbot_plugin_star_feather.core import log as log_mod
@@ -37,7 +39,8 @@ def _recorder(name: str):
     return logger, handler.records
 
 
-def test_default_target_is_stdlib_namespace():
+def test_default_target_is_noop_namespace(monkeypatch):
+    monkeypatch.setattr(log_mod.log, "_target", log_mod._NullLogger())
     assert log_mod.log.name == "star_feather"
 
 
@@ -78,3 +81,31 @@ def test_bind_none_keeps_current_target():
     log_mod.log.warning("still here")
 
     assert len(records) == 1
+
+_RUNTIME_SKIP_DIRS = {"tests", "scripts", "tools", "__pycache__", ".git",
+                      ".ruff_cache", ".pytest_cache", ".mypy_cache"}
+
+
+def _runtime_sources():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for cur, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in _RUNTIME_SKIP_DIRS)
+        for name in sorted(files):
+            if name.endswith(".py"):
+                yield os.path.join(cur, name)
+
+
+def test_runtime_code_does_not_import_stdlib_logging():
+    """运行时代码只许经 adapters/log.py 用 astrbot.api.logger，不许碰 stdlib logging。"""
+    hits = []
+    for path in _runtime_sources():
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=path)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "logging" or alias.name.startswith("logging."):
+                        hits.append(f"{path}:{node.lineno} import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module == "logging":
+                hits.append(f"{path}:{node.lineno} from logging import ...")
+    assert not hits, "运行时代码不得使用 stdlib logging：" + "；".join(hits)

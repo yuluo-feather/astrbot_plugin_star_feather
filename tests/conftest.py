@@ -192,3 +192,11 @@ _mk_module("astrbot.api.event", AstrMessageEvent=AstrMessageEvent,
            MessageChain=MessageChain, filter=_Filter())
 _mk_module("astrbot.api.message_components", At=At, Image=Image,
            Node=Node, Nodes=Nodes, Plain=Plain)
+
+@pytest.fixture(autouse=True, scope="session")
+def _bind_test_logger():
+    """测试侧把框架 logger 桩注入门面；运行时代码默认仍是 no-op。"""
+    from data.plugins.astrbot_plugin_star_feather.core import log as log_mod
+
+    log_mod.bind(_FRAMEWORK_LOGGER)
+    yield

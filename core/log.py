@@ -1,17 +1,43 @@
-"""日志出口：中立门面，默认 stdlib，宿主可在启动时注入自己的 logger。
+"""日志出口：中立门面，默认 no-op，宿主可在启动时注入自己的 logger。
 
 调用点一律 `from ..core.log import log`，不再直接 import 框架日志。门面对象
 是稳定的：注入只换它委托的目标，已经持有的引用（`from ... import log`）继续有效。
 
 优先级：绑定了宿主 logger 就用宿主（AstrBot 侧由 adapters/log.py 注入
 `astrbot.api.logger`，仍落在 `astrbot.plugin.<插件名>` 路由）；没绑定或绑定失败
-就用 stdlib 的 `star_feather` logger——核心层不因为宿主缺席而不可导入。
+就用 no-op——核心层不依赖标准库 logging，也不会因为宿主缺席而不可导入。
 """
-import logging
 from typing import Any
 
-_DEFAULT = logging.getLogger("star_feather")
-_DEFAULT.addHandler(logging.NullHandler())
+
+class _NullLogger:
+    """没有宿主时的静默目标：不写任何地方，调用方无需判空。"""
+
+    name = "star_feather"
+
+    def debug(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def info(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def warning(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def error(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def exception(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def critical(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def __getattr__(self, name: str) -> Any:
+        """未知方法也保持静默，避免门面在绑定前因属性缺失而抛错。"""
+        def _noop(*args: Any, **kwargs: Any) -> None:
+            return None
+        return _noop
 
 
 class _LoggerProxy:
@@ -26,7 +52,7 @@ class _LoggerProxy:
         return getattr(self._target, name)
 
 
-log = _LoggerProxy(_DEFAULT)
+log = _LoggerProxy(_NullLogger())
 
 
 def bind(target: Any) -> None:

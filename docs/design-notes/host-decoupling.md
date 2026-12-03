@@ -28,17 +28,17 @@
 
 | 文件 | 动作 |
 |---|---|
-| `core/log.py` | 改为**稳定的门面对象**（`__getattr__` 委托给当前目标），默认 stdlib `getLogger("star_feather")` + `NullHandler`；`from core.log import log` 的引用在绑定后仍然有效 |
+| `core/log.py` | 改为**稳定的门面对象**（`__getattr__` 委托给当前目标），默认 no-op（不写任何地方）；`from core.log import log` 的引用在绑定后仍然有效 |
 | 新增 `adapters/log.py` | 解析并绑定宿主 logger；首选把 `astrbot.api.logger` 代理**注入**门面，不重发记录 |
-| `main.py` | 插件实例化最早处 `bind()`；未绑定或绑定失败时 stdlib 照常工作，插件加载不依赖它 |
+| `main.py` | 插件实例化最早处 `bind()`；未绑定或绑定失败时保持 no-op，插件加载不依赖它 |
 | `ai/hardening.py` · `services/render.py` · `render/store.py` | 改从 `core.log` 取 logger，删掉直连框架的 import |
 
 **接口契约（草案）**
 
 - **记录归属**：业务模块统一走 `star_feather` 门面；宿主侧仍落在 `astrbot.plugin.<插件名>`；一次调用只产生一条记录。
 - **首选注入，不重发**：`astrbot.api.logger` 是按调用模块名路由的代理，注入后 `levelno` / `args` / `exc_info` / `stack_info` 原样保留，调用位置不漂移；核心模块位于插件包内，路由与级别不变。
-- **若必须用 handler 转发**：只在适配器内实现；幂等（重复绑定不重复输出）；不增删宿主 logger 的 handler、不改写级别与异常参数；只走公开 logger 接口，不碰宿主内部 handler 或私有属性；绑定失败退回 stdlib。
-- **绑定顺序**：`main.py` 在第一次业务日志之前完成绑定；导入期不产生业务日志，绑定前万一有记录也只走 stdlib，不许抛。
+- **若必须用 handler 转发**：只在适配器内实现；幂等（重复绑定不重复输出）；不增删宿主 logger 的 handler、不改写级别与异常参数；只走公开 logger 接口，不碰宿主内部 handler 或私有属性；绑定失败保持 no-op。
+- **绑定顺序**：`main.py` 在第一次业务日志之前完成绑定；导入期不产生业务日志，绑定前万一有记录也静默丢弃，不许抛。
 
 **验收**
 
