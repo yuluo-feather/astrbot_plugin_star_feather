@@ -4,6 +4,8 @@
 结果如何呈现（分段 / 合并转发 / 免责声明）全部收敛于此。
 ——牌是占出来了，怎么端到你面前，本羽说了算。
 """
+from typing import Callable
+
 from astrbot.api import logger
 from astrbot.api.message_components import Image, Node, Nodes, Plain
 
@@ -99,9 +101,10 @@ class Deliverer:
         return caps.can_forward
 
     async def deliver(self, messenger: ResultMessenger, caps: DeliveryCapabilities,
-                      interp: str | None, img: str | None,
+                      interp: Interpretation | str | None, img: str | None,
                       formation: str, positions: list[str], picks: list[dict],
-                      plain_text, fail_note: str = "", preface: str = ""):
+                      plain_text: Callable[..., str], fail_note: str = "",
+                      preface: str = ""):
         """发送占卜结果。plain_text: callable(formation, positions, picks) -> str，
         生成无 AI 解读时的本地牌义兜底文案。
         preface: 牌面之后的独立前置行（正常路径是「牌灵的话」；亦承接洗牌提示

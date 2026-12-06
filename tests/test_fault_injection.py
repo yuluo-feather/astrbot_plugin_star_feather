@@ -21,12 +21,19 @@ import os
 import time
 import types
 import warnings
+from typing import TYPE_CHECKING
 
 import pytest
 from data.plugins.astrbot_plugin_star_feather.core.dailylines import pick_signature
 from data.plugins.astrbot_plugin_star_feather.core.dto import IncomingEvent
 from data.plugins.astrbot_plugin_star_feather.services import daily as daily_mod
 from stubs import PICK, FakeContext, make_interpreter
+
+if TYPE_CHECKING:
+    # 相对包名给 mypy 用；运行时仍走 AstrBot 包路径（tests/conftest.py 搭链）
+    from core.models import Interpretation
+else:
+    from data.plugins.astrbot_plugin_star_feather.core.models import Interpretation
 
 TODAY = time.strftime("%Y%m%d")
 UID = "u_fault"
@@ -665,8 +672,8 @@ class TestRenderAfterBothAI:
                 seen.append("spirit")
                 return "牌灵今天懒得开口"
 
-            async def interp_cached(self, *a, **kw):
-                return "【第1张·你的当下】一段解读。"
+            async def interp_cached(self, *a, **kw) -> Interpretation:
+                return Interpretation(text="【第1张·你的当下】一段解读。")
 
         class Interp:
             def new_budget(self):
@@ -674,9 +681,10 @@ class TestRenderAfterBothAI:
                 return AiBudget(120)
 
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 seen.append("interp")
-                return "【第1张·你的当下】一段解读。"
+                return Interpretation(text="【第1张·你的当下】一段解读。")
 
         class Renderer:
             async def card(self, formation, positions, picks):
@@ -871,15 +879,15 @@ class TestReadingContextFailureCleanup:
 
                 return _coro()
 
-            async def interp_cached(self, *args, **kwargs):
-                return "DAILY"
+            async def interp_cached(self, *args, **kwargs) -> Interpretation:
+                return Interpretation(text="DAILY")
 
         class Interp:
             def new_budget(self):
                 return None
 
-            async def interpret(self, *args, **kwargs):
-                return "解读"
+            async def interpret(self, *args, **kwargs) -> Interpretation:
+                return Interpretation(text="解读")
 
         class Reader:
             async def load_context(self, uid, scope):

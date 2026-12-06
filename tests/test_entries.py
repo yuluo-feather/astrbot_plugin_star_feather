@@ -6,6 +6,7 @@
 import asyncio
 import datetime
 import types
+from typing import TYPE_CHECKING
 
 import pytest
 from data.plugins.astrbot_plugin_star_feather.adapters.astrbot_io import messenger_for
@@ -29,6 +30,12 @@ from data.plugins.astrbot_plugin_star_feather.services.reading import (
     ReadingService,
 )
 from stubs import PICK
+
+if TYPE_CHECKING:
+    # 相对包名给 mypy 用；运行时仍走 AstrBot 包路径（tests/conftest.py 搭链）
+    from core.models import Interpretation
+else:
+    from data.plugins.astrbot_plugin_star_feather.core.models import Interpretation
 
 
 def _settings(**over):
@@ -55,7 +62,8 @@ class FakeMessenger:
 
 
 class FakeDaily:
-    def __init__(self, cached=None, spirit="sig", interp=None):
+    def __init__(self, cached: tuple | None = None, spirit: str = "sig",
+                 interp: Interpretation | None = None) -> None:
         self.cached = cached
         self.spirit = spirit
         self.interp = interp
@@ -70,12 +78,13 @@ class FakeDaily:
         return self.spirit
 
     async def interp_cached(self, umo, uid, formation, positions, picks, clean,
-                            persona_eff=None, budget=None, *, today=None):
-        return self.interp if self.interp is not None else f"DAILY:{clean}"
+                            persona_eff=None, budget=None, *,
+                            today=None) -> Interpretation:
+        return self.interp if self.interp is not None else Interpretation(text=f"DAILY:{clean}")
 
 
 class FakeInterpreter:
-    def __init__(self, text="AI", capture=None):
+    def __init__(self, text: str = "AI", capture: dict | None = None) -> None:
         self.text = text
         self.capture = capture
 
@@ -84,11 +93,12 @@ class FakeInterpreter:
         return AiBudget(120)
 
     async def interpret(self, umo, formation, positions, picks, user_input, detail,
-                        persona_eff=None, budget=None):
+                        persona_eff=None, budget=None,
+                        memory_context=None) -> Interpretation:
         if self.capture is not None:
             self.capture.update(umo=umo, user_input=user_input, detail=detail,
                                 persona_eff=persona_eff, budget=budget)
-        return self.text
+        return Interpretation(text=self.text)
 
 
 class FakeRenderer:
@@ -244,9 +254,10 @@ class TestDailyDateContext:
                 return "sig"
 
             async def interp_cached(self, umo, uid, formation, positions, picks, clean,
-                                    persona_eff=None, budget=None, *, today=None):
+                                    persona_eff=None, budget=None, *,
+                                    today=None) -> Interpretation:
                 seen["interp"] = today
-                return "DAILY"
+                return Interpretation(text="DAILY")
 
         renderer = FakeRenderer(daily_image="poster.jpg")
         svc = ReadingService(settings=_settings(), clock=Clock(now_fn=now_fn),
@@ -298,8 +309,8 @@ class TestDailyDateContext:
             async def spirit_line(self, *a, **kw):
                 return "牌灵的一句话"
 
-            async def interpret(self, *a, **kw):
-                return "【第1张·你的当下】一段解读。"
+            async def interpret(self, *a, **kw) -> Interpretation:
+                return Interpretation(text="【第1张·你的当下】一段解读。")
 
         kv = KV()
         clock = Clock(now_fn=now_fn)
@@ -342,12 +353,14 @@ class TestRunReading:
 
         class Interp(FakeInterpreter):
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 seen["interpret"] = budget
-                return "AI"
+                return Interpretation(text="AI")
 
         reading, _ = self._run(_service(daily=Daily(), interpreter=Interp()))
-        assert reading.interpretation == "AI"
+        assert reading.interpretation is not None
+        assert reading.interpretation.text == "AI"
         assert seen["spirit"] is not None
         assert seen["spirit"] is seen["interpret"]
 
@@ -365,13 +378,16 @@ class TestRunReading:
 
         class Interp(FakeInterpreter):
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 interpret_started.set()
                 await asyncio.wait_for(spirit_started.wait(), timeout=1)
-                return "AI"
+                return Interpretation(text="AI")
 
         reading, _ = self._run(_service(daily=Daily(), interpreter=Interp()))
-        assert reading.spirit == "sig" and reading.interpretation == "AI"
+        assert reading.spirit == "sig"
+        assert reading.interpretation is not None
+        assert reading.interpretation.text == "AI"
 
     def test_parallel_stages_switch_serializes(self):
         """ai.parallel_stages=false：牌灵的话跑完才开解读。"""
@@ -387,9 +403,10 @@ class TestRunReading:
 
         class Interp(FakeInterpreter):
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 order.append("interp-start")
-                return "AI"
+                return Interpretation(text="AI")
 
         svc = _service(daily=Daily(), interpreter=Interp(),
                        settings=_settings(ai={"parallel_stages": False}))
@@ -413,7 +430,8 @@ class TestRunReading:
 
         class Interp(FakeInterpreter):
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 await spirit_started.wait()
                 raise RuntimeError("解读炸了")
 
@@ -435,7 +453,8 @@ class TestRunReading:
         reading = asyncio.run(svc.run(prepared, ReadingContext("u1", "umo", FakeMessenger()),
                                       question="今日运势"))
         assert renderer.daily_cards == []
-        assert reading.interpretation == "DAILY:今日运势"
+        assert reading.interpretation is not None
+        assert reading.interpretation.text == "DAILY:今日运势"
 
     def test_persona_resolved_once_for_spirit_and_reading(self, monkeypatch):
         """random 时牌灵的话与解读正文必须同一人格：一次占卜只掷一次骰子。"""
@@ -458,9 +477,10 @@ class TestRunReading:
 
         class Interp(FakeInterpreter):
             async def interpret(self, umo, formation, positions, picks, user_input,
-                                detail, persona_eff=None, budget=None):
+                                detail, persona_eff=None, budget=None,
+                                memory_context=None) -> Interpretation:
                 seen["interpret"] = persona_eff
-                return "AI"
+                return Interpretation(text="AI")
 
         self._run(_service(daily=Daily(), interpreter=Interp()))
         assert seen["calls"] == 1
@@ -470,14 +490,16 @@ class TestRunReading:
         reading, messenger = self._run(
             _service(daily=FakeDaily(spirit="sig"), interpreter=FakeInterpreter("AI")))
         assert reading.spirit == "sig"
-        assert reading.interpretation == "AI"
+        assert reading.interpretation is not None
+        assert reading.interpretation.text == "AI"
 
     def test_daily_branch_uses_cache(self):
         reading, _ = self._run(
             _service(daily=FakeDaily(cached=("羽签", ["你的当下"], [PICK]), spirit="sig"),
                      interpreter=FakeInterpreter("AI")),
             question="今日运势", request=build_request("daily", "今日运势"))
-        assert reading.interpretation == "DAILY:今日运势"
+        assert reading.interpretation is not None
+        assert reading.interpretation.text == "DAILY:今日运势"
 
     def test_empty_question_uses_fallback(self):
         capture = {}

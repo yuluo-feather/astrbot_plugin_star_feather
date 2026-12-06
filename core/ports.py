@@ -5,6 +5,8 @@ adapters/astrbot_io.py；测试可以直接给 fake。
 """
 from typing import Any, Protocol, runtime_checkable
 
+from .models import Interpretation
+
 
 @runtime_checkable
 class Clock(Protocol):
@@ -64,3 +66,33 @@ class MemoryContextReader(Protocol):
 
     async def load_context(self, user_key: str,
                            conversation_scope: str) -> str | None: ...
+
+
+@runtime_checkable
+class InterpreterPort(Protocol):
+    """AI 解读端口：开一笔预算，产出结构化解读；失败回 None。"""
+
+    def new_budget(self) -> Any: ...
+
+    async def interpret(self, umo: str | None, formation: str, positions: list[str],
+                        picks: list[Any], user_input: str, detail: str,
+                        persona_eff: str | None = None, budget: Any = None,
+                        memory_context: str | None = None) -> Interpretation | None: ...
+
+
+@runtime_checkable
+class DailyPort(Protocol):
+    """每日牌运端口：固定抽牌、牌灵的话与按主题缓存的解读。"""
+
+    async def pick_cached(self, uid: str,
+                          today: str | None = None) -> tuple | None: ...
+
+    async def spirit_cached(self, umo: str | None, uid: str, picks: list[Any],
+                            topic: str, persona_eff: str | None,
+                            budget: Any = None, *,
+                            today: str | None = None) -> str: ...
+
+    async def interp_cached(self, umo: str | None, uid: str, formation: str,
+                            positions: list[str], picks: list[Any], clean: str,
+                            persona_eff: str | None = None, budget: Any = None, *,
+                            today: str | None = None) -> Interpretation | None: ...

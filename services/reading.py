@@ -25,7 +25,13 @@ from ..core.models import (
     Reading,
     ReadingRequest,
 )
-from ..core.ports import MemoryContextReader, Messenger, Rng
+from ..core.ports import (
+    DailyPort,
+    InterpreterPort,
+    MemoryContextReader,
+    Messenger,
+    Rng,
+)
 from ..core.settings import Settings
 from ..core.texts import RESULT_EPILOGUE, SHUFFLE_LINES
 
@@ -61,7 +67,8 @@ class PreparedReading:
 class ReadingService:
     """三入口共用的占卜流水线。"""
 
-    def __init__(self, *, settings: Settings, clock, daily, interpreter, renderer,
+    def __init__(self, *, settings: Settings, clock, daily: DailyPort,
+                 interpreter: InterpreterPort, renderer,
                  rng: Rng | None = None,
                  memory_reader: MemoryContextReader | None = None):
         self.settings = settings
