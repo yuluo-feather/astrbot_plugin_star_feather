@@ -20,6 +20,7 @@ from ..core.intent import norm_topic
 from ..core.log import log
 from ..core.models import (
     KIND_DAILY,
+    Interpretation,
     Pick,
     Reading,
     ReadingRequest,
@@ -179,7 +180,7 @@ class ReadingService:
     async def interpret(self, umo: str | None, formation: str, positions: list[str],
                         picks: list[Pick], user_input: str,
                         persona_eff: str | None = None, budget=None,
-                        memory_context: str | None = None) -> str | None:
+                        memory_context: str | None = None) -> Interpretation | None:
         """AI 结构化解读：牌面详情在这里格式化，解释器保持对塔罗结构零依赖。"""
         detail = render_detail(positions, picks)
         if memory_context is None:
