@@ -10,8 +10,10 @@ import asyncio
 import hashlib
 import json
 import os
+import threading
 import time
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,6 +32,7 @@ from ..core.memory_contracts import (
 
 EVENT_RETENTION_SECONDS = 7 * 24 * 3600
 SWEEP_INTERVAL_SECONDS = 3600
+_WARNED_MAX = 4096
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,8 @@ class MemoryFeed:
         self.version = str(version)
         self.root = Path(root) if root is not None else self._default_root()
         self._last_sweep = 0.0
-        self._warned: set[str] = set()
+        self._warned: OrderedDict[str, None] = OrderedDict()
+        self._warned_lock = threading.Lock()
 
     @staticmethod
     def _default_root() -> Path:
@@ -295,7 +299,11 @@ class MemoryFeed:
                 continue
 
     def _warn_once(self, key: str, message: str) -> None:
-        if key in self._warned:
-            return
-        self._warned.add(key)
+        with self._warned_lock:
+            if key in self._warned:
+                self._warned.move_to_end(key)
+                return
+            self._warned[key] = None
+            while len(self._warned) > _WARNED_MAX:
+                self._warned.popitem(last=False)
         log.warning(message)

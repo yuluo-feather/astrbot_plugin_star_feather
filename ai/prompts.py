@@ -98,9 +98,13 @@ def _memory_block(memory_context: str | None) -> str:
     text = (memory_context or "").strip()
     if not text:
         return ""
-    text = (text.replace(_MEMORY_FENCE_START, "")
-                .replace(_MEMORY_FENCE_END, "")
-                .strip())[:600]
+    # 与用户问题/牌灵主题同口径：循环到不动点，防止嵌套片段删掉一层后重新拼出标记。
+    while True:
+        cleaned = text.replace(_MEMORY_FENCE_START, "").replace(_MEMORY_FENCE_END, "")
+        if cleaned == text:
+            break
+        text = cleaned
+    text = text.strip()[:600]
     if not text:
         return ""
     return (

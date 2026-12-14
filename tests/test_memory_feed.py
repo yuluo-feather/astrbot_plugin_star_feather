@@ -395,6 +395,16 @@ def test_classifier_only_returns_fixed_enum():
     assert classify_topic("工作压力") in ("工作", "")
 
 
+def test_warn_once_cache_is_bounded(tmp_path, monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather.adapters import memory_feed as module
+
+    monkeypatch.setattr(module, "_WARNED_MAX", 3)
+    feed = MemoryFeed("0.10.1", root=tmp_path)
+    for index in range(5):
+        feed._warn_once(f"k{index}", f"m{index}")
+    assert list(feed._warned) == ["k2", "k3", "k4"]
+
+
 def test_memory_block_is_added_only_when_present():
     plain = build_reading_prompt("工作压力", "羽签", "牌面详情")
     assert "用户记忆开始" not in plain

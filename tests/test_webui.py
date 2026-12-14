@@ -267,6 +267,58 @@ def test_card_image_rejects_unknown_card():
         ui.card_image("not-a-card")
 
 
+def test_card_image_async_offloads_and_dedupes(monkeypatch):
+    import time
+
+    _, ui = _make({})
+    card_id = PICK["card"]["id"]
+    calls = []
+    finished = False
+
+    def slow_card_image(card_id_arg, upright=True, width=180):
+        nonlocal finished
+        calls.append((card_id_arg, upright, width))
+        time.sleep(0.06)
+        finished = True
+        return {"mime": "image/webp", "width": width, "height": 1, "base64": ""}
+
+    monkeypatch.setattr(ui, "card_image", slow_card_image)
+
+    async def probe():
+        await asyncio.sleep(0.01)
+        assert finished is False, "缩略图生成阻塞了事件循环"
+
+    async def run():
+        first, second, _ = await asyncio.gather(
+            ui.card_image_async(card_id, True, 120),
+            ui.card_image_async(card_id, True, 120),
+            probe(),
+        )
+        return first, second
+
+    first, second = asyncio.run(run())
+    assert first is second
+    assert calls == [(card_id, True, 120)]
+
+
+def test_card_image_handler_awaits_async_path(monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather.app import webui as webui_module
+
+    _, ui = _make({})
+    seen = {}
+
+    async def fake_async(card_id, upright=True, width=180):
+        seen.update(card_id=card_id, upright=upright, width=width)
+        return {"mime": "image/webp"}
+
+    monkeypatch.setattr(ui, "card_image_async", fake_async)
+    monkeypatch.setattr(webui_module, "query_params",
+                        lambda: {"id": PICK["card"]["id"], "upright": "0", "w": "120"})
+    result = asyncio.run(ui.h_card_image())
+    assert result == {"mime": "image/webp"}
+    assert seen == {"card_id": PICK["card"]["id"], "upright": False, "width": 120}
+
+
 class _Host:
     def __init__(self):
         self.routes = []

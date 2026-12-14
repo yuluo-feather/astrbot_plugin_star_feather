@@ -198,6 +198,22 @@ class TestBuildRequest:
         assert build_request("daily", "今天运势").topic_key == "（今日牌运）"
         assert build_request("daily", "今天财运怎么样").topic_key == "今天财运怎么样"
 
+    def test_long_topic_key_is_bounded_and_stable(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import (
+            TOPIC_KEY_MAX_LEN,
+            build_request,
+            norm_topic,
+        )
+        long_question = "工作" + "烦恼" * 3000
+        req = build_request("daily", long_question, daily_enabled=True)
+        assert req.question == long_question
+        assert len(req.topic_key) <= TOPIC_KEY_MAX_LEN + 16
+        assert req.topic_key.startswith("工作")
+        assert req.topic_key == build_request("daily", long_question,
+                                               daily_enabled=True).topic_key
+        assert req.topic_key != norm_topic(long_question + "再想想")
+        assert norm_topic("今天运势") == "（今日牌运）"
+
 
 class TestToolFormationHintAliases:
     def test_classic_alias_is_accepted_from_tool(self):

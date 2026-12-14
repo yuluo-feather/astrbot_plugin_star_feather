@@ -12,6 +12,7 @@ import asyncio
 import base64
 import io
 import random
+import threading
 from collections import OrderedDict
 from typing import TypedDict
 
@@ -25,6 +26,7 @@ from ..core.settings import STRUCTURE_CHECK_STRICT
 from ..core.spreads import FORMATIONS
 from ..core.tarot_data import TAROT_CARDS
 from ..render.assets import asset_path_by_id, card_back_path
+from ..services.singleflight import SingleFlight
 
 PLUGIN_NAME = "astrbot_plugin_star_feather"
 _CARDS_BY_ID = {c["id"]: c for c in TAROT_CARDS}
@@ -85,6 +87,8 @@ class WebUI:
         self.clock = clock
         self.version = version
         self._thumbs: OrderedDict[tuple, dict] = OrderedDict()
+        self._thumbs_lock = threading.Lock()
+        self._thumb_flight = SingleFlight()
 
     def register(self, context) -> bool:
         """把接口挂到宿主；老版本 AstrBot 没有这个能力时静默跳过。"""
@@ -349,24 +353,37 @@ class WebUI:
             "summary": interp.summary,
         }
 
-    def card_image(self, card_id: str, upright: bool = True, width: int = 180) -> dict:
-        """牌面缩略图（WebP base64）；同一尺寸只编码一次。`__back__` 返回牌背。"""
+    def _thumb_key(self, card_id: str, upright: bool, width: int) -> tuple:
         is_back = card_id == _CARD_BACK_ID
         if not is_back and card_id not in _CARDS_BY_ID:
             raise FileNotFoundError(f"没有这张牌: {card_id!r}")
         if is_back:
             upright = True  # 牌背不随正逆位旋转
         width = max(60, min(int(width or 180), _MAX_WIDTH))
-        key = (card_id, bool(upright), width)
-        cached = self._thumbs.get(key)
-        if cached is not None:
-            self._thumbs.move_to_end(key)
+        return card_id, bool(upright), width
+
+    def _thumb_cached(self, key: tuple) -> dict | None:
+        with self._thumbs_lock:
+            cached = self._thumbs.get(key)
+            if cached is not None:
+                self._thumbs.move_to_end(key)
             return cached
-        path = card_back_path() if is_back else asset_path_by_id(card_id)
+
+    def card_image(self, card_id: str, upright: bool = True, width: int = 180) -> dict:
+        """牌面缩略图（WebP base64）；同一尺寸只编码一次。`__back__` 返回牌背。
+
+        同步实现供直接调用与测试；HTTP 入口走 card_image_async（线程池 + 同键去重）。
+        """
+        key = self._thumb_key(card_id, upright, width)
+        cached = self._thumb_cached(key)
+        if cached is not None:
+            return cached
+        path = card_back_path() if key[0] == _CARD_BACK_ID else asset_path_by_id(key[0])
         with Image.open(path) as src:
             img = src.convert("RGBA")
-        if not upright:
+        if not key[1]:
             img = img.rotate(180)
+        width = key[2]
         height = max(1, round(img.height * width / img.width))
         img = img.resize((width, height), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
@@ -378,10 +395,29 @@ class WebUI:
             # 别叫 data：bridge 会把响应里顶层的 data 当成 {status, data} 包装拆掉
             "base64": base64.b64encode(buf.getvalue()).decode("ascii"),
         }
-        self._thumbs[key] = payload
-        while len(self._thumbs) > _THUMB_CACHE_MAX:
-            self._thumbs.popitem(last=False)
+        with self._thumbs_lock:
+            existing = self._thumbs.get(key)
+            if existing is not None:
+                self._thumbs.move_to_end(key)
+                return existing
+            self._thumbs[key] = payload
+            while len(self._thumbs) > _THUMB_CACHE_MAX:
+                self._thumbs.popitem(last=False)
         return payload
+
+    async def card_image_async(self, card_id: str, upright: bool = True,
+                               width: int = 180) -> dict:
+        """HTTP 路径：解码/编码放线程池，同键并发只生成一次，不阻塞事件循环。"""
+        key = self._thumb_key(card_id, upright, width)
+        cached = self._thumb_cached(key)
+        if cached is not None:
+            return cached
+        norm_upright, norm_width = key[1], key[2]
+        return await self._thumb_flight.run(
+            key,
+            lambda: asyncio.to_thread(
+                self.card_image, card_id, norm_upright, norm_width),
+        )
 
     # ---- HTTP 入口（薄壳，参数解析只在这里） ----
 
@@ -446,7 +482,7 @@ class WebUI:
         except (TypeError, ValueError):
             width = 180
         try:
-            return self.card_image(card_id, upright, width)
+            return await self.card_image_async(card_id, upright, width)
         except FileNotFoundError as e:
             return {"status": "error", "message": str(e)}, 404
 

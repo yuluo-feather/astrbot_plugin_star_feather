@@ -45,18 +45,23 @@ def _cfg_get(config: dict[str, Any] | None, group: str, key: str, default: Any) 
 def _cfg_int(config: dict[str, Any] | None, group: str, key: str, default: int, floor: int | None = None) -> int:
     """int 配置读取：非数字回 default；floor 给定时强制下限（如超时下限 5 秒）。
 
-    数字读取目前只有 int 一种形态（float 配置无需求），不做泛型抽象——
-    以后真需要 float 再加回来，YAGNI。
+    非整数浮点与 -0.0 都按坏值回 default：int(0.5) 会被截成 0，而 0 在多项配置里
+    表示「关闭 / 不限制」，静默截断等于把保护关掉。整数值浮点（如 0.0）照常接受。
     """
     raw = _cfg_get(config, group, key, default)
     if isinstance(raw, bool):
         # 布尔不是数字：True 当 1 用等于把配置错误悄悄变成有效值
+        return default
+    if isinstance(raw, float) and not raw.is_integer():
         return default
     try:
         value = int(raw)
     except (TypeError, ValueError, OverflowError):
         # OverflowError：YAML 的 .inf / -.inf 能过 float，却在 int() 处炸；
         # 这里必须兜住，否则 Settings 构造失败会带走整个插件加载
+        return default
+    if value == 0 and _is_negative_number(raw):
+        # -0.0 / "-0"：带负号的零不是「显式关闭」
         return default
     return max(floor, value) if floor is not None else value
 

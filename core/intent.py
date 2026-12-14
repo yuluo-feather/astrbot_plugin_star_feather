@@ -15,6 +15,7 @@
 3. 其余 → kind=spread，规则选阵；规则没有信号时，自然语言入口可采纳模型给的
    formation（枚举外一律忽略，回落默认阵）。命令入口不采纳模型输入，保持可预测。
 """
+import hashlib
 import re
 
 from .models import (
@@ -29,6 +30,8 @@ from .spreads import FORMATIONS
 
 DEFAULT_FORMATION = "羽时三刻"
 _GENERIC_TOPIC = "（今日牌运）"
+TOPIC_KEY_MAX_LEN = 200
+_TOPIC_HASH_LEN = 12
 
 
 # ---- 语义关键词 → 牌阵（权重累计）----
@@ -190,11 +193,20 @@ _GENERIC_ONLY_NOISE_RE = re.compile(
 )
 
 
+def _bounded_topic(raw: str) -> str:
+    """主题分桶键封顶：超长原文截断后附内容哈希，既不撑大 KV 键也不丢区分度。"""
+    if len(raw) <= TOPIC_KEY_MAX_LEN:
+        return raw
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:_TOPIC_HASH_LEN]
+    return f"{raw[:TOPIC_KEY_MAX_LEN]}#{digest}"
+
+
 def norm_topic(clean: str) -> str:
     """解读缓存的主题指纹：具体问题按清洗后原文；纯泛问统一为当日牌运。
 
     泛问措辞（「看看今天的运势」「每日一签」）当天共享同一段解读，防止反复问刷新版本；
     带具体诉求的一律按原句分桶（「今天财运怎么样」与「今天财运如何」是两个桶）。
+    超长问题只保留截断前缀加内容哈希，避免整段原文随分桶键写进 KV 与观测台接口。
 
     泛问的判据是「去掉时间/运势/签文/泛问句式/口语词后一个字都不剩」——不能简单用
     「不含 TOPIC_WORDS 即泛问」，「今天运势如何，我该不该表白」会被塞进通用桶、
@@ -204,12 +216,14 @@ def norm_topic(clean: str) -> str:
         clean: 已清洗的问题主体。
 
     Returns:
-        主题分桶键；纯泛问返回 _GENERIC_TOPIC。
+        主题分桶键；纯泛问返回 _GENERIC_TOPIC；超长主题截断后附哈希。
     """
     raw = (clean or "").strip().lower()
     if not raw or any(w in raw for w in TOPIC_WORDS):
-        return raw or _GENERIC_TOPIC
-    return _GENERIC_TOPIC if not _GENERIC_ONLY_NOISE_RE.sub("", raw) else raw
+        return _bounded_topic(raw) if raw else _GENERIC_TOPIC
+    if not _GENERIC_ONLY_NOISE_RE.sub("", raw):
+        return _GENERIC_TOPIC
+    return _bounded_topic(raw)
 
 
 # ---- 帮助判定 ----

@@ -1,6 +1,6 @@
 """羽忆共享文件契约 v1 的核心模型：不 import astrbot。
 
-字段与失败语义见 `D:/astrbot/workspaces/project_feather_memory/.../docs/contracts_v1.md`；
+字段与失败语义见羽忆插件仓库的 `docs/contracts_v1.md`（跨插件契约 v1）；
 本文件只保留星羽核心需要产生 / 读取的那部分。
 """
 from __future__ import annotations

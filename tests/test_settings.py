@@ -161,6 +161,25 @@ class TestParsedSettings:
         assert parse({"ai": {"max_concurrency": -3}}).ai.max_concurrency == 2
         assert parse({"ai": {"all_providers_fallback": True}}).ai.all_providers_fallback is True
 
+    def test_fractional_int_values_fall_back_to_defaults(self):
+        """0.5 这类小数不能被 int() 截成 0，把超时/截断/并发保护静默关掉。"""
+        from data.plugins.astrbot_plugin_star_feather.core.settings import (
+            DEFAULT_AI_MAX_CONCURRENCY,
+            DEFAULT_AI_TIMEOUT,
+            DEFAULT_QUESTION_MAX_LEN,
+        )
+        assert parse({"ai": {"question_max_len": 0.5}}).ai.question_max_len == DEFAULT_QUESTION_MAX_LEN
+        assert parse({"ai": {"question_max_len": -0.0}}).ai.question_max_len == DEFAULT_QUESTION_MAX_LEN
+        assert parse({"ai": {"ai_timeout": 0.5}}).ai.timeout == DEFAULT_AI_TIMEOUT
+        assert parse({"ai": {"ai_timeout": -0.5}}).ai.timeout == DEFAULT_AI_TIMEOUT
+        assert parse({"ai": {"ai_timeout": -0.0}}).ai.timeout == DEFAULT_AI_TIMEOUT
+        assert parse({"ai": {"max_concurrency": 0.5}}).ai.max_concurrency == DEFAULT_AI_MAX_CONCURRENCY
+        assert parse({"ai": {"max_concurrency": -0.5}}).ai.max_concurrency == DEFAULT_AI_MAX_CONCURRENCY
+        # 明确的整数与 0.0 仍按原语义生效
+        assert parse({"ai": {"ai_timeout": 0.0}}).ai.timeout == 0
+        assert parse({"ai": {"max_concurrency": 0.0}}).ai.max_concurrency == 0
+        assert parse({"ai": {"question_max_len": 0.0}}).ai.question_max_len == 0
+
     def test_negative_cooldown_and_limit_values_fall_back_to_defaults(self):
         """负数不是「另一种关闭」：只有显式 0 才关闭，负数回默认值。"""
         from data.plugins.astrbot_plugin_star_feather.core.settings import (
