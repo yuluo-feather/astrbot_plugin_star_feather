@@ -9,7 +9,7 @@
 |---|---|
 | `cases.json` | 固定 10 条用例 E01–E10（牌阵、牌面、正逆位、问题、标签） |
 | `round1_report.md` / `round1_scores.json` | 轮 1 报告与解盲后逐题 7 维评分（baseline `b01bce0` vs 候选 `b8c1693`） |
-| `round2_report.md` / `round2_scores.json` | 轮 2 报告与解盲后评分（baseline `b01bce0` vs 候选 `51a7ca8`） |
+| `round2_report.md` / `round2_scores.json` / `round2_outputs_raw.json` | 轮 2 报告、解盲后评分与 E04 重试原始记录（baseline `b01bce0` vs 候选 `51a7ca8`） |
 | `round3_report.md` / `round3_scores.json` | 轮 3 阶段 2 报告与解盲后评分（baseline `3deee4b` vs 候选 `cefe97b`） |
 | `round3_prompts.json` | 轮 3 的 baseline/candidate 提示词、素材与 SHA256、模型/版本元数据 |
 | `round3_outputs_raw.json` | 轮 3 的 20 次模型原始输出、provider usage、耗时与 E04 重试记录 |
