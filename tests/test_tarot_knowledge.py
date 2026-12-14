@@ -1,0 +1,221 @@
+"""阶段 1 牌义知识层单测：schema、辅助边界、版本指纹、素材组装与提示词规则。"""
+import copy
+
+from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
+    PROMPT_RULE_VERSION,
+    READING_PROMPT_V,
+    build_reading_prompt,
+    compose_reading_prompt_version,
+    prompt_rule_fingerprint,
+)
+from data.plugins.astrbot_plugin_star_feather.core import draw as draw_mod
+from data.plugins.astrbot_plugin_star_feather.core.draw import render_detail
+from data.plugins.astrbot_plugin_star_feather.core.spreads import (
+    FORMATIONS,
+    POSITION_BASE,
+    SPREAD_CONTEXT,
+    SPREAD_SCENARIOS,
+    SPREAD_VERSION,
+    spread_fingerprint,
+)
+from data.plugins.astrbot_plugin_star_feather.core.tarot_data import (
+    TAROT_CARDS,
+    meaning_text,
+)
+from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+    CARD_KNOWLEDGE,
+    CORE_MAX_LEN,
+    COURT_INFO,
+    FACET_DOMAINS,
+    FACET_MAX_LEN,
+    IMAGERY_ITEM_MAX_LEN,
+    IMAGERY_MAX_ITEMS,
+    KNOWLEDGE_VERSION,
+    NUMBER_INFO,
+    REVERSED_ENERGY_REVIEWS,
+    REVERSED_ENERGY_TYPES,
+    SUIT_INFO,
+    knowledge_fingerprint,
+)
+
+CARDS_BY_ID = {c["id"]: c for c in TAROT_CARDS}
+MAJORS = [c for c in TAROT_CARDS if c["suit"] == "major"]
+
+
+def _reverse_keys(value):
+    if isinstance(value, dict):
+        return {key: _reverse_keys(value[key]) for key in reversed(list(value.keys()))}
+    if isinstance(value, list):
+        return [_reverse_keys(item) for item in value]
+    return value
+
+
+def test_stage1_covers_all_major_arcana_with_correct_semantics():
+    assert len(MAJORS) == 22
+    assert set(CARD_KNOWLEDGE) == {card["id"] for card in MAJORS}
+    for card in MAJORS:
+        item = CARD_KNOWLEDGE[card["id"]]
+        assert item["arcana_type"] == "major"
+        assert item["suit"] is None
+        assert "element" not in item  # 大阿卡纳不强制元素，也不由花色表推导
+        assert item["card_number"] == card["num"]
+        assert item["theme"].strip()
+        assert item["imagery"], f"{card['id']} 阶段 1 需要画面母题"
+
+
+def test_schema_fields_and_limits():
+    for card_id, item in CARD_KNOWLEDGE.items():
+        for side_name in ("up", "down"):
+            side = item[side_name]
+            core = side["core"]
+            assert isinstance(core, str) and core.strip()
+            assert len(core) <= CORE_MAX_LEN, (card_id, side_name, len(core))
+            assert "\n" not in core and "【" not in core
+            facets = side.get("facets", {})
+            assert isinstance(facets, dict)
+            for domain, text in facets.items():
+                assert domain in FACET_DOMAINS, (card_id, side_name, domain)
+                assert isinstance(text, str) and text.strip()
+                assert len(text) <= FACET_MAX_LEN, (card_id, side_name, domain, len(text))
+                assert "\n" not in text and "【" not in text
+        imagery = item["imagery"]
+        assert isinstance(imagery, list)
+        assert 1 <= len(imagery) <= IMAGERY_MAX_ITEMS
+        for raw in imagery:
+            assert isinstance(raw, str) and raw.strip()
+            assert len(raw) <= IMAGERY_ITEM_MAX_LEN, (card_id, raw)
+            assert "\n" not in raw and "【" not in raw
+
+
+def test_reversed_energy_matches_legacy_and_review_record():
+    assert set(REVERSED_ENERGY_REVIEWS) == set(CARD_KNOWLEDGE)
+    for card_id, item in CARD_KNOWLEDGE.items():
+        down = item["down"]
+        assert down["energy"] in REVERSED_ENERGY_TYPES
+        legacy_energy = CARDS_BY_ID[card_id]["down"]["energy"].split(" · ")[0]
+        assert down["energy"] == legacy_energy, (
+            card_id, down["energy"], legacy_energy)
+        review = REVERSED_ENERGY_REVIEWS[card_id]
+        assert review["energy"] == down["energy"]
+        assert down["energy"] in review["note"], card_id
+        assert len(review["note"].strip()) >= 6
+
+
+def test_auxiliary_tables_are_bounded_helpers():
+    assert set(SUIT_INFO) == {"wands", "cups", "swords", "pentacles"}
+    assert "major" not in SUIT_INFO
+    assert set(NUMBER_INFO) == {str(n) for n in range(1, 11)}
+    assert "0" not in NUMBER_INFO
+    assert set(COURT_INFO) == {"11", "12", "13", "14"}
+    for key in ("11", "12", "13", "14"):
+        assert COURT_INFO[key]["rank"] and COURT_INFO[key]["archetype"]
+
+
+def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
+    assert KNOWLEDGE_VERSION == knowledge_fingerprint()
+    reordered = _reverse_keys(CARD_KNOWLEDGE)
+    assert knowledge_fingerprint(cards=reordered) == KNOWLEDGE_VERSION
+
+    def mutated(mutator):
+        cards = copy.deepcopy(CARD_KNOWLEDGE)
+        mutator(cards)
+        return knowledge_fingerprint(cards=cards)
+
+    base = KNOWLEDGE_VERSION
+    assert mutated(lambda c: c["major_00"]["up"].__setitem__("core", "改一笔")) != base
+    assert mutated(lambda c: c["major_00"]["down"].__setitem__("energy", "受阻")) != base
+    assert mutated(lambda c: c["major_00"]["imagery"].append("新元素")) != base
+    assert mutated(lambda c: c["major_00"]["up"]["facets"].__setitem__("感情", "改一笔")) != base
+
+    suits = copy.deepcopy(SUIT_INFO)
+    suits["wands"]["domain"] = "改一笔"
+    assert knowledge_fingerprint(suits=suits) != base
+    numbers = copy.deepcopy(NUMBER_INFO)
+    numbers["5"] = "改一笔"
+    assert knowledge_fingerprint(numbers=numbers) != base
+    courts = copy.deepcopy(COURT_INFO)
+    courts["12"]["archetype"] = "改一笔"
+    assert knowledge_fingerprint(courts=courts) != base
+    legacy = copy.deepcopy(TAROT_CARDS)
+    legacy[0]["up"]["what"] = "改一笔"
+    assert knowledge_fingerprint(legacy=legacy) != base
+
+
+def test_render_detail_assembles_major_knowledge_and_minor_fallback():
+    major = CARDS_BY_ID["major_00"]
+    minor = CARDS_BY_ID["wands_01"]
+    picks = [{"card": major, "upright": True}, {"card": minor, "upright": False}]
+    detail = render_detail("羽时三刻", ["过去", "现在"], picks)
+    major_line, minor_part = detail.split("- 第2张", 1)
+    assert "- 第1张【过去｜事情的来处与既有影响｜时间线：来处与既有影响】" in major_line
+    assert "大阿卡纳 正位" in major_line
+    assert "核心：带着赤子之心迈入未知" in major_line
+    assert "画面：悬崖、白玫瑰、小狗、行囊" in major_line
+    assert "原型主题：未知、启程与信任" in major_line
+    assert "问题域参考：感情—" in major_line
+    assert "花色倾向：" not in major_line and "数字阶段：" not in major_line
+    assert "口吻与兜底参考：新的开始、冒险" in major_line
+    assert "- 第2张【现在】「权杖首牌」逆位（" in detail
+    assert meaning_text(minor, False) in minor_part
+
+
+def test_render_detail_falls_back_when_knowledge_module_missing(monkeypatch):
+    major = CARDS_BY_ID["major_00"]
+    monkeypatch.setattr(draw_mod, "_knowledge", None)
+    detail = render_detail("羽签", ["你的当下"], [{"card": major, "upright": True}])
+    assert detail.startswith("- 第1张【你的当下】「愚者」正位（")
+    assert meaning_text(major, True) in detail
+    assert "核心：" not in detail
+
+
+def test_shared_spread_guides_cover_all_formations():
+    for name, positions in FORMATIONS.items():
+        assert SPREAD_SCENARIOS.get(name)
+        assert set(SPREAD_CONTEXT[name]) == set(positions)
+        for pos in positions:
+            assert POSITION_BASE.get(pos)
+            assert SPREAD_CONTEXT[name][pos]
+    assert spread_fingerprint() == SPREAD_VERSION
+    base = SPREAD_VERSION
+    p_copy = copy.deepcopy(POSITION_BASE)
+    p_copy["过去"] = "改一笔"
+    assert spread_fingerprint(position_base=p_copy) != base
+    c_copy = copy.deepcopy(SPREAD_CONTEXT)
+    c_copy["羽时三刻"]["过去"] = "改一笔"
+    assert spread_fingerprint(spread_context=c_copy) != base
+    f_copy = copy.deepcopy(FORMATIONS)
+    f_copy["羽签"] = ["你的当下", "未来"]
+    assert spread_fingerprint(formations=f_copy) != base
+
+
+def test_reading_prompt_contains_priority_and_summary_rules():
+    prompt = build_reading_prompt("问题", "羽签", "-")
+    for phrase in (
+        "不得改写核心",
+        "不得用组合推导替代单牌核心",
+        "牌位与核心冲突时保留核心",
+        "先自行判断用户问题的实际主题",
+        "问题域参考",
+        "【总结】必须回答用户最初提出的问题",
+        "以表达完整为准",
+    ):
+        assert phrase in prompt, phrase
+
+
+def test_reading_version_composes_all_three_versions():
+    from data.plugins.astrbot_plugin_star_feather.ai.prompts import SPIRIT_PROMPT_V
+    from data.plugins.astrbot_plugin_star_feather.services.daily import (
+        _PROMPT_V as DAILY_PROMPT_V,
+    )
+
+    assert prompt_rule_fingerprint() == PROMPT_RULE_VERSION
+    assert READING_PROMPT_V == compose_reading_prompt_version(
+        PROMPT_RULE_VERSION, KNOWLEDGE_VERSION, SPREAD_VERSION)
+    assert DAILY_PROMPT_V == f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"
+    base = READING_PROMPT_V
+    assert compose_reading_prompt_version("改", KNOWLEDGE_VERSION, SPREAD_VERSION) != base
+    assert compose_reading_prompt_version(PROMPT_RULE_VERSION, "改", SPREAD_VERSION) != base
+    assert compose_reading_prompt_version(PROMPT_RULE_VERSION, KNOWLEDGE_VERSION, "改") != base
+    # 三部分任一改动都应传递到最终版本；纯组合函数不依赖全局可变状态
+    assert compose_reading_prompt_version("a", "b", "c") == compose_reading_prompt_version("a", "b", "c")
+    assert compose_reading_prompt_version("a", "b", "c") != compose_reading_prompt_version("a", "b", "d")

@@ -4,11 +4,19 @@
 渲染、发送、缓存都不在这里。
 """
 import random as _random
+from typing import Any
 
 from .models import Pick
 from .ports import Rng
-from .spreads import FORMATIONS
-from .tarot_data import TAROT_CARDS, meaning_text
+from .spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT
+from .tarot_data import SUIT_CN, TAROT_CARDS, meaning_text
+
+_knowledge: Any = None
+try:  # 新知识层缺失或损坏时退回旧素材格式（回退契约）
+    from . import tarot_knowledge as _knowledge_module
+    _knowledge = _knowledge_module
+except Exception:  # pragma: no cover - 只有缺模块的降级路径会走到
+    pass
 
 
 def draw(formation: str, rng: Rng | None = None) -> tuple[list[str], list[Pick]]:
@@ -45,10 +53,88 @@ def render_text(formation: str, positions: list[str], picks: list[Pick]) -> str:
     return "\n".join(lines)
 
 
-def render_detail(positions: list[str], picks: list[Pick]) -> str:
-    """送 AI 的牌面详情：每张一行，解读器对塔罗数据结构零依赖。"""
+def _knowledge_for(card_id: str):
+    if _knowledge is None:
+        return None
+    try:
+        return _knowledge.knowledge_for(card_id)
+    except Exception:
+        return None
+
+
+def _position_label(formation: str, pos: str) -> str:
+    base = POSITION_BASE.get(pos, "")
+    context = SPREAD_CONTEXT.get(formation, {}).get(pos, "")
+    parts = [pos]
+    if base:
+        parts.append(base)
+    if context and context != base:
+        parts.append(context)
+    return "｜".join(parts)
+
+
+def _card_meta(card: dict, knowledge: dict) -> str:
+    if knowledge.get("arcana_type") == "minor":
+        suit = knowledge.get("suit") or card.get("suit", "")
+        suit_cn = SUIT_CN.get(suit, suit)
+        info = getattr(_knowledge, "SUIT_INFO", {}).get(suit, {}) if _knowledge else {}
+        element = info.get("element", "")
+        return f"小阿卡纳·{suit_cn}·{element}" if element else f"小阿卡纳·{suit_cn}"
+    return "大阿卡纳"
+
+
+def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
+                     knowledge: dict, state: str) -> str:
+    side = knowledge.get("up" if upright else "down") or {}
+    lines = [f"- 第{index}张【{pos_label}】「{card.get('cn', '')}」"
+             f"{_card_meta(card, knowledge)} {state}"]
+    if side.get("core"):
+        lines.append(f"  核心：{side['core']}")
+    imagery = knowledge.get("imagery") or []
+    if imagery:
+        lines.append("  画面：" + "、".join(imagery))
+    if knowledge.get("arcana_type") == "minor":
+        number = str(knowledge.get("card_number", ""))
+        court = getattr(_knowledge, "COURT_INFO", {}).get(number) if _knowledge else None
+        if court:
+            lines.append(f"  阶位原型：{court['rank']}（{court['archetype']}）")
+        else:
+            number_info = getattr(_knowledge, "NUMBER_INFO", {}).get(number) if _knowledge else ""
+            if number_info:
+                lines.append(f"  数字阶段：{number_info}")
+        suit = knowledge.get("suit") or card.get("suit", "")
+        suit_info = getattr(_knowledge, "SUIT_INFO", {}).get(suit, {}) if _knowledge else {}
+        if suit_info:
+            lines.append(f"  花色倾向：{SUIT_CN.get(suit, suit)}（{suit_info.get('domain', '')}）")
+        if knowledge.get("theme"):
+            lines.append(f"  辅助主题：{knowledge['theme']}")
+    elif knowledge.get("theme"):
+        lines.append(f"  原型主题：{knowledge['theme']}")
+    if not upright and side.get("energy"):
+        lines.append(f"  逆位能量：{side['energy']}")
+    facets = side.get("facets") or {}
+    if facets:
+        order = getattr(_knowledge, "FACET_DOMAINS", ()) if _knowledge else ()
+        domains = [domain for domain in order if domain in facets]
+        domains += [domain for domain in facets if domain not in domains]
+        lines.append("  问题域参考：" + "；".join(
+            f"{domain}—{facets[domain]}" for domain in domains))
+    lines.append(f"  口吻与兜底参考：{meaning_text(card, upright)}")
+    return "\n".join(lines) + "\n"
+
+
+def render_detail(formation: str, positions: list[str], picks: list[Pick]) -> str:
+    """送 AI 的牌面素材：只做查询与组装；未收录知识或模块缺失退回旧格式。"""
     lines = []
     for i, (pos, pick) in enumerate(zip(positions, picks), 1):
+        card = pick["card"]
+        upright = bool(pick["upright"])
+        knowledge = _knowledge_for(str(card.get("id", "")))
+        if knowledge is not None:
+            state = "正位" if upright else "逆位"
+            lines.append(_knowledge_block(
+                i, _position_label(formation, pos), card, upright, knowledge, state))
+            continue
         _, cn, state, meaning = pick_info(pick)
         lines.append(f"- 第{i}张【{pos}】「{cn}」{state}（{meaning}）\n")
     return "".join(lines)

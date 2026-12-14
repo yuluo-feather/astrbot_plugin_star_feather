@@ -269,6 +269,29 @@ class TestDailyInterpTopic:
         assert record.interps[bounded] == "新解读"
         assert long_question not in record.interps
 
+    def test_knowledge_version_change_invalidates_cached_daily_interp(self):
+        """真实行为：旧知识版本写下的当日解读缓存，新版本必须不命中并重新生成。"""
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
+            PROMPT_RULE_VERSION,
+            compose_reading_prompt_version,
+        )
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.core.spreads import SPREAD_VERSION
+        from data.plugins.astrbot_plugin_star_feather.services import daily as daily_mod
+
+        day = "20260827"
+        topic = norm_topic("事业运势")
+        old_prompt_v = compose_reading_prompt_version(
+            PROMPT_RULE_VERSION, "old-knowledge-version", SPREAD_VERSION)
+        kv = {"sf_daily_u1": _rec(date=day, prompt_v=old_prompt_v,
+                                  interps={topic: "旧知识解读"})}
+        df, calls = self._daily(kv)
+        out = asyncio.run(df.interp_cached(
+            None, "u1", "羽签", ["你的当下"], [PICK], "事业运势", today=day))
+        assert _text(out) == "解读:事业运势"
+        assert calls == ["事业运势"], "旧知识版本缓存不能继续命中"
+        assert kv["sf_daily_u1"]["prompt_v"] == daily_mod._PROMPT_V
+
     def test_same_specific_topic_reuses(self):
         kv = {}
         df, calls = self._daily(kv)

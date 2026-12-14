@@ -16,6 +16,8 @@
 import hashlib
 import re
 
+from ..core.spreads import SPREAD_VERSION
+from ..core.tarot_knowledge import KNOWLEDGE_VERSION
 from .persona import (  # noqa: F401  （persona 名字从这里可继续导入，保持单一入口）
     PERSONA_POOL,
     PERSONA_PROFILES,
@@ -135,22 +137,42 @@ def build_reading_prompt(user_input: str, formation: str, detail: str,
         "--- 用户问题结束 ---\n"
         f"{_memory_block(memory_context)}"
         f"牌阵：{formation}\n抽牌结果：\n{detail}\n"
+        "解读方法（按优先级）：\n"
+        "1. 先依据【核心】确立每张牌的维特核心命题与正逆位能量，不得改写核心，"
+        "也不得引入牌义材料中没有的牌义或象征；花色、数字、阶位、主题只作辅助，"
+        "不得用组合推导替代单牌核心。\n"
+        "2. 结合【牌位】的基础语义与牌阵上下文，选取这张牌在当前位置要回答的侧面；"
+        "牌位与核心冲突时保留核心并转换表述角度。\n"
+        "3. 先自行判断用户问题的实际主题；【问题域参考】明确匹配时才采用对应提示，"
+        "不匹配或跨域时按核心与辅助信息推导，不得为了套用提示改变用户问题。\n"
+        "4. 把牌面落到用户问题中的具体处境或可执行建议，不要照抄释义原文。\n"
+        "5. 牌与牌之间可互补、对照或形成张力；有张力请直接说明，不强行给出单一结论。\n"
+        "6. 【总结】必须回答用户最初提出的问题，提炼牌阵呈现的主要趋势、关键矛盾或"
+        "需要注意的行动方向，不要复述每张牌的释义。\n"
         "请按以下格式输出解读：每张牌单独成段，段落开头用【第N张·位置】这样的标记"
-        "（例如【第1张·过去】），每段 80~140 字，内容贴合牌位与问题；"
-        "牌义方向以抽牌结果的括号关键词为准，顺着它展开，别偏太远、别自创牌义；"
-        "最后单独输出一段【总结】，用直白的话一句话说清整体结果与建议（50字左右）。"
+        "（例如【第1张·过去】），每段约 80~140 字（可按问题复杂度适当伸缩，"
+        "以表达完整为准），内容贴合牌位与问题；最后单独输出一段【总结】，约 50 字。"
         "不要重复用户问题，不要使用 Markdown 表格。格式示例：\n"
         "【第1张·过去】……（本段解读）\n【第2张·现在】……\n【第3张·未来】……\n【总结】……（一句话结论）"
     )
 
 
-def _reading_prompt_fingerprint() -> str:
-    """解读 prompt 的内容指纹：格式要求、系统提示或任一人设段一改，指纹就变，
-    当日解读缓存自动失效——与牌灵那句同一套办法，不靠人记着手工递增版本号。
-    用户问题 / 牌面是动态输入，不进指纹。"""
+def prompt_rule_fingerprint() -> str:
+    """解读提示词规则的内容指纹：格式/方法、系统提示或任一人设系统段一改即变化。"""
     parts = [build_reading_prompt("", "", ""), SYSTEM_PROMPT_DIVINE]
     parts += [profile["system_extra"] for profile in PERSONA_PROFILES.values()]
-    return hashlib.md5("|".join(parts).encode()).hexdigest()[:8]  # nosec B324 非安全用途：内容指纹
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
-READING_PROMPT_V = _reading_prompt_fingerprint()
+PROMPT_RULE_VERSION = prompt_rule_fingerprint()
+
+
+def compose_reading_prompt_version(prompt_rule: str = PROMPT_RULE_VERSION,
+                                   knowledge: str = KNOWLEDGE_VERSION,
+                                   spread: str = SPREAD_VERSION) -> str:
+    """合并提示词规则、知识层与牌位定义三项版本；任一变化都改变解读缓存版本。"""
+    raw = f"{prompt_rule}|{knowledge}|{spread}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+READING_PROMPT_V = compose_reading_prompt_version()

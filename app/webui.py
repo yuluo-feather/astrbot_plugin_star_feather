@@ -14,7 +14,6 @@ import io
 import random
 import threading
 from collections import OrderedDict
-from typing import TypedDict
 
 from PIL import Image
 
@@ -23,7 +22,7 @@ from ..ai.parse import interpretation_from_record, validate_interpret_structure_
 from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
 from ..core.settings import STRUCTURE_CHECK_STRICT
-from ..core.spreads import FORMATIONS
+from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_SCENARIOS
 from ..core.tarot_data import TAROT_CARDS
 from ..render.assets import asset_path_by_id, card_back_path
 from ..services.singleflight import SingleFlight
@@ -37,45 +36,6 @@ _THUMB_CACHE_MAX = 96
 # 概览要覆盖整个索引（最多 500），串行读会让一次刷新叠满读延迟；
 # 固定并发而非无上限 gather，避免把宿主 KV 打个措手不及。
 _OVERVIEW_READ_CONCURRENCY = 8
-
-# 牌阵的适用场景与牌位说明是视图文案：牌位名只从 core/spreads.py 取，
-# 这里只补「这个阵拿来问什么」和每个牌位的一句话含义。
-class SpreadInfo(TypedDict):
-    scenario: str
-    positions: dict[str, str]
-
-
-SPREAD_INFO: dict[str, SpreadInfo] = {
-    "羽签": {
-        "scenario": "一句话、一件小事、此刻的状态。抽一张，看当下最关键的那点。",
-        "positions": {"你的当下": "此刻最需要被看见的状态"},
-    },
-    "羽时三刻": {
-        "scenario": "想看一件事怎么走到现在、接下来往哪去。三张牌按时间线排开。",
-        "positions": {
-            "过去": "事情的来处",
-            "现在": "此刻的落点",
-            "未来": "照当前趋势的走向",
-        },
-    },
-    "羽镜": {
-        "scenario": "拿不定主意、想看清卡点与下一步。像照镜子一样照出阻力。",
-        "positions": {
-            "现状": "事情现在的样子",
-            "阻碍": "卡住你的那一点",
-            "建议": "可以试着挪动的地方",
-        },
-    },
-    "恋羽十字": {
-        "scenario": "两个人的关系：各自的状态、关系本身，以及照当前趋势的走向。",
-        "positions": {
-            "你": "你在这段关系里的状态",
-            "对方": "对方此刻的状态",
-            "关系现状": "两个人之间的实际温度",
-            "未来走向": "照当前趋势的走向",
-        },
-    },
-}
 
 
 class WebUI:
@@ -268,15 +228,13 @@ class WebUI:
         }
 
     def spreads(self) -> list[dict]:
-        """牌阵清单：牌位名只从 FORMATIONS 取，场景说明在这里补。"""
+        """牌阵清单：场景与牌位说明与 AI 共用 core/spreads.py 的定义。"""
         result = []
         for name, positions in FORMATIONS.items():
-            info = SPREAD_INFO.get(name)
-            notes = info["positions"] if info else {}
             result.append({
                 "name": name,
-                "scenario": info["scenario"] if info else "",
-                "positions": [{"name": p, "meaning": notes.get(p, "")}
+                "scenario": SPREAD_SCENARIOS.get(name, ""),
+                "positions": [{"name": p, "meaning": POSITION_BASE.get(p, "")}
                               for p in positions],
             })
         return result
@@ -342,7 +300,7 @@ class WebUI:
         user_input = str(question or "").strip() or "（预览）"
         interp = await self.daily.interpreter.interpret(
             None, spread, positions, picks, user_input,
-            render_detail(positions, picks),
+            render_detail(spread, positions, picks),
             persona_eff=resolve_persona(self.settings.ai.persona),
             budget=self.daily.interpreter.new_budget())
         if interp is None:

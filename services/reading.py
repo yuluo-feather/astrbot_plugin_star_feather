@@ -187,7 +187,7 @@ class ReadingService:
                         persona_eff: str | None = None, budget=None,
                         memory_context: str | None = None) -> Interpretation | None:
         """AI 结构化解读：牌面详情在这里格式化，解释器保持对塔罗结构零依赖。"""
-        detail = render_detail(positions, picks)
+        detail = render_detail(formation, positions, picks)
         if memory_context is None:
             result = await self.interpreter.interpret(
                 umo, formation, positions, picks, user_input, detail,

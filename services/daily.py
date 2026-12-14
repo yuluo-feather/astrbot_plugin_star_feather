@@ -63,7 +63,7 @@ def _shared_kv_lock() -> asyncio.Lock:
             _KV_LOCKS[loop] = lock
         return lock
 
-# 提示词版本合成一个指纹：读数或牌灵提示词任一改版，当天缓存都失效。
+# 解读版本 = 解读规则 + 知识层 + 牌位规则（READING_PROMPT_V 已合成），再拼牌灵版本。
 _PROMPT_V = f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"
 
 # 旧版 sf_spirit_* 键的清理记账上限：LRU 淘汰后重删是幂等的，避免集合随用户数无限增长。
@@ -347,7 +347,7 @@ class DailyFortune:
             return await _ai_output(
                 self.interpreter.interpret(
                     umo, formation, positions, picks, clean or "（今日牌运）",
-                    render_detail(positions, picks),
+                    render_detail(formation, positions, picks),
                     persona_eff=persona_eff, budget=budget),
                 "AI 解读", uid)
 
