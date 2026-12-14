@@ -1343,6 +1343,59 @@ class TestCacheVersionIsolation:
         assert kv["sf_daily_u1"] == newer
 
 
+class TestPickCachedSpiritVersionIsolation:
+    """pick_cached 写回刷新 prompt_v 时，不能把旧版本牌灵误标成当前版本。"""
+
+    @staticmethod
+    def _ctx(kv):
+        class _Ctx:
+            async def get_kv_data(self, key, default=None):
+                return kv.get(key, default)
+
+            async def put_kv_data(self, key, value):
+                kv[key] = value
+        return _Ctx()
+
+    def test_spirit_version_change_through_pick_and_spirit_keeps_interps(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import READING_PROMPT_V
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import (
+            DailyFortune,
+            _daily_pick,
+            _reading_sign,
+        )
+
+        day = "20260827"
+        uid = "u1"
+        card, upright = _daily_pick(uid, day)
+        picks = [{"card": card, "upright": upright}]
+        sig = _reading_sign(picks)
+        topic = norm_topic("事业运势")
+        old_bucket = {topic: {"text": "有效解读"}}
+        # 同日旧牌灵版本记录；card_id 损坏但日期/牌组/解读版本一致，
+        # 触发 pick_cached 的修复写回（keep=True）——正常有效记录会提前返回，覆盖不到此分支。
+        kv = {"sf_daily_u1": _rec(
+            date=day, card_id="stale_card", upright=upright, sign=sig,
+            prompt_v=f"{READING_PROMPT_V}/old-spirit", interps=dict(old_bucket),
+            spirit_line="旧牌灵", spirit_sign=f"{card['cn']}:{1 if upright else 0}",
+            spirit_persona="")}
+        calls = []
+
+        async def fake_spirit(*args, **kwargs):
+            calls.append(1)
+            return "新牌灵"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        picked = asyncio.run(df.pick_cached(uid, day))
+        assert picked is not None
+        line = asyncio.run(df.spirit_cached(None, uid, picks, "事业运势", None, today=day))
+        assert line == "新牌灵" and calls == [1]
+        record = kv["sf_daily_u1"]
+        assert record["interps"] == old_bucket
+        assert record["spirit_line"] == "新牌灵"
+
+
 class TestAiDisabledIgnoresCache:
     """ai.enable_ai=false：缓存里的历史 AI 产物不许继续返回。
 

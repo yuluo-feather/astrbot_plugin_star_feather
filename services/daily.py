@@ -317,10 +317,16 @@ class DailyFortune:
                 picks = [{"card": card, "upright": upright}]
                 sig = _reading_sign(picks)
                 keep = record.same_context(today, sig, _current_reading_v(), self.persona)
-                fresh = record if keep else DailyRecord()
-                if not keep:
-                    if (record.date == today and record.sign == sig
-                            and _spirit_matches(record.prompt_v)):
+                spirit_valid = (record.date == today and record.sign == sig
+                                and _spirit_matches(record.prompt_v))
+                if keep:
+                    fresh = record
+                    if not spirit_valid:
+                        fresh.spirit_line, fresh.spirit_sign = "", ""
+                        fresh.spirit_persona = ""
+                else:
+                    fresh = DailyRecord()
+                    if spirit_valid:
                         fresh.spirit_line = record.spirit_line
                         fresh.spirit_sign = record.spirit_sign
                         fresh.spirit_persona = record.spirit_persona
