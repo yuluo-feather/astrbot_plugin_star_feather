@@ -9,8 +9,8 @@
 - 逆位 down.energy 必须沿用现有四类能量（过度 / 受阻 / 内化 / 松动），并与
   TAROT_CARDS 的 down.energy 首段一致；
 - 逐牌逆位审查记录见 REVERSED_ENERGY_REVIEWS 与 docs/design-notes/tarot-knowledge.md：
-  阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条按旧字段首段与维特核心
-  对齐登记，待主人逐牌复核；
+  阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条 2026-12-15 主人已逐牌审阅，
+  并按 P1/P2 意见修订入库；
 - 本模块是 AI 知识约束，不改现有 TAROT_CARDS、卡面渲染与本地兜底。
 """
 import hashlib
@@ -574,7 +574,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "wands", "card_number": "5",
         "imagery": ["五个持杖人", "杂乱交锋"],
         "up": {"core": "多方竞争与意见交锋，在磨合中寻找自己的立场"},
-        "down": {"core": "冲突升级或内耗过度，先停下确认到底在争什么", "energy": "过度"},
+        "down": {"core": "冲突代价显现，争斗缓和或转内耗；辨清是否值得，停止无效争执", "energy": "过度"},
     },
     "wands_06": {
         "arcana_type": "minor", "suit": "wands", "card_number": "6",
@@ -586,7 +586,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "wands", "card_number": "7",
         "imagery": ["高地防守", "下方六杖"],
         "up": {"core": "占据有利位置坚守立场，面对压力不退让"},
-        "down": {"core": "长期防守令人疲惫，怀疑是否值得继续硬撑", "energy": "内化"},
+        "down": {"core": "长期防守令人疲惫，信心动摇、想放弃或被压力压倒", "energy": "内化"},
     },
     "wands_08": {
         "arcana_type": "minor", "suit": "wands", "card_number": "8",
@@ -598,7 +598,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "wands", "card_number": "9",
         "imagery": ["绷带守卫", "杖栅栏"],
         "up": {"core": "带伤守住最后防线，以经验和警觉坚持到底"},
-        "down": {"core": "戒备过度或身心疲惫，风声鹤唳里也要分辨敌友", "energy": "过度"},
+        "down": {"core": "戒备过度、身心俱疲，或防线松动、难以再坚持", "energy": "过度"},
     },
     "wands_10": {
         "arcana_type": "minor", "suit": "wands", "card_number": "10",
@@ -670,7 +670,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "cups", "card_number": "7",
         "imagery": ["云中七杯", "幻象剪影"],
         "up": {"core": "幻想与选择太多迷人眼，需要回归现实做出取舍"},
-        "down": {"core": "迷雾散去虚象退场，落回地面挑一件实际可行的", "energy": "松动"},
+        "down": {"core": "迷雾渐散、选择渐明，也可能因选项过多而混乱", "energy": "松动"},
     },
     "cups_08": {
         "arcana_type": "minor", "suit": "cups", "card_number": "8",
@@ -694,13 +694,13 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "cups", "card_number": "11",
         "imagery": ["杯中小鱼", "年轻侍从"],
         "up": {"core": "浪漫消息或创意萌动，保护那份稚气与感性"},
-        "down": {"core": "情绪外溢或设想太多，给感觉找到落地的出口", "energy": "过度"},
+        "down": {"core": "情感不成熟、表达笨拙或创意受阻，也可能情绪外溢", "energy": "过度"},
     },
     "cups_12": {
         "arcana_type": "minor", "suit": "cups", "card_number": "12",
         "imagery": ["白马骑士", "手捧圣杯"],
         "up": {"core": "带着理想与诚意发出邀约，温柔推进但不催促"},
-        "down": {"core": "承诺悬空忽冷忽热，观察行动而非只听漂亮话", "energy": "受阻"},
+        "down": {"core": "理想化或情绪化，浪漫承诺与行动脱节，承诺容易悬空", "energy": "受阻"},
     },
     "cups_13": {
         "arcana_type": "minor", "suit": "cups", "card_number": "13",
@@ -742,7 +742,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "swords", "card_number": "5",
         "imagery": ["持剑回望", "两人离去", "阴云"],
         "up": {"core": "争执获胜却付出代价，别为了赢伤害关系"},
-        "down": {"core": "打不动了开始想收手，把对错放下转向和解", "energy": "松动"},
+        "down": {"core": "冲突后现悔意或求和解，仍可能不甘；先承认损耗再决定是否修复", "energy": "松动"},
     },
     "swords_06": {
         "arcana_type": "minor", "suit": "swords", "card_number": "6",
@@ -766,13 +766,13 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "swords", "card_number": "9",
         "imagery": ["床上坐起", "九剑悬墙"],
         "up": {"core": "焦虑失眠反复预演最坏结果，把担心写下来面对"},
-        "down": {"core": "长夜将尽焦虑泄气，别让恐惧在黑暗里放大", "energy": "松动"},
+        "down": {"core": "焦虑可能缓解，也可能被压抑加深；别把恐惧独自憋着", "energy": "松动"},
     },
     "swords_10": {
         "arcana_type": "minor", "suit": "swords", "card_number": "10",
         "imagery": ["十剑覆背", "一线天光"],
         "up": {"core": "谷底终结彻底痛击，承认结束才有力气重生"},
-        "down": {"core": "触底回弹伤口收口，按次序慢慢恢复力气", "energy": "松动"},
+        "down": {"core": "可能触底回弹，也可能拒绝结束、无法彻底放下", "energy": "松动"},
     },
     "swords_11": {
         "arcana_type": "minor", "suit": "swords", "card_number": "11",
@@ -820,7 +820,7 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "4",
         "imagery": ["怀抱星币", "头顶脚下星币", "城市背景"],
         "up": {"core": "守住资源与安全感，稳握底线但别抓得太紧"},
-        "down": {"core": "只进不出攥得过紧，过度防备让机会进不来", "energy": "过度"},
+        "down": {"core": "过度抓紧、失去控制，或过度花费；也可能是逐渐放手", "energy": "过度"},
     },
     "pentacles_05": {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "5",
@@ -844,19 +844,19 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "8",
         "imagery": ["工匠敲币", "墙上星币"],
         "up": {"core": "专注打磨一项手艺，在重复中积累真正能力"},
-        "down": {"core": "敷衍成习或心思游离，把标准提回来做出成品", "energy": "内化"},
+        "down": {"core": "敷衍或心思游离，也可能过度追求完美而效率下降", "energy": "内化"},
     },
     "pentacles_09": {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "9",
         "imagery": ["葡萄园女子", "手臂猎鹰", "星币藤蔓"],
         "up": {"core": "独立自足享受自己挣来的品质与从容"},
-        "down": {"core": "富足却孤单或手头松散，物质之外还要关系与节制", "energy": "内化"},
+        "down": {"core": "物质安全感与内在满足失衡，或过度依赖物质、失去独立而孤立；重审来源", "energy": "内化"},
     },
     "pentacles_10": {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "10",
         "imagery": ["拱门下家族", "白须长者", "星币排列"],
         "up": {"core": "家族与长期基业稳固，积累可以传承的根基"},
-        "down": {"core": "家账生乱或传承断档，先理顺关系与财务根基", "energy": "受阻"},
+        "down": {"core": "家庭关系、长期稳定、共同资源或价值观失衡", "energy": "受阻"},
     },
     "pentacles_11": {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "11",
@@ -874,19 +874,19 @@ CARD_KNOWLEDGE: dict[str, dict] = {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "13",
         "imagery": ["花园王座", "手捧星币", "脚边兔子"],
         "up": {"core": "务实温暖持家有道，在丰足中照顾生活与身边人"},
-        "down": {"core": "操劳过载身体报警，别只顾付出忘了照顾自己", "energy": "过度"},
+        "down": {"core": "过度操劳、照料失衡或忽略自身，或把安全感寄托于付出与物质；先照顾自己", "energy": "过度"},
     },
     "pentacles_14": {
         "arcana_type": "minor", "suit": "pentacles", "card_number": "14",
         "imagery": ["公牛王座", "葡萄藤", "手捧星币"],
         "up": {"core": "事业有成资源稳定，用积累做长远有价值的事"},
-        "down": {"core": "数钱成瘾算计过度，人被金钱牵着走", "energy": "过度"},
+        "down": {"core": "物质主义、贪婪或资源控制过度，把安全感押在财富地位；重审掌控欲", "energy": "过度"},
     },
 }
 
 # 逆位语义审查记录：每张已录入逆位必须有登记，且 energy 与知识条目一致。
-# 阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条按旧字段首段与维特核心
-# 对齐登记，待主人逐牌复核。说明记录当前主要解释方向，不要求一张逆位只能有一种表现。
+# 阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条 2026-12-15 主人已逐牌审阅，
+# 并按 P1/P2 意见修订入库。说明记录当前主要解释方向，不要求一张逆位只能有一种表现。
 REVERSED_ENERGY_REVIEWS = {
     "major_00": {"energy": "过度", "note": "核心写冲动与准备不足，对应过度型乐观冒险"},
     "major_01": {"energy": "受阻", "note": "核心写工具齐全却不动手，对应启动受阻"},
@@ -914,11 +914,11 @@ REVERSED_ENERGY_REVIEWS = {
     "wands_02": {"energy": "受阻", "note": "核心写畏缩犹豫或计划搁浅，需要走出舒适区看清风险，对应受阻"},
     "wands_03": {"energy": "受阻", "note": "核心写进展延迟或等待落空，需检查计划是否超出承受，对应受阻"},
     "wands_04": {"energy": "受阻", "note": "核心写根基未稳或庆祝延迟，先把基础安顿好，对应受阻"},
-    "wands_05": {"energy": "过度", "note": "核心写冲突升级或内耗过度，先停下确认到底在争什么，对应过度"},
+    "wands_05": {"energy": "过度", "note": "核心写冲突代价显现，争斗缓和或转内耗；辨清是否值得，停止无效争执，对应过度"},
     "wands_06": {"energy": "内化", "note": "核心写认可缺席或掌声虚浮，别把自我价值交给外界，对应内化"},
-    "wands_07": {"energy": "内化", "note": "核心写长期防守令人疲惫，怀疑是否值得继续硬撑，对应内化"},
+    "wands_07": {"energy": "内化", "note": "核心写长期防守令人疲惫，信心动摇、想放弃或被压力压倒，对应内化"},
     "wands_08": {"energy": "受阻", "note": "核心写进度受阻或消息延迟，先理清顺序再行动，对应受阻"},
-    "wands_09": {"energy": "过度", "note": "核心写戒备过度或身心疲惫，风声鹤唳里也要分辨敌友，对应过度"},
+    "wands_09": {"energy": "过度", "note": "核心写戒备过度、身心俱疲，或防线松动、难以再坚持，对应过度"},
     "wands_10": {"energy": "过度", "note": "核心写承担过度或不肯放手，放下不属于责任的重担，对应过度"},
     "wands_11": {"energy": "过度", "note": "核心写热情发散或只有三分钟热度，需要选定主线坚持，对应过度"},
     "wands_12": {"energy": "过度", "note": "核心写冲劲过量或鲁莽急躁，方向与后果都要看清，对应过度"},
@@ -930,24 +930,24 @@ REVERSED_ENERGY_REVIEWS = {
     "cups_04": {"energy": "松动", "note": "核心写走出阴霾，重新愿意看见机会并回应外界，对应松动"},
     "cups_05": {"energy": "松动", "note": "核心写悲伤退潮开始回身，把旧账放下看见剩余美好，对应松动"},
     "cups_06": {"energy": "内化", "note": "核心写沉溺旧时光或回避当下，回忆不能替你面对现实，对应内化"},
-    "cups_07": {"energy": "松动", "note": "核心写迷雾散去虚象退场，落回地面挑一件实际可行的，对应松动"},
+    "cups_07": {"energy": "松动", "note": "核心写迷雾渐散、选择渐明，也可能因选项过多而混乱，对应松动"},
     "cups_08": {"energy": "受阻", "note": "核心写去留拉扯反复回头，畏惧改变让人动弹不得，对应受阻"},
     "cups_09": {"energy": "内化", "note": "核心写表面圆满却内心空落，审视真正想要的满足，对应内化"},
     "cups_10": {"energy": "内化", "note": "核心写表面和睦但有未被说出的心事，温度需要修复，对应内化"},
-    "cups_11": {"energy": "过度", "note": "核心写情绪外溢或设想太多，给感觉找到落地的出口，对应过度"},
-    "cups_12": {"energy": "受阻", "note": "核心写承诺悬空忽冷忽热，观察行动而非只听漂亮话，对应受阻"},
+    "cups_11": {"energy": "过度", "note": "核心写情感不成熟、表达笨拙或创意受阻，也可能情绪外溢，对应过度"},
+    "cups_12": {"energy": "受阻", "note": "核心写理想化或情绪化，浪漫承诺与行动脱节，承诺容易悬空，对应受阻"},
     "cups_13": {"energy": "过度", "note": "核心写共情超载界限消失，先分清别人的情绪与自己的，对应过度"},
     "cups_14": {"energy": "内化", "note": "核心写情绪封舱心口不一，平静表面下积压的话要说出口，对应内化"},
     "swords_01": {"energy": "受阻", "note": "核心写思路打结或表达走偏，先想清楚再开口核对，对应受阻"},
     "swords_02": {"energy": "松动", "note": "核心写遮罩落地拖延失效，真相逼近必须作出选择，对应松动"},
     "swords_03": {"energy": "松动", "note": "核心写痛觉退潮伤口开始愈合，给宽恕与放下留位置，对应松动"},
     "swords_04": {"energy": "受阻", "note": "核心写倦意未散恢复不足，勉强复出反而拖慢进度，对应受阻"},
-    "swords_05": {"energy": "松动", "note": "核心写打不动了开始想收手，把对错放下转向和解，对应松动"},
+    "swords_05": {"energy": "松动", "note": "核心写冲突后现悔意或求和解，仍可能不甘；先承认损耗再决定是否修复，对应松动"},
     "swords_06": {"energy": "受阻", "note": "核心写旧事拖拽或过渡受阻，轻装才划得动船，对应受阻"},
     "swords_07": {"energy": "内化", "note": "核心写心虚发酵害怕被识破，趁早坦白比被揭穿轻松，对应内化"},
     "swords_08": {"energy": "松动", "note": "核心写束缚松动眼界打开，发现一直能走的路，对应松动"},
-    "swords_09": {"energy": "松动", "note": "核心写长夜将尽焦虑泄气，别让恐惧在黑暗里放大，对应松动"},
-    "swords_10": {"energy": "松动", "note": "核心写触底回弹伤口收口，按次序慢慢恢复力气，对应松动"},
+    "swords_09": {"energy": "松动", "note": "核心写焦虑可能缓解，也可能被压抑加深；别把恐惧独自憋着，对应松动"},
+    "swords_10": {"energy": "松动", "note": "核心写可能触底回弹，也可能拒绝结束、无法彻底放下，对应松动"},
     "swords_11": {"energy": "过度", "note": "核心写口舌超速疑心过盛，先验证再开口避免招祸，对应过度"},
     "swords_12": {"energy": "过度", "note": "核心写话说太快锋芒扎人，鲁莽操之过急伤及他人，对应过度"},
     "swords_13": {"energy": "过度", "note": "核心写冷硬过头口舌锋利，别用高墙隔开亲近的人，对应过度"},
@@ -955,17 +955,17 @@ REVERSED_ENERGY_REVIEWS = {
     "pentacles_01": {"energy": "受阻", "note": "核心写时机擦肩或起步艰难，做足准备等待下一次，对应受阻"},
     "pentacles_02": {"energy": "过度", "note": "核心写事务超载拆东补西，砍掉不必要的事减轻负荷，对应过度"},
     "pentacles_03": {"energy": "受阻", "note": "核心写配合错位标准不一，先沟通再动工减少返工，对应受阻"},
-    "pentacles_04": {"energy": "过度", "note": "核心写只进不出攥得过紧，过度防备让机会进不来，对应过度"},
+    "pentacles_04": {"energy": "过度", "note": "核心写过度抓紧、失去控制，或过度花费；也可能是逐渐放手，对应过度"},
     "pentacles_05": {"energy": "松动", "note": "核心写寒冬转暖援手出现，接受帮助让生机回笼，对应松动"},
     "pentacles_06": {"energy": "受阻", "note": "核心写给予失衡人情变债，暗账积累需要摆到明面，对应受阻"},
     "pentacles_07": {"energy": "受阻", "note": "核心写回报无期投入悬空，复盘一次决定加码或止损，对应受阻"},
-    "pentacles_08": {"energy": "内化", "note": "核心写敷衍成习或心思游离，把标准提回来做出成品，对应内化"},
-    "pentacles_09": {"energy": "内化", "note": "核心写富足却孤单或手头松散，物质之外还要关系与节制，对应内化"},
-    "pentacles_10": {"energy": "受阻", "note": "核心写家账生乱或传承断档，先理顺关系与财务根基，对应受阻"},
+    "pentacles_08": {"energy": "内化", "note": "核心写敷衍或心思游离，也可能过度追求完美而效率下降，对应内化"},
+    "pentacles_09": {"energy": "内化", "note": "核心写物质安全感与内在满足失衡，或过度依赖物质、失去独立而孤立；重审来源，对应内化"},
+    "pentacles_10": {"energy": "受阻", "note": "核心写家庭关系、长期稳定、共同资源或价值观失衡，对应受阻"},
     "pentacles_11": {"energy": "内化", "note": "核心写专心难聚执行掉线，把计划砍到最小一步先做完，对应内化"},
     "pentacles_12": {"energy": "受阻", "note": "核心写进度粘滞固执原地，给自己设期限推动前进，对应受阻"},
-    "pentacles_13": {"energy": "过度", "note": "核心写操劳过载身体报警，别只顾付出忘了照顾自己，对应过度"},
-    "pentacles_14": {"energy": "过度", "note": "核心写数钱成瘾算计过度，人被金钱牵着走，对应过度"},
+    "pentacles_13": {"energy": "过度", "note": "核心写过度操劳、照料失衡或忽略自身，或把安全感寄托于付出与物质；先照顾自己，对应过度"},
+    "pentacles_14": {"energy": "过度", "note": "核心写物质主义、贪婪或资源控制过度，把安全感押在财富地位；重审掌控欲，对应过度"},
 }
 
 

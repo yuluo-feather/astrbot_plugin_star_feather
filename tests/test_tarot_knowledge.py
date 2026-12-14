@@ -255,6 +255,10 @@ def test_reading_prompt_contains_priority_and_summary_rules():
         "不逐条罗列素材标签",
         "避免模板化罗列",
         "【核心参考】",
+        "逆位解读约束",
+        "不代表结果必然好转",
+        "健康诊断",
+        "第三方心理状态",
     ):
         assert phrase in prompt, phrase
 
