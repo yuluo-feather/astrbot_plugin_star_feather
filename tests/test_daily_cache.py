@@ -31,6 +31,10 @@ def _rec(**over):
             "prompt_v": _PROMPT_V, "persona": "", "interps": {},
             "spirit_line": "", "spirit_sign": ""}
     base.update(over)
+    if "spirit_prompt_v" not in over:
+        pv = str(base.get("prompt_v", ""))
+        _, sep, spirit = pv.partition("/")
+        base["spirit_prompt_v"] = spirit if sep else pv
     return base
 
 
@@ -1415,7 +1419,7 @@ class TestPickCachedSpiritVersionIsolation:
         old_bucket = {topic: {"text": "有效解读"}}
         kv = {"sf_daily_u1": _rec(
             date=day, card_id="stale_card", upright=upright, sign=sig,
-            prompt_v=_PROMPT_V, interps=dict(old_bucket),
+            prompt_v=_PROMPT_V, spirit_prompt_v="", interps=dict(old_bucket),
             spirit_line="被误标的旧牌灵", spirit_sign=f"{card['cn']}:{1 if upright else 0}",
             spirit_persona="")}
         calls = []
@@ -1432,6 +1436,45 @@ class TestPickCachedSpiritVersionIsolation:
         record = kv["sf_daily_u1"]
         assert record["interps"] == old_bucket
         assert record["spirit_line"] == "新牌灵"
+
+
+    def test_pick_cached_repair_preserves_valid_spirit_while_clearing_interps(self):
+        """仅解读版本变化时，牌灵版本有效则保留牌灵缓存，只清解读分桶。"""
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import SPIRIT_PROMPT_V
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import (
+            DailyFortune,
+            _daily_pick,
+            _reading_sign,
+        )
+
+        day = "20260827"
+        uid = "u1"
+        card, upright = _daily_pick(uid, day)
+        picks = [{"card": card, "upright": upright}]
+        sig = _reading_sign(picks)
+        topic = norm_topic("事业运势")
+        kv = {"sf_daily_u1": _rec(
+            date=day, card_id="stale_card", upright=upright, sign=sig,
+            prompt_v=f"old-reading/{SPIRIT_PROMPT_V}",
+            interps={topic: {"text": "旧解读"}},
+            spirit_line="有效牌灵", spirit_sign=f"{card['cn']}:{1 if upright else 0}",
+            spirit_persona="")}
+        calls = []
+
+        async def fake_spirit(*args, **kwargs):
+            calls.append(1)
+            return "不该重新生成"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        assert asyncio.run(df.pick_cached(uid, day)) is not None
+        line = asyncio.run(df.spirit_cached(None, uid, picks, "事业运势", None, today=day))
+        assert line == "有效牌灵" and calls == []
+        record = kv["sf_daily_u1"]
+        assert record["interps"] == {}
+        assert record["spirit_line"] == "有效牌灵"
+        assert record["spirit_prompt_v"] == SPIRIT_PROMPT_V
 
 
 class TestAiDisabledIgnoresCache:

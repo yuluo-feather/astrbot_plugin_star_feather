@@ -69,7 +69,7 @@ _PROMPT_V = f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"
 
 def _split_prompt_v(prompt_v: str) -> tuple[str, str]:
     reading, sep, spirit = prompt_v.partition("/")
-    return reading, spirit if sep else ""
+    return reading, spirit if sep else prompt_v
 
 
 def _current_reading_v() -> str:
@@ -84,9 +84,8 @@ def _reading_matches(prompt_v: str) -> bool:
     return _split_prompt_v(prompt_v)[0] == _current_reading_v()
 
 
-def _spirit_matches(prompt_v: str) -> bool:
-    stored = _split_prompt_v(prompt_v)[1]
-    return bool(stored) and stored == _current_spirit_v()
+def _spirit_matches(version: str) -> bool:
+    return bool(version) and version == _current_spirit_v()
 
 # 旧版 sf_spirit_* 键的清理记账上限：LRU 淘汰后重删是幂等的，避免集合随用户数无限增长。
 _LEGACY_CLEANED_MAX = 4096
@@ -317,13 +316,22 @@ class DailyFortune:
                 picks = [{"card": card, "upright": upright}]
                 sig = _reading_sign(picks)
                 keep = record.same_context(today, sig, _current_reading_v(), self.persona)
-                fresh = record if keep else DailyRecord()
-                if not keep:
+                spirit_valid = (record.date == today and record.sign == sig
+                                and _spirit_matches(record.spirit_prompt_v))
+                if keep:
+                    fresh = record
+                    if not spirit_valid:
+                        fresh.spirit_line, fresh.spirit_sign = "", ""
+                        fresh.spirit_persona = ""
+                        fresh.spirit_prompt_v = ""
+                else:
+                    fresh = DailyRecord()
+                    if spirit_valid:
+                        fresh.spirit_line = record.spirit_line
+                        fresh.spirit_sign = record.spirit_sign
+                        fresh.spirit_persona = record.spirit_persona
+                        fresh.spirit_prompt_v = record.spirit_prompt_v
                     fresh.interps = {}
-                # 修复写回时不能信任组合 prompt_v 的牌灵段：修复前被旧代码
-                # 误标成新版本的旧牌灵无法从记录字段区分，宁可重新生成。
-                fresh.spirit_line, fresh.spirit_sign = "", ""
-                fresh.spirit_persona = ""
                 fresh.put_pick(card["id"], upright, sig, today, _PROMPT_V, self.persona)
                 await kv_put(self.kv_store, key, fresh.to_raw(), "每日牌运缓存")
                 await self._note_index(uid, today)
@@ -403,10 +411,10 @@ class DailyFortune:
                 # 牌字段与牌灵缓存不属于解读上下文，不能让重建把它们一起抹掉。
                 if fresh.date == today and fresh.sign == sig:
                     fresh.interps = {}
-                    if not _spirit_matches(fresh.prompt_v):
+                    if not _spirit_matches(fresh.spirit_prompt_v):
                         # 牌灵版本也变了：那句旧产物跟着作废，免得刷新版本号后被误命中。
                         fresh.spirit_line, fresh.spirit_sign = "", ""
-                        fresh.spirit_persona = ""
+                        fresh.spirit_persona, fresh.spirit_prompt_v = "", ""
                 else:
                     fresh = DailyRecord()
             parsed = interp if isinstance(interp, Interpretation) else parse_interpretation(str(interp))
@@ -444,7 +452,7 @@ class DailyFortune:
             record = DailyRecord.from_raw(raw)
             if ok:
                 initial_prompt_v = record.prompt_v
-            if (ok and record.date == today and _spirit_matches(record.prompt_v)
+            if (ok and record.date == today and _spirit_matches(record.spirit_prompt_v)
                     and record.spirit_sign == sig and record.spirit_persona == self.persona
                     and record.spirit_line):
                 return record.spirit_line
@@ -475,7 +483,7 @@ class DailyFortune:
             if fresh.prompt_v != _PROMPT_V and fresh.prompt_v != initial_prompt_v:
                 # 生成期间已有另一版本写入记录：旧请求只交结果，不覆盖较新缓存
                 return line
-            if (fresh.date == today and _spirit_matches(fresh.prompt_v)
+            if (fresh.date == today and _spirit_matches(fresh.spirit_prompt_v)
                     and fresh.spirit_sign == sig and fresh.spirit_persona == self.persona
                     and fresh.spirit_line):
                 return fresh.spirit_line

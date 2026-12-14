@@ -15,6 +15,12 @@ def _str(value, default: str = "") -> str:
     return value if isinstance(value, str) else default
 
 
+def _spirit_version(prompt_v: str) -> str:
+    """从 `解读版本/牌灵版本` 取牌灵段；无分隔符的旧值整串视为牌灵版本。"""
+    _, sep, spirit = prompt_v.partition("/")
+    return spirit if sep else prompt_v
+
+
 def _bound_interp_keys(interps: dict) -> dict:
     """旧记录里的超长主题键按封顶口径收口；已有新键时保留新值、丢弃旧长键。"""
     bounded = {}
@@ -41,6 +47,7 @@ class DailyRecord:
     spirit_line: str = ""
     spirit_sign: str = ""
     spirit_persona: str = ""
+    spirit_prompt_v: str = ""
     schema: int = SCHEMA
 
     @classmethod
@@ -64,6 +71,7 @@ class DailyRecord:
             spirit_line=_str(raw.get("spirit_line")),
             spirit_sign=_str(raw.get("spirit_sign")),
             spirit_persona=_str(raw.get("spirit_persona")),
+            spirit_prompt_v=_str(raw.get("spirit_prompt_v")),
         )
 
     def to_raw(self) -> dict:
@@ -79,6 +87,7 @@ class DailyRecord:
             "spirit_line": self.spirit_line,
             "spirit_sign": self.spirit_sign,
             "spirit_persona": self.spirit_persona,
+            "spirit_prompt_v": self.spirit_prompt_v,
         }
 
     def put_pick(self, card_id: str, upright: bool, sign: str, date: str,
@@ -116,6 +125,7 @@ class DailyRecord:
         self.spirit_line = line
         self.spirit_sign = sign
         self.spirit_persona = persona
+        self.spirit_prompt_v = _spirit_version(prompt_v)
 
     def same_context(self, date: str, sign: str, prompt_v: str, persona: str) -> bool:
         """同一天、同一牌组、同一版解读提示词、同一人设才沿用旧分桶。
