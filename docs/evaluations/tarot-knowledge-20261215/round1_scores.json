@@ -1,0 +1,273 @@
+{
+  "dims": [
+    "忠实度",
+    "贴题度",
+    "牌位契合",
+    "牌间综合",
+    "可行动性",
+    "冗余/模板感",
+    "人设一致性"
+  ],
+  "rows": [
+    {
+      "id": "E01",
+      "group": "major_only",
+      "baseline": [
+        4,
+        4,
+        4,
+        3,
+        3,
+        4,
+        4
+      ],
+      "candidate": [
+        4,
+        4,
+        5,
+        4,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 26,
+      "sum_candidate": 28
+    },
+    {
+      "id": "E02",
+      "group": "mixed",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        3,
+        4,
+        4
+      ],
+      "candidate": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 27,
+      "sum_candidate": 28
+    },
+    {
+      "id": "E03",
+      "group": "mixed",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        3,
+        4
+      ],
+      "candidate": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 27,
+      "sum_candidate": 28
+    },
+    {
+      "id": "E04",
+      "group": "major_only",
+      "baseline": [
+        4,
+        5,
+        4,
+        4,
+        4,
+        3,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      "veto_baseline": "V2",
+      "veto_candidate": "无",
+      "sum_baseline": 28,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E05",
+      "group": "mixed",
+      "baseline": [
+        4,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "candidate": [
+        4,
+        5,
+        5,
+        5,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 30,
+      "sum_candidate": 30
+    },
+    {
+      "id": "E06",
+      "group": "mixed",
+      "baseline": [
+        4,
+        4,
+        5,
+        4,
+        5,
+        4,
+        4
+      ],
+      "candidate": [
+        4,
+        5,
+        5,
+        5,
+        5,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 30,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E07",
+      "group": "major_only",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        3,
+        4,
+        4
+      ],
+      "candidate": [
+        4,
+        5,
+        5,
+        5,
+        5,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 27,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E08",
+      "group": "minor_only",
+      "baseline": [
+        4,
+        4,
+        5,
+        4,
+        4,
+        3,
+        4
+      ],
+      "candidate": [
+        4,
+        5,
+        5,
+        4,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 28,
+      "sum_candidate": 29
+    },
+    {
+      "id": "E09",
+      "group": "minor_only",
+      "baseline": [
+        5,
+        5,
+        5,
+        4,
+        5,
+        5,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        4,
+        5,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 33,
+      "sum_candidate": 32
+    },
+    {
+      "id": "E10",
+      "group": "major_only",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 28,
+      "sum_candidate": 32
+    }
+  ]
+}

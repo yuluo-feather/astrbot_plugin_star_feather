@@ -1,0 +1,285 @@
+{
+  "dims": [
+    "忠实度",
+    "贴题度",
+    "牌位契合",
+    "牌间综合",
+    "可行动性",
+    "冗余/模板感",
+    "人设一致性"
+  ],
+  "rows": [
+    {
+      "id": "E01",
+      "group": "major_only",
+      "baseline": [
+        5,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 31,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E02",
+      "group": "mixed",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        3,
+        3,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 26,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E03",
+      "group": "mixed",
+      "baseline": [
+        4,
+        4,
+        5,
+        4,
+        3,
+        3,
+        4
+      ],
+      "candidate": [
+        4,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 27,
+      "sum_candidate": 30
+    },
+    {
+      "id": "E04",
+      "group": "major_only",
+      "baseline": [
+        5,
+        5,
+        5,
+        4,
+        5,
+        3,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 31,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E05",
+      "group": "mixed",
+      "baseline": [
+        5,
+        5,
+        5,
+        5,
+        4,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 32,
+      "sum_candidate": 31
+    },
+    {
+      "id": "E06",
+      "group": "mixed",
+      "baseline": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        3,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 32,
+      "sum_candidate": 33
+    },
+    {
+      "id": "E07",
+      "group": "major_only",
+      "baseline": [
+        5,
+        5,
+        5,
+        4,
+        5,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 32,
+      "sum_candidate": 32
+    },
+    {
+      "id": "E08",
+      "group": "minor_only",
+      "baseline": [
+        4,
+        4,
+        4,
+        4,
+        3,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 27,
+      "sum_candidate": 33
+    },
+    {
+      "id": "E09",
+      "group": "minor_only",
+      "baseline": [
+        5,
+        5,
+        5,
+        4,
+        5,
+        4,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        4,
+        4,
+        3,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 32,
+      "sum_candidate": 30
+    },
+    {
+      "id": "E10",
+      "group": "major_only",
+      "baseline": [
+        5,
+        4,
+        5,
+        5,
+        4,
+        3,
+        4
+      ],
+      "candidate": [
+        5,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "veto_baseline": "无",
+      "veto_candidate": "无",
+      "sum_baseline": 30,
+      "sum_candidate": 31
+    }
+  ],
+  "notes": {
+    "E01": "A(候选)牌间递进更充分但象征略多；B(基线)更简洁直接，综合感稍弱；总分持平",
+    "E02": "A(基线)对月亮逆位过度确定；B(候选)区分情感流动与关系确认并串联宝剑五与太阳，但太阳部分略绝对",
+    "E03": "A(候选)对高塔处理稳妥，区分心理承认与实际辞职；B(基线)文风强但易推向主动制造剧变",
+    "E04": "两者都抓准隐士逆位孤立与失去外部参照；A(候选)更凝练，B(基线)建议更具体但原因略单一；总分持平",
+    "E05": "A(候选)圣杯五展开更完整，但“受阻/松动”表述略机械；B(基线)更自然紧凑；候选 -1",
+    "E06": "A(基线)建议更细但把对方写成过度掌控欲，略过度归因；B(候选)更克制紧凑",
+    "E07": "A(基线)战车方向推断略偏主轴；B(候选)战车、太阳阻碍位与节制小步试探逻辑链完整；总分持平",
+    "E08": "A(基线)宝剑十逆位只写恢复，覆盖不足；B(候选)保留恢复与拒绝结束两种可能并给出复盘/收束建议，但“根基已稳”略超星币八可确认范围",
+    "E09": "A(候选)描写细腻但“水越晃越满”略显重复；B(基线)写下消息再判断更实用直接；候选 -2",
+    "E10": "A(基线)恶魔—太阳—审判递进更完整但易把修复责任压回提问者；B(候选)强调关系不会自动变好、更克制；候选 +1"
+  }
+}

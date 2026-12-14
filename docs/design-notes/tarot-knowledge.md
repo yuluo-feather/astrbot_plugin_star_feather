@@ -161,7 +161,7 @@
 - 知识模块导入失败不阻塞提示词模块启动（`ai/prompts.py` 使用固定 legacy 版本标识）。
 - 不改缓存结构，只改版本标识与读写判定；不引入卡面/字体/WebUI 接口改造；阶段 2 已补小阿卡纳
   `core` 与选择性 `imagery`、未填 `facets`；阶段 3 另行评审。
-- 阶段 1 已完成 10 条小样两轮盲评（结果见 `tools/tarot_eval_pilot_20261215/`）；阶段 2 第三轮盲评已完成
+- 阶段 1 已完成 10 条小样两轮盲评（结果见 `docs/evaluations/tarot-knowledge-20261215/`）；阶段 2 第三轮盲评已完成
   （baseline 阶段 1 `3deee4b` vs 候选 `cefe97b`，总分 30.00→31.30，5 胜 / 3 平 / 2 负，硬否决 0；
   输入 token 中位 1.16x、输出 token 中位 0.94x、总延迟中位 1.03x），结果见
-  `tools/tarot_eval_pilot_20261215/评估结果_20261215_round3.md`。
+  `docs/evaluations/tarot-knowledge-20261215/round3_report.md`。

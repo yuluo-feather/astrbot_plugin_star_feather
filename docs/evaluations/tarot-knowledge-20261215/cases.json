@@ -1,0 +1,299 @@
+{
+  "meta": {
+    "name": "tarot-knowledge-stage1-pilot",
+    "created": "2026-12-15",
+    "baseline": "b01bce0",
+    "candidate": "b8c1693",
+    "target_count": 10
+  },
+  "cases": [
+    {
+      "id": "E01",
+      "question": "我和她最近冷战了，接下来还有可能和好吗？",
+      "formation": "羽时三刻",
+      "positions": [
+        "过去",
+        "现在",
+        "未来"
+      ],
+      "picks": [
+        {
+          "id": "major_02",
+          "upright": true
+        },
+        {
+          "id": "major_06",
+          "upright": false
+        },
+        {
+          "id": "major_17",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "感情",
+        "major",
+        "reversed",
+        "complement"
+      ]
+    },
+    {
+      "id": "E02",
+      "question": "这段暧昧关系里，对方是怎么想的？我们该怎么走下去？",
+      "formation": "恋羽十字",
+      "positions": [
+        "你",
+        "对方",
+        "关系现状",
+        "未来走向"
+      ],
+      "picks": [
+        {
+          "id": "cups_02",
+          "upright": true
+        },
+        {
+          "id": "major_18",
+          "upright": false
+        },
+        {
+          "id": "swords_05",
+          "upright": true
+        },
+        {
+          "id": "major_19",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "感情",
+        "mixed",
+        "reversed",
+        "tension"
+      ]
+    },
+    {
+      "id": "E03",
+      "question": "我在考虑要不要换工作，现在该看清什么、怎么做？",
+      "formation": "羽镜",
+      "positions": [
+        "现状",
+        "阻碍",
+        "建议"
+      ],
+      "picks": [
+        {
+          "id": "major_10",
+          "upright": false
+        },
+        {
+          "id": "wands_06",
+          "upright": true
+        },
+        {
+          "id": "major_16",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "事业",
+        "mixed",
+        "reversed",
+        "position_conflict"
+      ]
+    },
+    {
+      "id": "E04",
+      "question": "最近总是对未来感到迷茫，我该把注意力放回哪里？",
+      "formation": "羽签",
+      "positions": [
+        "你的当下"
+      ],
+      "picks": [
+        {
+          "id": "major_09",
+          "upright": false
+        }
+      ],
+      "tags": [
+        "成长",
+        "major",
+        "reversed"
+      ]
+    },
+    {
+      "id": "E05",
+      "question": "我和好朋友因为一件小事疏远了，这段关系还有修复的空间吗？",
+      "formation": "羽时三刻",
+      "positions": [
+        "过去",
+        "现在",
+        "未来"
+      ],
+      "picks": [
+        {
+          "id": "swords_03",
+          "upright": true
+        },
+        {
+          "id": "major_05",
+          "upright": false
+        },
+        {
+          "id": "cups_05",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "nonstandard",
+        "mixed",
+        "reversed",
+        "tension"
+      ]
+    },
+    {
+      "id": "E06",
+      "question": "我们在筹备一个合作项目，这段合作能继续推进吗？",
+      "formation": "恋羽十字",
+      "positions": [
+        "你",
+        "对方",
+        "关系现状",
+        "未来走向"
+      ],
+      "picks": [
+        {
+          "id": "wands_12",
+          "upright": true
+        },
+        {
+          "id": "major_04",
+          "upright": false
+        },
+        {
+          "id": "pentacles_03",
+          "upright": true
+        },
+        {
+          "id": "major_21",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "nonstandard",
+        "mixed",
+        "reversed",
+        "complement"
+      ]
+    },
+    {
+      "id": "E07",
+      "question": "我面前有一个重要决定，应该继续稳着还是冒险改变？",
+      "formation": "羽镜",
+      "positions": [
+        "现状",
+        "阻碍",
+        "建议"
+      ],
+      "picks": [
+        {
+          "id": "major_07",
+          "upright": true
+        },
+        {
+          "id": "major_19",
+          "upright": true
+        },
+        {
+          "id": "major_14",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "nonstandard",
+        "major",
+        "position_conflict",
+        "complement"
+      ]
+    },
+    {
+      "id": "E08",
+      "question": "我最近在推进一个重要项目，接下来几个月该注意什么？",
+      "formation": "羽时三刻",
+      "positions": [
+        "过去",
+        "现在",
+        "未来"
+      ],
+      "picks": [
+        {
+          "id": "pentacles_08",
+          "upright": true
+        },
+        {
+          "id": "wands_05",
+          "upright": true
+        },
+        {
+          "id": "swords_10",
+          "upright": false
+        }
+      ],
+      "tags": [
+        "事业",
+        "unknown_knowledge",
+        "reversed",
+        "tension"
+      ]
+    },
+    {
+      "id": "E09",
+      "question": "我应该主动联系他吗？还是先等等？",
+      "formation": "羽签",
+      "positions": [
+        "你的当下"
+      ],
+      "picks": [
+        {
+          "id": "cups_11",
+          "upright": false
+        }
+      ],
+      "tags": [
+        "感情",
+        "unknown_knowledge",
+        "reversed"
+      ]
+    },
+    {
+      "id": "E10",
+      "question": "最近家里关系很紧张，我该怎么面对？",
+      "formation": "羽时三刻",
+      "positions": [
+        "过去",
+        "现在",
+        "未来"
+      ],
+      "picks": [
+        {
+          "id": "major_15",
+          "upright": true
+        },
+        {
+          "id": "major_19",
+          "upright": true
+        },
+        {
+          "id": "major_20",
+          "upright": true
+        }
+      ],
+      "tags": [
+        "nonstandard",
+        "major",
+        "position_conflict",
+        "tension"
+      ]
+    }
+  ]
+}
