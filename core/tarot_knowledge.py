@@ -16,7 +16,7 @@
 import hashlib
 import json
 
-from .tarot_data import TAROT_CARDS
+from .tarot_data import SUIT_CN, TAROT_CARDS
 
 KNOWLEDGE_SCHEMA = "star_feather.tarot_knowledge.v1"
 REVERSED_ENERGY_TYPES = ("过度", "受阻", "内化", "松动")
@@ -980,23 +980,30 @@ def _canonical_json(data) -> str:
 
 
 def knowledge_fingerprint(*, cards=None, suits=None, numbers=None, courts=None,
-                          legacy=None) -> str:
+                          suit_names=None, legacy=None) -> str:
     """对实际参与 AI 解读的素材计算内容指纹（不含本版本号与审查记录）。
 
-    旧 TAROT_CARDS 只对未收录牌的回退素材有意义；阶段 2 后 78 张均已收录时
-    legacy 不参与指纹。这里保留“只计未收录牌”的过滤，兼容未来或部分收录情形，
-    并避免编辑已收录牌的旧释义时无意义地作废解读缓存。
+    render_detail 对已收录牌仍从 TAROT_CARDS/SUIT_CN 读取牌名与花色展示名，这些
+    标签字段也进入指纹；已收录牌未被 AI 使用的旧 up/down 文本不参与，避免无意义
+    地作废解读缓存。未收录牌仍整体进入 legacy 回退素材，兼容未来或部分收录情形。
     """
     effective_cards = CARD_KNOWLEDGE if cards is None else cards
     legacy_cards = TAROT_CARDS if legacy is None else legacy
     fallback_legacy = [card for card in legacy_cards
                        if card.get("id") not in effective_cards]
+    covered_labels = [
+        {"id": card.get("id", ""), "cn": card.get("cn", ""),
+         "suit": card.get("suit", "")}
+        for card in legacy_cards if card.get("id") in effective_cards
+    ]
     payload = {
         "schema": KNOWLEDGE_SCHEMA,
         "suits": SUIT_INFO if suits is None else suits,
         "numbers": NUMBER_INFO if numbers is None else numbers,
         "courts": COURT_INFO if courts is None else courts,
+        "suit_names": SUIT_CN if suit_names is None else suit_names,
         "cards": effective_cards,
+        "card_labels": covered_labels,
         "legacy": fallback_legacy,
     }
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()

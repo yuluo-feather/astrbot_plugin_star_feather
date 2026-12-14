@@ -18,7 +18,10 @@ from data.plugins.astrbot_plugin_star_feather.core.spreads import (
     SPREAD_VERSION,
     spread_fingerprint,
 )
-from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS
+from data.plugins.astrbot_plugin_star_feather.core.tarot_data import (
+    SUIT_CN,
+    TAROT_CARDS,
+)
 from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
     CARD_KNOWLEDGE,
     CORE_MAX_LEN,
@@ -145,13 +148,20 @@ def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
     courts = copy.deepcopy(COURT_INFO)
     courts["12"]["archetype"] = "改一笔"
     assert knowledge_fingerprint(courts=courts) != base
+    suit_names = copy.deepcopy(SUIT_CN)
+    suit_names["wands"] = "改花色名"
+    assert knowledge_fingerprint(suit_names=suit_names) != base
     legacy = copy.deepcopy(TAROT_CARDS)
     legacy_card = next(card for card in legacy if card["id"] == "wands_01")
     legacy_card["up"]["what"] = "改一笔"
     assert knowledge_fingerprint(legacy=legacy) == base
+    legacy_card["cn"] = "改牌名"
+    assert knowledge_fingerprint(legacy=legacy) != base
     partial_cards = copy.deepcopy(CARD_KNOWLEDGE)
     partial_cards.pop("wands_01")
-    assert knowledge_fingerprint(cards=partial_cards, legacy=legacy) != \
+    fallback_legacy = copy.deepcopy(TAROT_CARDS)
+    next(card for card in fallback_legacy if card["id"] == "wands_01")["up"]["what"] = "改一笔"
+    assert knowledge_fingerprint(cards=partial_cards, legacy=fallback_legacy) != \
         knowledge_fingerprint(cards=partial_cards)
 
 

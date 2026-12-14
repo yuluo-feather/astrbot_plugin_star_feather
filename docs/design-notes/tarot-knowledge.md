@@ -48,9 +48,9 @@
 
 ## 3. 版本指纹与缓存失效
 
-- `KNOWLEDGE_VERSION = sha256(canonical_json(SUIT_INFO, NUMBER_INFO, COURT_INFO, CARD_KNOWLEDGE, 未收录牌的 TAROT_CARDS))`
-  （实际进入 AI 解读的素材；已进入 `CARD_KNOWLEDGE` 的牌不再向 AI 输出旧字段，其旧字段变化不应作废解读缓存；
-  阶段 2 后 78 张全部收录，正常情况下 legacy 过滤结果为空；保留过滤以兼容未来/部分收录；
+- `KNOWLEDGE_VERSION = sha256(canonical_json(SUIT_INFO, NUMBER_INFO, COURT_INFO, SUIT_CN, CARD_KNOWLEDGE, 已收录牌标签(id/cn/suit), 未收录牌的 TAROT_CARDS))`
+  （实际进入 AI 解读的素材；`render_detail` 仍从 `TAROT_CARDS`/`SUIT_CN` 读取牌名与花色展示名，因此这些标签字段必须计入；
+  已收录牌的旧 `up/down` 不参与指纹，避免无意义地作废解读缓存；阶段 2 后 78 张全部收录，正常情况下 legacy 过滤结果为空；
   键排序固定、UTF-8、不包含自身与审查记录）。
 - `SPREAD_VERSION = sha256(canonical_json(FORMATIONS, POSITION_BASE, SPREAD_CONTEXT))`。
 - `PROMPT_RULE_VERSION = sha256(提示词规则/系统提示/人设系统段的内容指纹)[:16]`。
@@ -161,5 +161,7 @@
 - 知识模块导入失败不阻塞提示词模块启动（`ai/prompts.py` 使用固定 legacy 版本标识）。
 - 不改缓存结构，只改版本标识与读写判定；不引入卡面/字体/WebUI 接口改造；阶段 2 已补小阿卡纳
   `core` 与选择性 `imagery`、未填 `facets`；阶段 3 另行评审。
-- 阶段 1 已完成 10 条小样两轮盲评（结果见 `tools/tarot_eval_pilot_20261215/`）；阶段 2 需按计划书
-  §7.2 复评并通过主人盲评，token/延迟与质量结果待补。
+- 阶段 1 已完成 10 条小样两轮盲评（结果见 `tools/tarot_eval_pilot_20261215/`）；阶段 2 第三轮盲评已完成
+  （baseline 阶段 1 `3deee4b` vs 候选 `cefe97b`，总分 30.00→31.30，5 胜 / 3 平 / 2 负，硬否决 0；
+  输入 token 中位 1.16x、输出 token 中位 0.94x、总延迟中位 1.03x），结果见
+  `tools/tarot_eval_pilot_20261215/评估结果_20261215_round3.md`。
