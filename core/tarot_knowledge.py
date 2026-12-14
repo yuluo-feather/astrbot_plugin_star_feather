@@ -1,13 +1,16 @@
-"""牌义知识层（阶段 1：22 张大阿卡纳 + 共享辅助结构）。
+"""牌义知识层（阶段 2：22 张大阿卡纳 + 56 张小阿卡纳）。
 
 维特体系（Rider-Waite-Smith）经典核心释义与牌面可见元素的人工整理：
 - SUIT_INFO / NUMBER_INFO / COURT_INFO 只作辅助推导信息，不得组合替代单牌 core；
 - 大阿卡纳使用 arcana_type="major"、suit=None、card_number 为牌面编号，
   不套用花色与数字阶段；
+- 小阿卡纳使用 arcana_type="minor"、suit/card_number 必填（1~10 数字牌、11~14 宫廷牌），
+  元素由 SUIT_INFO 推导；imagery 仅对能可靠核实的维特牌面元素选择性录入；
 - 逆位 down.energy 必须沿用现有四类能量（过度 / 受阻 / 内化 / 松动），并与
   TAROT_CARDS 的 down.energy 首段一致；
-- 逐牌逆位审查记录见 REVERSED_ENERGY_REVIEWS（2026-12-15 主人已逐牌审阅通过）
-  与 docs/design-notes/tarot-knowledge.md；
+- 逐牌逆位审查记录见 REVERSED_ENERGY_REVIEWS 与 docs/design-notes/tarot-knowledge.md：
+  阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条按旧字段首段与维特核心
+  对齐登记，待主人逐牌复核；
 - 本模块是 AI 知识约束，不改现有 TAROT_CARDS、卡面渲染与本地兜底。
 """
 import hashlib
@@ -53,9 +56,9 @@ COURT_INFO = {
     "14": {"rank": "国王", "archetype": "掌握、责任、外在秩序与决断"},
 }
 
-# 阶段 1：22 张大阿卡纳。facets 为三域人工覆盖的可选增强；
-# core / imagery 为本阶段必要内容；imagery 只收维特牌面明确可见元素。
-CARD_KNOWLEDGE = {
+# 阶段 1：22 张大阿卡纳（facets 为三域人工覆盖的可选增强；core / imagery 为必要内容）。
+# 阶段 2：56 张小阿卡纳（正逆位 core 必填，energy 沿用四类，imagery 选择性录入；facets 暂不填）。
+CARD_KNOWLEDGE: dict[str, dict] = {
     "major_00": {
         "arcana_type": "major", "suit": None, "card_number": "0",
         "theme": "未知、启程与信任",
@@ -540,11 +543,350 @@ CARD_KNOWLEDGE = {
             },
         },
     },
+
+
+    # 阶段 2：56 张小阿卡纳（1~10 数字牌 / 11~14 宫廷牌）；imagery 仅收维特牌面明确元素。
+    "wands_01": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "1",
+        "imagery": ["云中伸出的手", "发芽权杖"],
+        "up": {"core": "灵感与热情点燃新行动，抓住机会迈出第一步"},
+        "down": {"core": "热情受阻或时机未熟，先蓄力别急着否定方向", "energy": "受阻"},
+    },
+    "wands_02": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "2",
+        "imagery": ["城墙天台", "手持地球仪", "远望海面"],
+        "up": {"core": "已有规划与选择权，立足当下展望更远的可能"},
+        "down": {"core": "畏缩犹豫或计划搁浅，需要走出舒适区看清风险", "energy": "受阻"},
+    },
+    "wands_03": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "3",
+        "imagery": ["崖边远眺", "海面帆船", "三根权杖"],
+        "up": {"core": "前期投入已有回应，拓宽视野等待成果扩展"},
+        "down": {"core": "进展延迟或等待落空，需检查计划是否超出承受", "energy": "受阻"},
+    },
+    "wands_04": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "4",
+        "imagery": ["四杖花环", "高举花束", "城堡前庆祝"],
+        "up": {"core": "阶段成果带来安定与庆祝，关系或合作值得同庆"},
+        "down": {"core": "根基未稳或庆祝延迟，先把基础安顿好", "energy": "受阻"},
+    },
+    "wands_05": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "5",
+        "imagery": ["五个持杖人", "杂乱交锋"],
+        "up": {"core": "多方竞争与意见交锋，在磨合中寻找自己的立场"},
+        "down": {"core": "冲突升级或内耗过度，先停下确认到底在争什么", "energy": "过度"},
+    },
+    "wands_06": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "6",
+        "imagery": ["骑白马者", "桂冠", "人群欢呼"],
+        "up": {"core": "努力获得认可与胜利，自信接受掌声继续前进"},
+        "down": {"core": "认可缺席或掌声虚浮，别把自我价值交给外界", "energy": "内化"},
+    },
+    "wands_07": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "7",
+        "imagery": ["高地防守", "下方六杖"],
+        "up": {"core": "占据有利位置坚守立场，面对压力不退让"},
+        "down": {"core": "长期防守令人疲惫，怀疑是否值得继续硬撑", "energy": "内化"},
+    },
+    "wands_08": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "8",
+        "imagery": ["八杖凌空", "河流丘陵"],
+        "up": {"core": "消息与进展迅速到来，顺势推进不要迟疑"},
+        "down": {"core": "进度受阻或消息延迟，先理清顺序再行动", "energy": "受阻"},
+    },
+    "wands_09": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "9",
+        "imagery": ["绷带守卫", "杖栅栏"],
+        "up": {"core": "带伤守住最后防线，以经验和警觉坚持到底"},
+        "down": {"core": "戒备过度或身心疲惫，风声鹤唳里也要分辨敌友", "energy": "过度"},
+    },
+    "wands_10": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "10",
+        "imagery": ["抱十杖前行", "远处城镇"],
+        "up": {"core": "重担在肩且接近终点，学会分担别独自硬扛"},
+        "down": {"core": "承担过度或不肯放手，放下不属于责任的重担", "energy": "过度"},
+    },
+    "wands_11": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "11",
+        "imagery": ["年轻侍从", "手持长杖", "黄衣羽帽"],
+        "up": {"core": "被热情与新灵感驱动，带着好奇探索新方向"},
+        "down": {"core": "热情发散或只有三分钟热度，需要选定主线坚持", "energy": "过度"},
+    },
+    "wands_12": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "12",
+        "imagery": ["冲锋骑士", "跃起战马", "飞扬披风"],
+        "up": {"core": "被热情驱使迅速推进，行动力强但需留刹车"},
+        "down": {"core": "冲劲过量或鲁莽急躁，方向与后果都要看清", "energy": "过度"},
+    },
+    "wands_13": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "13",
+        "imagery": ["狮子王座", "向日葵", "黑猫"],
+        "up": {"core": "自信独立且温暖果断，以魅力与行动掌控自己的场域"},
+        "down": {"core": "自我怀疑或比较心起，别拿他人光芒否定自己", "energy": "内化"},
+    },
+    "wands_14": {
+        "arcana_type": "minor", "suit": "wands", "card_number": "14",
+        "imagery": ["狮子王座", "火焰纹袍", "手持权杖"],
+        "up": {"core": "有远见与领导力，果断掌舵并把愿景说清楚"},
+        "down": {"core": "专断过头听不进劝，别让面子和冲动替代判断", "energy": "过度"},
+    },
+    "cups_01": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "1",
+        "imagery": ["云中托杯", "白鸽", "五道水流"],
+        "up": {"core": "新的情感或灵感涌来，敞开心让感受自然流动"},
+        "down": {"core": "情感封存或拒绝接收，先允许自己表达与感受", "energy": "内化"},
+    },
+    "cups_02": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "2",
+        "imagery": ["两人举杯", "双蛇杖", "狮首"],
+        "up": {"core": "彼此吸引与相互回应，平等关系在真诚中靠近"},
+        "down": {"core": "关系失衡或步调错位，先把话说开重新对齐", "energy": "受阻"},
+    },
+    "cups_03": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "3",
+        "imagery": ["三人举杯", "脚下果实"],
+        "up": {"core": "友谊与共享喜悦带来支持，值得庆祝与联结"},
+        "down": {"core": "社交超载或闲话界线模糊，适度退场看清真心", "energy": "过度"},
+    },
+    "cups_04": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "4",
+        "imagery": ["树下沉思", "云中递杯"],
+        "up": {"core": "倦怠沉思让人忽略眼前机会，抬头接住新可能"},
+        "down": {"core": "走出阴霾，重新愿意看见机会并回应外界", "energy": "松动"},
+    },
+    "cups_05": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "5",
+        "imagery": ["三只倒杯", "身后两只立杯", "披风背影"],
+        "up": {"core": "失落与遗憾笼罩，但别只盯着失去而看不见留下"},
+        "down": {"core": "悲伤退潮开始回身，把旧账放下看见剩余美好", "energy": "松动"},
+    },
+    "cups_06": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "6",
+        "imagery": ["庭院孩童", "递花杯"],
+        "up": {"core": "旧日回忆与善意重现，温暖之余别让过去替代现在"},
+        "down": {"core": "沉溺旧时光或回避当下，回忆不能替你面对现实", "energy": "内化"},
+    },
+    "cups_07": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "7",
+        "imagery": ["云中七杯", "幻象剪影"],
+        "up": {"core": "幻想与选择太多迷人眼，需要回归现实做出取舍"},
+        "down": {"core": "迷雾散去虚象退场，落回地面挑一件实际可行的", "energy": "松动"},
+    },
+    "cups_08": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "8",
+        "imagery": ["背身离开", "八只叠杯", "月下山路"],
+        "up": {"core": "告别熟悉但已不再满足自己的处境，追寻更深意义"},
+        "down": {"core": "去留拉扯反复回头，畏惧改变让人动弹不得", "energy": "受阻"},
+    },
+    "cups_09": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "9",
+        "imagery": ["抱臂而坐", "九杯陈列"],
+        "up": {"core": "愿望达成与满足感洋溢，享受成果而不急着索求更多"},
+        "down": {"core": "表面圆满却内心空落，审视真正想要的满足", "energy": "内化"},
+    },
+    "cups_10": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "10",
+        "imagery": ["彩虹十杯", "牵手夫妻", "奔跑孩童"],
+        "up": {"core": "关系与家庭的情感圆满，共享安宁与归属"},
+        "down": {"core": "表面和睦但有未被说出的心事，温度需要修复", "energy": "内化"},
+    },
+    "cups_11": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "11",
+        "imagery": ["杯中小鱼", "年轻侍从"],
+        "up": {"core": "浪漫消息或创意萌动，保护那份稚气与感性"},
+        "down": {"core": "情绪外溢或设想太多，给感觉找到落地的出口", "energy": "过度"},
+    },
+    "cups_12": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "12",
+        "imagery": ["白马骑士", "手捧圣杯"],
+        "up": {"core": "带着理想与诚意发出邀约，温柔推进但不催促"},
+        "down": {"core": "承诺悬空忽冷忽热，观察行动而非只听漂亮话", "energy": "受阻"},
+    },
+    "cups_13": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "13",
+        "imagery": ["水边王座", "带盖圣杯"],
+        "up": {"core": "温柔共情且直觉敏锐，能接住他人也守住边界"},
+        "down": {"core": "共情超载界限消失，先分清别人的情绪与自己的", "energy": "过度"},
+    },
+    "cups_14": {
+        "arcana_type": "minor", "suit": "cups", "card_number": "14",
+        "imagery": ["海上王座", "持杯权杖"],
+        "up": {"core": "情感成熟稳重，在风浪里保持平静与担当"},
+        "down": {"core": "情绪封舱心口不一，平静表面下积压的话要说出口", "energy": "内化"},
+    },
+    "swords_01": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "1",
+        "imagery": ["云中举剑", "王冠", "橄榄枝"],
+        "up": {"core": "真相与思路劈开迷雾，以清晰判断切入关键"},
+        "down": {"core": "思路打结或表达走偏，先想清楚再开口核对", "energy": "受阻"},
+    },
+    "swords_02": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "2",
+        "imagery": ["蒙眼女子", "交叉双剑", "新月"],
+        "up": {"core": "蒙眼维持僵局与回避，逃避抉择只是暂时平衡"},
+        "down": {"core": "遮罩落地拖延失效，真相逼近必须作出选择", "energy": "松动"},
+    },
+    "swords_03": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "3",
+        "imagery": ["三剑穿心", "雨云"],
+        "up": {"core": "心碎与刺痛真相无法回避，允许悲伤但要处理伤口"},
+        "down": {"core": "痛觉退潮伤口开始愈合，给宽恕与放下留位置", "energy": "松动"},
+    },
+    "swords_04": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "4",
+        "imagery": ["石台休憩", "三剑悬墙", "彩窗"],
+        "up": {"core": "主动休整暂停战斗，恢复精力才能继续前行"},
+        "down": {"core": "倦意未散恢复不足，勉强复出反而拖慢进度", "energy": "受阻"},
+    },
+    "swords_05": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "5",
+        "imagery": ["持剑回望", "两人离去", "阴云"],
+        "up": {"core": "争执获胜却付出代价，别为了赢伤害关系"},
+        "down": {"core": "打不动了开始想收手，把对错放下转向和解", "energy": "松动"},
+    },
+    "swords_06": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "6",
+        "imagery": ["渡船一家", "船上六剑"],
+        "up": {"core": "离开风暴驶向平静，过渡期虽有旧事同行仍向前"},
+        "down": {"core": "旧事拖拽或过渡受阻，轻装才划得动船", "energy": "受阻"},
+    },
+    "swords_07": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "7",
+        "imagery": ["抱剑潜行", "留下两剑", "营帐"],
+        "up": {"core": "用策略独辟蹊径，聪明行动但别绕过诚信"},
+        "down": {"core": "心虚发酵害怕被识破，趁早坦白比被揭穿轻松", "energy": "内化"},
+    },
+    "swords_08": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "8",
+        "imagery": ["蒙眼缚手", "八剑环绕"],
+        "up": {"core": "自我设限的束缚感强烈，其实绳索并未上锁"},
+        "down": {"core": "束缚松动眼界打开，发现一直能走的路", "energy": "松动"},
+    },
+    "swords_09": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "9",
+        "imagery": ["床上坐起", "九剑悬墙"],
+        "up": {"core": "焦虑失眠反复预演最坏结果，把担心写下来面对"},
+        "down": {"core": "长夜将尽焦虑泄气，别让恐惧在黑暗里放大", "energy": "松动"},
+    },
+    "swords_10": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "10",
+        "imagery": ["十剑覆背", "一线天光"],
+        "up": {"core": "谷底终结彻底痛击，承认结束才有力气重生"},
+        "down": {"core": "触底回弹伤口收口，按次序慢慢恢复力气", "energy": "松动"},
+    },
+    "swords_11": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "11",
+        "imagery": ["风中少年", "持剑警戒"],
+        "up": {"core": "敏锐好奇善于观察，把求知变成真正能力"},
+        "down": {"core": "口舌超速疑心过盛，先验证再开口避免招祸", "energy": "过度"},
+    },
+    "swords_12": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "12",
+        "imagery": ["持剑冲锋", "逆风疾驰"],
+        "up": {"core": "果断冲锋直率高效，把锋芒用于解决问题"},
+        "down": {"core": "话说太快锋芒扎人，鲁莽操之过急伤及他人", "energy": "过度"},
+    },
+    "swords_13": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "13",
+        "imagery": ["云中王座", "竖剑", "侧身而坐"],
+        "up": {"core": "独立清醒界限分明，以直言与判断保护自己"},
+        "down": {"core": "冷硬过头口舌锋利，别用高墙隔开亲近的人", "energy": "过度"},
+    },
+    "swords_14": {
+        "arcana_type": "minor", "suit": "swords", "card_number": "14",
+        "imagery": ["云中王座", "竖剑", "蝴蝶纹饰"],
+        "up": {"core": "理智公正逻辑为王，判断经得起推敲"},
+        "down": {"core": "理性霸权心肠冷硬，别让对错压过人情温度", "energy": "过度"},
+    },
+    "pentacles_01": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "1",
+        "imagery": ["云中递币", "花园拱门"],
+        "up": {"core": "实在机会与资源落地，先迈出能扎根的一步"},
+        "down": {"core": "时机擦肩或起步艰难，做足准备等待下一次", "energy": "受阻"},
+    },
+    "pentacles_02": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "2",
+        "imagery": ["两币循环", "无限符号", "海上船只"],
+        "up": {"core": "在收支与事务间灵活周转，动态平衡能接住变化"},
+        "down": {"core": "事务超载拆东补西，砍掉不必要的事减轻负荷", "energy": "过度"},
+    },
+    "pentacles_03": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "3",
+        "imagery": ["工匠刻币", "三人商议", "教堂拱门"],
+        "up": {"core": "团队协作与技能被认可，开工前讲清标准"},
+        "down": {"core": "配合错位标准不一，先沟通再动工减少返工", "energy": "受阻"},
+    },
+    "pentacles_04": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "4",
+        "imagery": ["怀抱星币", "头顶脚下星币", "城市背景"],
+        "up": {"core": "守住资源与安全感，稳握底线但别抓得太紧"},
+        "down": {"core": "只进不出攥得过紧，过度防备让机会进不来", "energy": "过度"},
+    },
+    "pentacles_05": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "5",
+        "imagery": ["风雪行人", "彩窗星币", "亮灯教堂"],
+        "up": {"core": "匮乏与寒冬让人被冷落，仍要朝看得见的援手走"},
+        "down": {"core": "寒冬转暖援手出现，接受帮助让生机回笼", "energy": "松动"},
+    },
+    "pentacles_06": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "6",
+        "imagery": ["天平施予", "跪者接币"],
+        "up": {"core": "给予与接受保持平衡，账目清楚人情才长久"},
+        "down": {"core": "给予失衡人情变债，暗账积累需要摆到明面", "energy": "受阻"},
+    },
+    "pentacles_07": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "7",
+        "imagery": ["农人倚锄", "藤蔓星币"],
+        "up": {"core": "投入正在生长为回报，耐心评估并适当修枝"},
+        "down": {"core": "回报无期投入悬空，复盘一次决定加码或止损", "energy": "受阻"},
+    },
+    "pentacles_08": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "8",
+        "imagery": ["工匠敲币", "墙上星币"],
+        "up": {"core": "专注打磨一项手艺，在重复中积累真正能力"},
+        "down": {"core": "敷衍成习或心思游离，把标准提回来做出成品", "energy": "内化"},
+    },
+    "pentacles_09": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "9",
+        "imagery": ["葡萄园女子", "手臂猎鹰", "星币藤蔓"],
+        "up": {"core": "独立自足享受自己挣来的品质与从容"},
+        "down": {"core": "富足却孤单或手头松散，物质之外还要关系与节制", "energy": "内化"},
+    },
+    "pentacles_10": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "10",
+        "imagery": ["拱门下家族", "白须长者", "星币排列"],
+        "up": {"core": "家族与长期基业稳固，积累可以传承的根基"},
+        "down": {"core": "家账生乱或传承断档，先理顺关系与财务根基", "energy": "受阻"},
+    },
+    "pentacles_11": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "11",
+        "imagery": ["少年端详星币", "田野绿树"],
+        "up": {"core": "务实学习新技能或计划，打好基础慢慢积累"},
+        "down": {"core": "专心难聚执行掉线，把计划砍到最小一步先做完", "energy": "内化"},
+    },
+    "pentacles_12": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "12",
+        "imagery": ["黑马骑士", "手捧星币", "翻耕田地"],
+        "up": {"core": "稳扎稳打可靠负责，慢一些但每一步都算数"},
+        "down": {"core": "进度粘滞固执原地，给自己设期限推动前进", "energy": "受阻"},
+    },
+    "pentacles_13": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "13",
+        "imagery": ["花园王座", "手捧星币", "脚边兔子"],
+        "up": {"core": "务实温暖持家有道，在丰足中照顾生活与身边人"},
+        "down": {"core": "操劳过载身体报警，别只顾付出忘了照顾自己", "energy": "过度"},
+    },
+    "pentacles_14": {
+        "arcana_type": "minor", "suit": "pentacles", "card_number": "14",
+        "imagery": ["公牛王座", "葡萄藤", "手捧星币"],
+        "up": {"core": "事业有成资源稳定，用积累做长远有价值的事"},
+        "down": {"core": "数钱成瘾算计过度，人被金钱牵着走", "energy": "过度"},
+    },
 }
 
-# 逆位语义审查记录：阶段 1 每张已录入逆位必须有登记，且 energy 与知识条目一致；
-# 本表为阶段 1 整理记录，2026-12-15 主人已逐牌审阅通过。说明记录当前主要解释方向，
-# 不要求一张逆位只能有一种表现。
+# 逆位语义审查记录：每张已录入逆位必须有登记，且 energy 与知识条目一致。
+# 阶段 1 的 22 条 2026-12-15 主人已逐牌审阅通过；阶段 2 的 56 条按旧字段首段与维特核心
+# 对齐登记，待主人逐牌复核。说明记录当前主要解释方向，不要求一张逆位只能有一种表现。
 REVERSED_ENERGY_REVIEWS = {
     "major_00": {"energy": "过度", "note": "核心写冲动与准备不足，对应过度型乐观冒险"},
     "major_01": {"energy": "受阻", "note": "核心写工具齐全却不动手，对应启动受阻"},
@@ -568,6 +910,62 @@ REVERSED_ENERGY_REVIEWS = {
     "major_19": {"energy": "受阻", "note": "核心写光芒被遮与进度延后，对应受阻"},
     "major_20": {"energy": "内化", "note": "核心写逃避审判与旧事重提，对应内化"},
     "major_21": {"energy": "受阻", "note": "核心写收尾卡壳与循环未闭，对应受阻"},
+    "wands_01": {"energy": "受阻", "note": "核心写热情受阻或时机未熟，先蓄力别急着否定方向，对应受阻"},
+    "wands_02": {"energy": "受阻", "note": "核心写畏缩犹豫或计划搁浅，需要走出舒适区看清风险，对应受阻"},
+    "wands_03": {"energy": "受阻", "note": "核心写进展延迟或等待落空，需检查计划是否超出承受，对应受阻"},
+    "wands_04": {"energy": "受阻", "note": "核心写根基未稳或庆祝延迟，先把基础安顿好，对应受阻"},
+    "wands_05": {"energy": "过度", "note": "核心写冲突升级或内耗过度，先停下确认到底在争什么，对应过度"},
+    "wands_06": {"energy": "内化", "note": "核心写认可缺席或掌声虚浮，别把自我价值交给外界，对应内化"},
+    "wands_07": {"energy": "内化", "note": "核心写长期防守令人疲惫，怀疑是否值得继续硬撑，对应内化"},
+    "wands_08": {"energy": "受阻", "note": "核心写进度受阻或消息延迟，先理清顺序再行动，对应受阻"},
+    "wands_09": {"energy": "过度", "note": "核心写戒备过度或身心疲惫，风声鹤唳里也要分辨敌友，对应过度"},
+    "wands_10": {"energy": "过度", "note": "核心写承担过度或不肯放手，放下不属于责任的重担，对应过度"},
+    "wands_11": {"energy": "过度", "note": "核心写热情发散或只有三分钟热度，需要选定主线坚持，对应过度"},
+    "wands_12": {"energy": "过度", "note": "核心写冲劲过量或鲁莽急躁，方向与后果都要看清，对应过度"},
+    "wands_13": {"energy": "内化", "note": "核心写自我怀疑或比较心起，别拿他人光芒否定自己，对应内化"},
+    "wands_14": {"energy": "过度", "note": "核心写专断过头听不进劝，别让面子和冲动替代判断，对应过度"},
+    "cups_01": {"energy": "内化", "note": "核心写情感封存或拒绝接收，先允许自己表达与感受，对应内化"},
+    "cups_02": {"energy": "受阻", "note": "核心写关系失衡或步调错位，先把话说开重新对齐，对应受阻"},
+    "cups_03": {"energy": "过度", "note": "核心写社交超载或闲话界线模糊，适度退场看清真心，对应过度"},
+    "cups_04": {"energy": "松动", "note": "核心写走出阴霾，重新愿意看见机会并回应外界，对应松动"},
+    "cups_05": {"energy": "松动", "note": "核心写悲伤退潮开始回身，把旧账放下看见剩余美好，对应松动"},
+    "cups_06": {"energy": "内化", "note": "核心写沉溺旧时光或回避当下，回忆不能替你面对现实，对应内化"},
+    "cups_07": {"energy": "松动", "note": "核心写迷雾散去虚象退场，落回地面挑一件实际可行的，对应松动"},
+    "cups_08": {"energy": "受阻", "note": "核心写去留拉扯反复回头，畏惧改变让人动弹不得，对应受阻"},
+    "cups_09": {"energy": "内化", "note": "核心写表面圆满却内心空落，审视真正想要的满足，对应内化"},
+    "cups_10": {"energy": "内化", "note": "核心写表面和睦但有未被说出的心事，温度需要修复，对应内化"},
+    "cups_11": {"energy": "过度", "note": "核心写情绪外溢或设想太多，给感觉找到落地的出口，对应过度"},
+    "cups_12": {"energy": "受阻", "note": "核心写承诺悬空忽冷忽热，观察行动而非只听漂亮话，对应受阻"},
+    "cups_13": {"energy": "过度", "note": "核心写共情超载界限消失，先分清别人的情绪与自己的，对应过度"},
+    "cups_14": {"energy": "内化", "note": "核心写情绪封舱心口不一，平静表面下积压的话要说出口，对应内化"},
+    "swords_01": {"energy": "受阻", "note": "核心写思路打结或表达走偏，先想清楚再开口核对，对应受阻"},
+    "swords_02": {"energy": "松动", "note": "核心写遮罩落地拖延失效，真相逼近必须作出选择，对应松动"},
+    "swords_03": {"energy": "松动", "note": "核心写痛觉退潮伤口开始愈合，给宽恕与放下留位置，对应松动"},
+    "swords_04": {"energy": "受阻", "note": "核心写倦意未散恢复不足，勉强复出反而拖慢进度，对应受阻"},
+    "swords_05": {"energy": "松动", "note": "核心写打不动了开始想收手，把对错放下转向和解，对应松动"},
+    "swords_06": {"energy": "受阻", "note": "核心写旧事拖拽或过渡受阻，轻装才划得动船，对应受阻"},
+    "swords_07": {"energy": "内化", "note": "核心写心虚发酵害怕被识破，趁早坦白比被揭穿轻松，对应内化"},
+    "swords_08": {"energy": "松动", "note": "核心写束缚松动眼界打开，发现一直能走的路，对应松动"},
+    "swords_09": {"energy": "松动", "note": "核心写长夜将尽焦虑泄气，别让恐惧在黑暗里放大，对应松动"},
+    "swords_10": {"energy": "松动", "note": "核心写触底回弹伤口收口，按次序慢慢恢复力气，对应松动"},
+    "swords_11": {"energy": "过度", "note": "核心写口舌超速疑心过盛，先验证再开口避免招祸，对应过度"},
+    "swords_12": {"energy": "过度", "note": "核心写话说太快锋芒扎人，鲁莽操之过急伤及他人，对应过度"},
+    "swords_13": {"energy": "过度", "note": "核心写冷硬过头口舌锋利，别用高墙隔开亲近的人，对应过度"},
+    "swords_14": {"energy": "过度", "note": "核心写理性霸权心肠冷硬，别让对错压过人情温度，对应过度"},
+    "pentacles_01": {"energy": "受阻", "note": "核心写时机擦肩或起步艰难，做足准备等待下一次，对应受阻"},
+    "pentacles_02": {"energy": "过度", "note": "核心写事务超载拆东补西，砍掉不必要的事减轻负荷，对应过度"},
+    "pentacles_03": {"energy": "受阻", "note": "核心写配合错位标准不一，先沟通再动工减少返工，对应受阻"},
+    "pentacles_04": {"energy": "过度", "note": "核心写只进不出攥得过紧，过度防备让机会进不来，对应过度"},
+    "pentacles_05": {"energy": "松动", "note": "核心写寒冬转暖援手出现，接受帮助让生机回笼，对应松动"},
+    "pentacles_06": {"energy": "受阻", "note": "核心写给予失衡人情变债，暗账积累需要摆到明面，对应受阻"},
+    "pentacles_07": {"energy": "受阻", "note": "核心写回报无期投入悬空，复盘一次决定加码或止损，对应受阻"},
+    "pentacles_08": {"energy": "内化", "note": "核心写敷衍成习或心思游离，把标准提回来做出成品，对应内化"},
+    "pentacles_09": {"energy": "内化", "note": "核心写富足却孤单或手头松散，物质之外还要关系与节制，对应内化"},
+    "pentacles_10": {"energy": "受阻", "note": "核心写家账生乱或传承断档，先理顺关系与财务根基，对应受阻"},
+    "pentacles_11": {"energy": "内化", "note": "核心写专心难聚执行掉线，把计划砍到最小一步先做完，对应内化"},
+    "pentacles_12": {"energy": "受阻", "note": "核心写进度粘滞固执原地，给自己设期限推动前进，对应受阻"},
+    "pentacles_13": {"energy": "过度", "note": "核心写操劳过载身体报警，别只顾付出忘了照顾自己，对应过度"},
+    "pentacles_14": {"energy": "过度", "note": "核心写数钱成瘾算计过度，人被金钱牵着走，对应过度"},
 }
 
 
@@ -585,9 +983,9 @@ def knowledge_fingerprint(*, cards=None, suits=None, numbers=None, courts=None,
                           legacy=None) -> str:
     """对实际参与 AI 解读的素材计算内容指纹（不含本版本号与审查记录）。
 
-    旧 TAROT_CARDS 只服务未收录牌的回退素材（当前为小阿卡纳）与本地兜底/卡面；
-    已进入 CARD_KNOWLEDGE 的牌不再向 AI 输出旧字段，因此这里只把未收录牌的旧
-    字段计入指纹，避免编辑主牌旧释义时无意义地作废解读缓存。
+    旧 TAROT_CARDS 只对未收录牌的回退素材有意义；阶段 2 后 78 张均已收录时
+    legacy 不参与指纹。这里保留“只计未收录牌”的过滤，兼容未来或部分收录情形，
+    并避免编辑已收录牌的旧释义时无意义地作废解读缓存。
     """
     effective_cards = CARD_KNOWLEDGE if cards is None else cards
     legacy_cards = TAROT_CARDS if legacy is None else legacy

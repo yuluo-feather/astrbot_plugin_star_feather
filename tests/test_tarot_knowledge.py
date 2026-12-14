@@ -1,4 +1,4 @@
-"""阶段 1 牌义知识层单测：schema、辅助边界、版本指纹、素材组装与提示词规则。"""
+"""牌义知识层单测（阶段 1–2）：schema、辅助边界、版本指纹、素材组装与提示词规则。"""
 import copy
 
 from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
@@ -37,6 +37,7 @@ from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
 
 CARDS_BY_ID = {c["id"]: c for c in TAROT_CARDS}
 MAJORS = [c for c in TAROT_CARDS if c["suit"] == "major"]
+MINORS = [c for c in TAROT_CARDS if c["suit"] != "major"]
 
 
 def _reverse_keys(value):
@@ -47,9 +48,9 @@ def _reverse_keys(value):
     return value
 
 
-def test_stage1_covers_all_major_arcana_with_correct_semantics():
-    assert len(MAJORS) == 22
-    assert set(CARD_KNOWLEDGE) == {card["id"] for card in MAJORS}
+def test_knowledge_covers_all_arcana_with_correct_semantics():
+    assert len(MAJORS) == 22 and len(MINORS) == 56
+    assert set(CARD_KNOWLEDGE) == {card["id"] for card in TAROT_CARDS}
     for card in MAJORS:
         item = CARD_KNOWLEDGE[card["id"]]
         assert item["arcana_type"] == "major"
@@ -58,6 +59,13 @@ def test_stage1_covers_all_major_arcana_with_correct_semantics():
         assert item["card_number"] == card["num"]
         assert item["theme"].strip()
         assert item["imagery"], f"{card['id']} 阶段 1 需要画面母题"
+    for card in MINORS:
+        item = CARD_KNOWLEDGE[card["id"]]
+        assert item["arcana_type"] == "minor"
+        assert item["suit"] == card["suit"]
+        assert item["card_number"] == card["num"]
+        assert 1 <= int(item["card_number"]) <= 14
+        assert "element" not in item  # 元素由 SUIT_INFO 按 suit 推导
 
 
 def test_schema_fields_and_limits():
@@ -75,9 +83,11 @@ def test_schema_fields_and_limits():
                 assert isinstance(text, str) and text.strip()
                 assert len(text) <= FACET_MAX_LEN, (card_id, side_name, domain, len(text))
                 assert "\n" not in text and "【" not in text
-        imagery = item["imagery"]
+        imagery = item.get("imagery", [])
         assert isinstance(imagery, list)
-        assert 1 <= len(imagery) <= IMAGERY_MAX_ITEMS
+        assert 0 <= len(imagery) <= IMAGERY_MAX_ITEMS
+        if item["arcana_type"] == "major":
+            assert imagery
         for raw in imagery:
             assert isinstance(raw, str) and raw.strip()
             assert len(raw) <= IMAGERY_ITEM_MAX_LEN, (card_id, raw)
@@ -123,6 +133,8 @@ def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
     assert mutated(lambda c: c["major_00"]["down"].__setitem__("energy", "受阻")) != base
     assert mutated(lambda c: c["major_00"]["imagery"].append("新元素")) != base
     assert mutated(lambda c: c["major_00"]["up"]["facets"].__setitem__("感情", "改一笔")) != base
+    assert mutated(lambda c: c["wands_01"]["up"].__setitem__("core", "改一笔")) != base
+    assert mutated(lambda c: c["wands_01"]["down"].__setitem__("energy", "过度")) != base
 
     suits = copy.deepcopy(SUIT_INFO)
     suits["wands"]["domain"] = "改一笔"
@@ -134,15 +146,16 @@ def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
     courts["12"]["archetype"] = "改一笔"
     assert knowledge_fingerprint(courts=courts) != base
     legacy = copy.deepcopy(TAROT_CARDS)
-    major_legacy = next(card for card in legacy if card["id"] in CARD_KNOWLEDGE)
-    minor_legacy = next(card for card in legacy if card["id"] not in CARD_KNOWLEDGE)
-    major_legacy["up"]["what"] = "改一笔"
+    legacy_card = next(card for card in legacy if card["id"] == "wands_01")
+    legacy_card["up"]["what"] = "改一笔"
     assert knowledge_fingerprint(legacy=legacy) == base
-    minor_legacy["up"]["what"] = "改一笔"
-    assert knowledge_fingerprint(legacy=legacy) != base
+    partial_cards = copy.deepcopy(CARD_KNOWLEDGE)
+    partial_cards.pop("wands_01")
+    assert knowledge_fingerprint(cards=partial_cards, legacy=legacy) != \
+        knowledge_fingerprint(cards=partial_cards)
 
 
-def test_render_detail_assembles_major_knowledge_and_minor_fallback():
+def test_render_detail_assembles_major_and_minor_knowledge():
     major = CARDS_BY_ID["major_00"]
     minor = CARDS_BY_ID["wands_01"]
     picks = [{"card": major, "upright": True}, {"card": minor, "upright": False}]
@@ -156,11 +169,23 @@ def test_render_detail_assembles_major_knowledge_and_minor_fallback():
     assert "问题域参考：感情—" in major_line
     assert "花色倾向：" not in major_line and "数字阶段：" not in major_line
     assert "口吻与兜底参考：" not in major_line
-    assert "【现在｜当前状态与主要矛盾｜时间线：当下落点】「权杖首牌」逆位" in minor_part
-    assert "核心参考：迟滞、灵感枯竭、起步受阻" in minor_part
-    assert "逆位能量：受阻 · 火种打不着、开局反复、热度上不来" in minor_part
-    assert "牌义展开：" + minor["down"]["what"] in minor_part
-    assert "行动参考：" + minor["down"]["turn"] in minor_part
+    minor_knowledge = CARD_KNOWLEDGE["wands_01"]
+    assert "【现在｜当前状态与主要矛盾｜时间线：当下落点】「权杖首牌」小阿卡纳·权杖·火 逆位" in minor_part
+    assert "核心：" + minor_knowledge["down"]["core"] in minor_part
+    assert "画面：" + "、".join(minor_knowledge["imagery"]) in minor_part
+    assert "数字阶段：种子/开端" in minor_part
+    assert "花色倾向：权杖（行动、热情、意志）" in minor_part
+    assert "逆位能量：" + minor_knowledge["down"]["energy"] in minor_part
+    assert "阶位原型：" not in minor_part
+    assert "问题域参考：" not in minor_part
+
+
+def test_render_detail_minor_court_uses_rank_archetype():
+    card = CARDS_BY_ID["wands_12"]
+    detail = render_detail("羽镜", ["现状"], [{"card": card, "upright": True}])
+    assert "小阿卡纳·权杖·火 正位" in detail
+    assert "阶位原型：骑士（行动、推进、冲劲与执着）" in detail
+    assert "数字阶段：" not in detail
 
 
 def test_render_detail_falls_back_when_knowledge_module_missing(monkeypatch):
