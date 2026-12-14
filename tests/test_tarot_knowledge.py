@@ -154,7 +154,7 @@ def test_render_detail_assembles_major_knowledge_and_minor_fallback():
     assert "原型主题：未知、启程与信任" in major_line
     assert "问题域参考：感情—" in major_line
     assert "花色倾向：" not in major_line and "数字阶段：" not in major_line
-    assert "口吻与兜底参考：新的开始、冒险" in major_line
+    assert "口吻与兜底参考：" not in major_line
     assert "- 第2张【现在】「权杖首牌」逆位（" in detail
     assert meaning_text(minor, False) in minor_part
 
@@ -198,6 +198,8 @@ def test_reading_prompt_contains_priority_and_summary_rules():
         "问题域参考",
         "【总结】必须回答用户最初提出的问题",
         "以表达完整为准",
+        "不逐条罗列素材标签",
+        "避免模板化罗列",
     ):
         assert phrase in prompt, phrase
 

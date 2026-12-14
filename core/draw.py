@@ -119,7 +119,6 @@ def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
         domains += [domain for domain in facets if domain not in domains]
         lines.append("  问题域参考：" + "；".join(
             f"{domain}—{facets[domain]}" for domain in domains))
-    lines.append(f"  口吻与兜底参考：{meaning_text(card, upright)}")
     return "\n".join(lines) + "\n"
 
 
