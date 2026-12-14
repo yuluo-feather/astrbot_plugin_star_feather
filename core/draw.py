@@ -6,17 +6,31 @@
 import random as _random
 from typing import Any
 
+from .log import log
 from .models import Pick
 from .ports import Rng
 from .spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT
 from .tarot_data import SUIT_CN, TAROT_CARDS, meaning_text
 
 _knowledge: Any = None
+_KNOWLEDGE_WARNED: set[str] = set()
+
+
+def _warn_knowledge_fallback(reason: str, error: Exception | None = None) -> None:
+    """知识层故障只提示一次，避免回退路径在每次渲染时刷屏。"""
+    if reason in _KNOWLEDGE_WARNED:
+        return
+    _KNOWLEDGE_WARNED.add(reason)
+    detail = f"：{error}" if error else ""
+    log.warning(f"牌义知识层不可用（{reason}{detail}），AI 解读素材回退旧格式")
+
+
 try:  # 新知识层缺失或损坏时退回旧素材格式（回退契约）
     from . import tarot_knowledge as _knowledge_module
     _knowledge = _knowledge_module
-except Exception:  # pragma: no cover - 只有缺模块的降级路径会走到
-    pass
+except Exception as exc:
+    _knowledge = None
+    _warn_knowledge_fallback("导入失败", exc)
 
 
 def draw(formation: str, rng: Rng | None = None) -> tuple[list[str], list[Pick]]:
@@ -58,7 +72,8 @@ def _knowledge_for(card_id: str):
         return None
     try:
         return _knowledge.knowledge_for(card_id)
-    except Exception:
+    except Exception as exc:
+        _warn_knowledge_fallback("查询失败", exc)
         return None
 
 
@@ -122,6 +137,25 @@ def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
     return "\n".join(lines) + "\n"
 
 
+def _fallback_block(index: int, pos_label: str, card: dict, upright: bool, state: str) -> str:
+    """未收录知识时的旧牌义素材：拆成带标签字段，和知识卡遵守同一套提示词口径。"""
+    side = card.get("up" if upright else "down") or {}
+    keywords = "、".join(str(k) for k in (side.get("keywords") or []))
+    energy = str(side.get("energy") or "").strip()
+    what = str(side.get("what") or "").strip()
+    tail = str(side.get("how") or side.get("turn") or "").strip()
+    lines = [f"- 第{index}张【{pos_label}】「{card.get('cn', '')}」{state}"]
+    if keywords:
+        lines.append(f"  核心参考：{keywords}")
+    if energy:
+        lines.append(f"  {'正位' if upright else '逆位'}能量：{energy}")
+    if what:
+        lines.append(f"  牌义展开：{what}")
+    if tail:
+        lines.append(f"  行动参考：{tail}")
+    return "\n".join(lines) + "\n"
+
+
 def render_detail(formation: str, positions: list[str], picks: list[Pick]) -> str:
     """送 AI 的牌面素材：只做查询与组装；未收录知识或模块缺失退回旧格式。"""
     lines = []
@@ -129,11 +163,11 @@ def render_detail(formation: str, positions: list[str], picks: list[Pick]) -> st
         card = pick["card"]
         upright = bool(pick["upright"])
         knowledge = _knowledge_for(str(card.get("id", "")))
+        state = "正位" if upright else "逆位"
+        pos_label = _position_label(formation, pos)
         if knowledge is not None:
-            state = "正位" if upright else "逆位"
             lines.append(_knowledge_block(
-                i, _position_label(formation, pos), card, upright, knowledge, state))
-            continue
-        _, cn, state, meaning = pick_info(pick)
-        lines.append(f"- 第{i}张【{pos}】「{cn}」{state}（{meaning}）\n")
+                i, pos_label, card, upright, knowledge, state))
+        else:
+            lines.append(_fallback_block(i, pos_label, card, upright, state))
     return "".join(lines)

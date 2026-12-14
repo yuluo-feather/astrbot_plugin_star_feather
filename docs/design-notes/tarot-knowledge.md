@@ -9,7 +9,7 @@
   不混入马赛/托特/现代心理塔罗释义。
 - 阶段 1 覆盖 22 张大阿卡纳的 `core`、`imagery`、`theme` 与可选三域 `facets`；
   `down.energy` 明确记录现有四类能量之一（过度 / 受阻 / 内化 / 松动）。
-- 小阿卡纳暂未进入知识模块，`render_detail` 自动退回旧素材格式；不阻塞后续阶段 2。
+- 小阿卡纳暂未进入知识模块，`render_detail` 自动退回带标签的旧牌义素材；不阻塞后续阶段 2。
 - **职责隔离**：旧 `TAROT_CARDS` 字段继续服务本地兜底与卡面，新增 `core/tarot_knowledge.py`
   只服务 AI 知识约束；两者核心方向必须一致，但表达独立。
 
@@ -19,14 +19,14 @@
 |---|---|
 | `core/tarot_knowledge.py` | 22 张大阿卡纳知识、辅助结构表、逆位审查记录、`KNOWLEDGE_VERSION` |
 | `core/spreads.py` | `FORMATIONS` + `POSITION_BASE`（牌位基础语义）+ `SPREAD_CONTEXT`（牌阵上下文）+ `SPREAD_VERSION`；WebUI 场景说明也移到这里 |
-| `core/draw.py` | `render_detail` 只做素材组装：按牌 id 查询、取正逆位、拼牌位/问题域标签；模块缺失或未收录时退回旧格式 |
+| `core/draw.py` | `render_detail` 只做素材组装：按牌 id 查询、取正逆位、拼牌位/问题域标签；模块缺失或未收录时退回带标签旧素材（核心参考/能量/牌义展开/行动参考），故障发出一次限频警告 |
 | `ai/prompts.py` | 解读方法、冲突优先级、总结回应原问题；`PROMPT_RULE_VERSION` 与 `READING_PROMPT_V` 合成 |
 | `services/daily.py` | `_PROMPT_V = f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"`，知识或牌位变更自动失效当日解读缓存，缓存结构不变 |
 | `app/webui.py` | 牌阵接口改为引用 `core/spreads.py` 共享定义，接口契约不变 |
 
 约束摘要：
 
-- 命中知识层的牌只输出知识字段（核心/画面/主题/能量/问题域参考），不再重复旧 `TAROT_CARDS` 全文；旧字段只用于未收录牌的旧格式回退与本地兜底/卡面。
+- 命中知识层的牌只输出知识字段（核心/画面/主题/能量/问题域参考），不再重复旧 `TAROT_CARDS` 全文；旧字段只用于未收录牌的回退素材与本地兜底/卡面。
 - 大阿卡纳：`arcana_type="major"`、`suit=None`、`card_number="0"~"21"`（不套数字阶段）、
   `theme` 为独立原型主题；不强制元素，也不从花色表推导。
 - 小阿卡纳：`suit` 必填，元素由 `SUIT_INFO` 单源推导；`card_number` 1~14，
@@ -41,13 +41,14 @@
 
 ## 3. 版本指纹与缓存失效
 
-- `KNOWLEDGE_VERSION = sha256(canonical_json(SUIT_INFO, NUMBER_INFO, COURT_INFO, CARD_KNOWLEDGE, TAROT_CARDS))`
-  （实际进入 AI 解读的素材，含 render_detail 附带的口吻/兜底参考旧字段；键排序固定、UTF-8、
-  不包含自身与审查记录；旧字段变更同样使缓存失效）。
+- `KNOWLEDGE_VERSION = sha256(canonical_json(SUIT_INFO, NUMBER_INFO, COURT_INFO, CARD_KNOWLEDGE, 未收录牌的 TAROT_CARDS))`
+  （实际进入 AI 解读的素材；已进入 `CARD_KNOWLEDGE` 的牌不再向 AI 输出旧字段，其旧字段变化不应作废解读缓存；
+  键排序固定、UTF-8、不包含自身与审查记录）。
 - `SPREAD_VERSION = sha256(canonical_json(FORMATIONS, POSITION_BASE, SPREAD_CONTEXT))`。
 - `PROMPT_RULE_VERSION = sha256(提示词规则/系统提示/人设系统段的内容指纹)[:16]`。
 - `READING_PROMPT_V = sha256(PROMPT_RULE_VERSION | KNOWLEDGE_VERSION | SPREAD_VERSION)[:16]`；
-  `services/daily.py` 的 `_PROMPT_V` 再拼上 `SPIRIT_PROMPT_V`。
+  `services/daily.py` 的 `_PROMPT_V` 保存 `READING_PROMPT_V/SPIRIT_PROMPT_V` 合成串：解读缓存按解读部分判定，
+  牌灵缓存按牌灵部分判定，知识或牌位变化不连带作废牌灵；牌灵换版也不清解读分桶。
 - 测试锁定：相同内容不同键序指纹一致；任一参与字段改动指纹变化；旧知识版本写下的
   `sf_daily_*` 记录在新的 `_PROMPT_V` 下不命中并触发重新生成（缓存结构不变）。
 
@@ -84,8 +85,10 @@
 
 ## 5. 回退与未做项
 
-- `core/draw.py` 保留旧格式路径：知识模块缺失、未收录牌（阶段 1 的小阿卡纳）都按旧
-  `- 第N张【位置】「牌名」正/逆（原牌义）` 输出，不迁移用户数据。
-- 不改缓存结构，只改版本标识；不引入卡面/字体/WebUI 接口改造；阶段 2/3 另行评审。
+- `core/draw.py` 保留旧素材路径：知识模块缺失、未收录牌（阶段 1 的小阿卡纳）都输出带标签旧素材
+  （牌位含基础语义与牌阵上下文，字段为 `核心参考` / `逆位能量` / `牌义展开` / `行动参考`），
+  模块缺失或查询异常只发一次限频警告；不迁移用户数据。
+- 知识模块导入失败不阻塞提示词模块启动（`ai/prompts.py` 使用固定 legacy 版本标识）。
+- 不改缓存结构，只改版本标识与读写判定；不引入卡面/字体/WebUI 接口改造；阶段 2/3 另行评审。
 - 尚未执行：20~30 条真实模型盲评（需要固定模型环境与主人盲评）；阶段 1 评估集与 rubric
   口径见计划书 §7.2，待真实模型环境运行后回填。

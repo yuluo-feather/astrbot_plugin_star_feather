@@ -585,16 +585,21 @@ def knowledge_fingerprint(*, cards=None, suits=None, numbers=None, courts=None,
                           legacy=None) -> str:
     """对实际参与 AI 解读的素材计算内容指纹（不含本版本号与审查记录）。
 
-    render_detail 同时附带旧 TAROT_CARDS 的口吻/兜底参考字段，因此旧牌义字段变化
-    也会改变 AI 输入，必须一并计入指纹。
+    旧 TAROT_CARDS 只服务未收录牌的回退素材（当前为小阿卡纳）与本地兜底/卡面；
+    已进入 CARD_KNOWLEDGE 的牌不再向 AI 输出旧字段，因此这里只把未收录牌的旧
+    字段计入指纹，避免编辑主牌旧释义时无意义地作废解读缓存。
     """
+    effective_cards = CARD_KNOWLEDGE if cards is None else cards
+    legacy_cards = TAROT_CARDS if legacy is None else legacy
+    fallback_legacy = [card for card in legacy_cards
+                       if card.get("id") not in effective_cards]
     payload = {
         "schema": KNOWLEDGE_SCHEMA,
         "suits": SUIT_INFO if suits is None else suits,
         "numbers": NUMBER_INFO if numbers is None else numbers,
         "courts": COURT_INFO if courts is None else courts,
-        "cards": CARD_KNOWLEDGE if cards is None else cards,
-        "legacy": TAROT_CARDS if legacy is None else legacy,
+        "cards": effective_cards,
+        "legacy": fallback_legacy,
     }
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
 

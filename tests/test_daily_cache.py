@@ -1209,6 +1209,140 @@ class TestPromptBumpViaSpiritWriteBack:
         assert record["prompt_v"] == "v-next"
 
 
+class TestCacheVersionIsolation:
+    """解读与牌灵各用自己的版本：知识/牌位变化不作废牌灵，牌灵换版不清解读分桶。"""
+
+    @staticmethod
+    def _ctx(kv):
+        class _Ctx:
+            async def get_kv_data(self, key, default=None):
+                return kv.get(key, default)
+
+            async def put_kv_data(self, key, value):
+                kv[key] = value
+        return _Ctx()
+
+    def test_reading_version_change_keeps_spirit_cache(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import SPIRIT_PROMPT_V
+        from data.plugins.astrbot_plugin_star_feather.services.daily import DailyFortune
+
+        day = "20260827"
+        kv = {"sf_daily_u1": _rec(
+            date=day, prompt_v=f"old-reading/{SPIRIT_PROMPT_V}",
+            spirit_line="旧牌灵", spirit_sign=f"{PICK['card']['cn']}:1",
+            spirit_persona="")}
+        calls = []
+
+        async def fake_spirit(*args, **kwargs):
+            calls.append(1)
+            return "不该重新生成"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        line = asyncio.run(df.spirit_cached(None, "u1", [PICK], "今日运势", None, today=day))
+        assert line == "旧牌灵" and calls == []
+
+    def test_reading_version_change_preserves_spirit_but_clears_interps(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import SPIRIT_PROMPT_V
+        from data.plugins.astrbot_plugin_star_feather.services.daily import (
+            _PROMPT_V,
+            DailyFortune,
+        )
+
+        day = "20260827"
+        sig = f"{PICK['card']['id']}:1"
+        kv = {"sf_daily_u1": _rec(
+            date=day, sign=sig, prompt_v=f"old-reading/{SPIRIT_PROMPT_V}",
+            interps={"old": {"text": "旧解读"}},
+            spirit_line="旧牌灵", spirit_sign=f"{PICK['card']['cn']}:1",
+            spirit_persona="")}
+
+        async def fake_interpret(*args, **kwargs):
+            return "【第1张·你的当下】新解读。"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(interpret=fake_interpret))
+        out = asyncio.run(df.interp_cached(None, "u1", "羽签", ["你的当下"], [PICK],
+                                           "事业运势", today=day))
+        assert _text(out) == "【第1张·你的当下】新解读。"
+        rec = kv["sf_daily_u1"]
+        assert rec["spirit_line"] == "旧牌灵"
+        assert rec["spirit_sign"] == f"{PICK['card']['cn']}:1"
+        assert "old" not in rec["interps"]
+        assert rec["prompt_v"] == _PROMPT_V
+
+    def test_spirit_version_change_keeps_reading_cache(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import READING_PROMPT_V
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import (
+            _PROMPT_V,
+            DailyFortune,
+        )
+
+        day = "20260827"
+        topic = norm_topic("事业运势")
+        old_bucket = {topic: {"text": "有效解读"}}
+        kv = {"sf_daily_u1": _rec(date=day, prompt_v=f"{READING_PROMPT_V}/old-spirit",
+                                  interps=dict(old_bucket))}
+        calls = []
+
+        async def fake_spirit(*args, **kwargs):
+            calls.append(1)
+            return "新牌灵"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        line = asyncio.run(df.spirit_cached(None, "u1", [PICK], "事业运势", None, today=day))
+        assert line == "新牌灵" and calls == [1]
+        rec = kv["sf_daily_u1"]
+        assert rec["interps"] == old_bucket
+        assert rec["prompt_v"] == _PROMPT_V
+
+    def test_stale_interp_worker_does_not_overwrite_newer_record(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import DailyFortune
+
+        day = "20260827"
+        sig = f"{PICK['card']['id']}:1"
+        initial = _rec(date=day, sign=sig, prompt_v="old-reading/old-spirit", interps={})
+        newer = _rec(date=day, sign=sig, prompt_v="new-reading/new-spirit",
+                     interps={norm_topic("事业运势"): {"text": "较新版本解读"}})
+        kv = {"sf_daily_u1": initial}
+
+        async def fake_interpret(*args, **kwargs):
+            kv["sf_daily_u1"] = newer
+            return "旧版本结果"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(interpret=fake_interpret))
+        out = asyncio.run(df.interp_cached(None, "u1", "羽签", ["你的当下"], [PICK],
+                                           "事业运势", today=day))
+        assert _text(out) == "旧版本结果"
+        assert kv["sf_daily_u1"] == newer
+
+    def test_stale_spirit_worker_does_not_overwrite_newer_record(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import DailyFortune
+
+        day = "20260827"
+        initial = _rec(date=day, prompt_v="old-reading/old-spirit")
+        newer = _rec(date=day, prompt_v="new-reading/new-spirit",
+                     interps={norm_topic("事业运势"): {"text": "较新解读"}},
+                     spirit_line="较新牌灵",
+                     spirit_sign=f"{PICK['card']['cn']}:1", spirit_persona="")
+        kv = {"sf_daily_u1": initial}
+
+        async def fake_spirit(*args, **kwargs):
+            kv["sf_daily_u1"] = newer
+            return "旧牌灵"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        line = asyncio.run(df.spirit_cached(None, "u1", [PICK], "今日运势", None, today=day))
+        assert line == "旧牌灵"
+        assert kv["sf_daily_u1"] == newer
+
+
 class TestAiDisabledIgnoresCache:
     """ai.enable_ai=false：缓存里的历史 AI 产物不许继续返回。
 

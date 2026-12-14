@@ -18,10 +18,7 @@ from data.plugins.astrbot_plugin_star_feather.core.spreads import (
     SPREAD_VERSION,
     spread_fingerprint,
 )
-from data.plugins.astrbot_plugin_star_feather.core.tarot_data import (
-    TAROT_CARDS,
-    meaning_text,
-)
+from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS
 from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
     CARD_KNOWLEDGE,
     CORE_MAX_LEN,
@@ -137,7 +134,11 @@ def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
     courts["12"]["archetype"] = "改一笔"
     assert knowledge_fingerprint(courts=courts) != base
     legacy = copy.deepcopy(TAROT_CARDS)
-    legacy[0]["up"]["what"] = "改一笔"
+    major_legacy = next(card for card in legacy if card["id"] in CARD_KNOWLEDGE)
+    minor_legacy = next(card for card in legacy if card["id"] not in CARD_KNOWLEDGE)
+    major_legacy["up"]["what"] = "改一笔"
+    assert knowledge_fingerprint(legacy=legacy) == base
+    minor_legacy["up"]["what"] = "改一笔"
     assert knowledge_fingerprint(legacy=legacy) != base
 
 
@@ -155,17 +156,45 @@ def test_render_detail_assembles_major_knowledge_and_minor_fallback():
     assert "问题域参考：感情—" in major_line
     assert "花色倾向：" not in major_line and "数字阶段：" not in major_line
     assert "口吻与兜底参考：" not in major_line
-    assert "- 第2张【现在】「权杖首牌」逆位（" in detail
-    assert meaning_text(minor, False) in minor_part
+    assert "【现在｜当前状态与主要矛盾｜时间线：当下落点】「权杖首牌」逆位" in minor_part
+    assert "核心参考：迟滞、灵感枯竭、起步受阻" in minor_part
+    assert "逆位能量：受阻 · 火种打不着、开局反复、热度上不来" in minor_part
+    assert "牌义展开：" + minor["down"]["what"] in minor_part
+    assert "行动参考：" + minor["down"]["turn"] in minor_part
 
 
 def test_render_detail_falls_back_when_knowledge_module_missing(monkeypatch):
     major = CARDS_BY_ID["major_00"]
     monkeypatch.setattr(draw_mod, "_knowledge", None)
     detail = render_detail("羽签", ["你的当下"], [{"card": major, "upright": True}])
-    assert detail.startswith("- 第1张【你的当下】「愚者」正位（")
-    assert meaning_text(major, True) in detail
+    pos_label = "你的当下｜此刻最需要被看见的状态｜单张焦点：此刻最关键的那个点"
+    assert detail.startswith(f"- 第1张【{pos_label}】「愚者」正位\n")
+    assert "核心参考：" in detail
     assert "核心：" not in detail
+    assert "牌义展开：" + major["up"]["what"] in detail
+    assert "行动参考：" + major["up"]["how"] in detail
+
+
+def test_knowledge_lookup_failure_warns_once_and_falls_back(monkeypatch):
+    warnings = []
+
+    class _BadKnowledge:
+        def knowledge_for(self, card_id):
+            raise RuntimeError("查表坏了")
+
+    class _Log:
+        def warning(self, message):
+            warnings.append(message)
+
+    monkeypatch.setattr(draw_mod, "_knowledge", _BadKnowledge())
+    monkeypatch.setattr(draw_mod, "_KNOWLEDGE_WARNED", set())
+    monkeypatch.setattr(draw_mod, "log", _Log())
+    card = CARDS_BY_ID["major_00"]
+    first = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+    second = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+    assert "核心参考：" in first and "核心参考：" in second
+    assert len(warnings) == 1
+    assert "知识层" in warnings[0] and "查表坏了" in warnings[0]
 
 
 def test_shared_spread_guides_cover_all_formations():
@@ -200,6 +229,7 @@ def test_reading_prompt_contains_priority_and_summary_rules():
         "以表达完整为准",
         "不逐条罗列素材标签",
         "避免模板化罗列",
+        "【核心参考】",
     ):
         assert phrase in prompt, phrase
 
@@ -221,3 +251,19 @@ def test_reading_version_composes_all_three_versions():
     # 三部分任一改动都应传递到最终版本；纯组合函数不依赖全局可变状态
     assert compose_reading_prompt_version("a", "b", "c") == compose_reading_prompt_version("a", "b", "c")
     assert compose_reading_prompt_version("a", "b", "c") != compose_reading_prompt_version("a", "b", "d")
+
+
+def test_prompts_survive_missing_knowledge_module(monkeypatch):
+    import builtins
+
+    from data.plugins.astrbot_plugin_star_feather.ai import prompts as prompts_mod
+
+    real_import = builtins.__import__
+
+    def blocked(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "tarot_knowledge" or name.endswith(".tarot_knowledge"):
+            raise ImportError("simulated missing knowledge module")
+        return real_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", blocked)
+    assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION

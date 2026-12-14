@@ -16,7 +16,10 @@ from data.plugins.astrbot_plugin_star_feather.core.settings import (
     STRUCTURE_CHECK_LOOSE,
     STRUCTURE_CHECK_STRICT,
 )
-from data.plugins.astrbot_plugin_star_feather.core.spreads import FORMATIONS
+from data.plugins.astrbot_plugin_star_feather.core.spreads import (
+    FORMATIONS,
+    SPREAD_CONTEXT,
+)
 from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS
 from data.plugins.astrbot_plugin_star_feather.services.daily import DailyFortune
 from PIL import Image
@@ -242,6 +245,8 @@ def test_spreads_reuse_formation_positions():
         assert [position["name"] for position in spread["positions"]] == \
             FORMATIONS[spread["name"]]
         assert spread["scenario"]
+        for position in spread["positions"]:
+            assert position["meaning"] == SPREAD_CONTEXT[spread["name"]][position["name"]]
 
 
 def test_card_image_is_webp_and_reversed_differs():

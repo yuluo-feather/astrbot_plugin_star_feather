@@ -63,8 +63,30 @@ def _shared_kv_lock() -> asyncio.Lock:
             _KV_LOCKS[loop] = lock
         return lock
 
-# 解读版本 = 解读规则 + 知识层 + 牌位规则（READING_PROMPT_V 已合成），再拼牌灵版本。
+# 存储版本 = 解读版本（规则+知识+牌位） / 牌灵版本；两类缓存分别比较自己的部分。
 _PROMPT_V = f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"
+
+
+def _split_prompt_v(prompt_v: str) -> tuple[str, str]:
+    reading, sep, spirit = prompt_v.partition("/")
+    return reading, spirit if sep else ""
+
+
+def _current_reading_v() -> str:
+    return _split_prompt_v(_PROMPT_V)[0]
+
+
+def _current_spirit_v() -> str:
+    return _split_prompt_v(_PROMPT_V)[1]
+
+
+def _reading_matches(prompt_v: str) -> bool:
+    return _split_prompt_v(prompt_v)[0] == _current_reading_v()
+
+
+def _spirit_matches(prompt_v: str) -> bool:
+    stored = _split_prompt_v(prompt_v)[1]
+    return bool(stored) and stored == _current_spirit_v()
 
 # 旧版 sf_spirit_* 键的清理记账上限：LRU 淘汰后重删是幂等的，避免集合随用户数无限增长。
 _LEGACY_CLEANED_MAX = 4096
@@ -294,11 +316,16 @@ class DailyFortune:
             elif ok:
                 picks = [{"card": card, "upright": upright}]
                 sig = _reading_sign(picks)
-                keep = record.same_context(today, sig, _PROMPT_V, self.persona)
+                keep = record.same_context(today, sig, _current_reading_v(), self.persona)
                 fresh = record if keep else DailyRecord()
-                fresh.put_pick(card["id"], upright, sig, today, _PROMPT_V, self.persona)
                 if not keep:
-                    fresh.interps, fresh.spirit_line, fresh.spirit_sign = {}, "", ""
+                    if (record.date == today and record.sign == sig
+                            and _spirit_matches(record.prompt_v)):
+                        fresh.spirit_line = record.spirit_line
+                        fresh.spirit_sign = record.spirit_sign
+                        fresh.spirit_persona = record.spirit_persona
+                    fresh.interps = {}
+                fresh.put_pick(card["id"], upright, sig, today, _PROMPT_V, self.persona)
                 await kv_put(self.kv_store, key, fresh.to_raw(), "每日牌运缓存")
                 await self._note_index(uid, today)
             else:
@@ -323,12 +350,15 @@ class DailyFortune:
         today = today or self.clock.today()
         key = self._key(uid)
         sig = _reading_sign(picks)
-        reg_key = (key, sig, topic, today, _PROMPT_V, self.persona)
+        reg_key = (key, sig, topic, today, _current_reading_v(), self.persona)
+        initial_prompt_v = ""
         hit = None
         async with _shared_kv_lock():
             raw, ok = await kv_get(self.kv_store, key, None, "每日牌运解读缓存")
             record = DailyRecord.from_raw(raw)
-            if ok and record.same_context(today, sig, _PROMPT_V, self.persona):
+            if ok:
+                initial_prompt_v = record.prompt_v
+            if ok and record.same_context(today, sig, _current_reading_v(), self.persona):
                 hit = record.interps.get(topic)
         if hit is not None:
             cached = interpretation_from_record(hit)
@@ -366,14 +396,16 @@ class DailyFortune:
             # 生成跨过了午夜：KV 里已经是新一天的记录，别用昨天启动的写回盖掉
             if fresh.date > today:
                 return interp
-            if not fresh.same_context(today, sig, _PROMPT_V, self.persona):
-                # 同一天同一牌组、只是提示词/人设变了：只作废旧主题分桶。
+            if fresh.prompt_v != _PROMPT_V and fresh.prompt_v != initial_prompt_v:
+                # 生成期间已有另一版本写入记录：旧请求只交结果，不覆盖较新缓存
+                return interp
+            if not fresh.same_context(today, sig, _current_reading_v(), self.persona):
+                # 同一天同一牌组、只是解读提示词/人设变了：只作废旧主题分桶。
                 # 牌字段与牌灵缓存不属于解读上下文，不能让重建把它们一起抹掉。
                 if fresh.date == today and fresh.sign == sig:
                     fresh.interps = {}
-                    if fresh.prompt_v != _PROMPT_V:
-                        # 提示词版本变了：牌灵那句是同一条记录里的旧产物，跟着作废。
-                        # 否则 put_context 刷新 prompt_v 后，它会被当成新版本的缓存。
+                    if not _spirit_matches(fresh.prompt_v):
+                        # 牌灵版本也变了：那句旧产物跟着作废，免得刷新版本号后被误命中。
                         fresh.spirit_line, fresh.spirit_sign = "", ""
                         fresh.spirit_persona = ""
                 else:
@@ -406,12 +438,14 @@ class DailyFortune:
             return fallback
         await self._cleanup_legacy_spirit(uid)
         key, sig = self._key(uid), _spirit_sign(picks)
-        reg_key = (key, sig, today, _PROMPT_V, self.persona)
-
+        reg_key = (key, sig, today, _current_spirit_v(), self.persona)
+        initial_prompt_v = ""
         async with _shared_kv_lock():
             raw, ok = await kv_get(self.kv_store, key, None, "牌灵的话缓存")
             record = DailyRecord.from_raw(raw)
-            if (ok and record.date == today and record.prompt_v == _PROMPT_V
+            if ok:
+                initial_prompt_v = record.prompt_v
+            if (ok and record.date == today and _spirit_matches(record.prompt_v)
                     and record.spirit_sign == sig and record.spirit_persona == self.persona
                     and record.spirit_line):
                 return record.spirit_line
@@ -439,15 +473,17 @@ class DailyFortune:
             if fresh.date > today:
                 # 生成跨过了午夜：KV 已是新一天的记录，别用昨天启动的写回盖掉
                 return line
-            if (fresh.date == today and fresh.prompt_v == _PROMPT_V
+            if fresh.prompt_v != _PROMPT_V and fresh.prompt_v != initial_prompt_v:
+                # 生成期间已有另一版本写入记录：旧请求只交结果，不覆盖较新缓存
+                return line
+            if (fresh.date == today and _spirit_matches(fresh.prompt_v)
                     and fresh.spirit_sign == sig and fresh.spirit_persona == self.persona
                     and fresh.spirit_line):
                 return fresh.spirit_line
             if fresh.date != today:
                 fresh = DailyRecord()
-            elif fresh.prompt_v != _PROMPT_V:
-                # 牌灵写回也会刷新 prompt_v：旧版本生成的解读分桶不跟着作废，
-                # 就会在新版本号下被当成有效缓存命中（普通占卜先于今日牌运时必现）。
+            elif not _reading_matches(fresh.prompt_v):
+                # 解读版本变了：旧版本生成的解读分桶要跟着作废，免得刷新版本号后被误命中。
                 fresh.interps = {}
             # 只写牌灵字段：普通占卜的牌灵写回不许碰今日固定牌的 card_id/upright
             fresh.put_spirit(line, sig, today, _PROMPT_V, self.persona)

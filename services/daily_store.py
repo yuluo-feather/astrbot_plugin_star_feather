@@ -118,6 +118,10 @@ class DailyRecord:
         self.spirit_persona = persona
 
     def same_context(self, date: str, sign: str, prompt_v: str, persona: str) -> bool:
-        """同一天、同一牌组、同一版提示词、同一人设才沿用旧分桶。"""
+        """同一天、同一牌组、同一版解读提示词、同一人设才沿用旧分桶。
+
+        self.prompt_v 保存 `解读版本/牌灵版本` 合成串；解读缓存只比较解读部分。
+        """
+        stored_reading = self.prompt_v.split("/", 1)[0]
         return (self.schema == SCHEMA and self.date == date and self.sign == sign
-                and self.prompt_v == prompt_v and self.persona == persona)
+                and stored_reading == prompt_v and self.persona == persona)

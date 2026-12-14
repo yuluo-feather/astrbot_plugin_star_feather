@@ -17,7 +17,6 @@ import hashlib
 import re
 
 from ..core.spreads import SPREAD_VERSION
-from ..core.tarot_knowledge import KNOWLEDGE_VERSION
 from .persona import (  # noqa: F401  （persona 名字从这里可继续导入，保持单一入口）
     PERSONA_POOL,
     PERSONA_PROFILES,
@@ -25,6 +24,20 @@ from .persona import (  # noqa: F401  （persona 名字从这里可继续导入�
     build_system_prompt,
     resolve_persona,
 )
+
+_KNOWLEDGE_FALLBACK_VERSION = "unavailable"
+
+
+def _load_knowledge_version() -> str:
+    """读取知识层版本；模块缺失或初始化异常时仍允许提示词模块启动。"""
+    try:
+        from ..core.tarot_knowledge import KNOWLEDGE_VERSION as version
+        return version
+    except Exception:
+        return _KNOWLEDGE_FALLBACK_VERSION
+
+
+KNOWLEDGE_VERSION = _load_knowledge_version()
 
 # ---- 牌灵人设 ----
 # 定义在 ai/persona.py；本模块继续导出这些名字，提示词消费者只认一个入口。
@@ -138,7 +151,7 @@ def build_reading_prompt(user_input: str, formation: str, detail: str,
         f"{_memory_block(memory_context)}"
         f"牌阵：{formation}\n抽牌结果：\n{detail}\n"
         "解读方法（按优先级）：\n"
-        "1. 以【核心】与正逆位能量为准，不得改写核心，也不得引入未给出的牌义或象征；"
+        "1. 以【核心】或【核心参考】与正逆位能量为准，不得改写核心，也不得引入未给出的牌义或象征；"
         "花色、数字、阶位、主题只作辅助，不得用组合推导替代单牌核心。\n"
         "2. 结合【牌位】基础语义与牌阵上下文选取侧面；"
         "牌位与核心冲突时保留核心并转换角度。\n"

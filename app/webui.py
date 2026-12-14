@@ -22,7 +22,7 @@ from ..ai.parse import interpretation_from_record, validate_interpret_structure_
 from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
 from ..core.settings import STRUCTURE_CHECK_STRICT
-from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_SCENARIOS
+from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT, SPREAD_SCENARIOS
 from ..core.tarot_data import TAROT_CARDS
 from ..render.assets import asset_path_by_id, card_back_path
 from ..services.singleflight import SingleFlight
@@ -234,7 +234,9 @@ class WebUI:
             result.append({
                 "name": name,
                 "scenario": SPREAD_SCENARIOS.get(name, ""),
-                "positions": [{"name": p, "meaning": POSITION_BASE.get(p, "")}
+                "positions": [{"name": p,
+                               "meaning": SPREAD_CONTEXT.get(name, {}).get(p)
+                               or POSITION_BASE.get(p, "")}
                               for p in positions],
             })
         return result
