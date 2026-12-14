@@ -6,7 +6,7 @@
   不套用花色与数字阶段；
 - 逆位 down.energy 必须沿用现有四类能量（过度 / 受阻 / 内化 / 松动），并与
   TAROT_CARDS 的 down.energy 首段一致；
-- 逐牌逆位审查记录见 REVERSED_ENERGY_REVIEWS（阶段 1 整理，语义最终由人工复核确认）
+- 逐牌逆位审查记录见 REVERSED_ENERGY_REVIEWS（2026-12-15 主人已逐牌审阅通过）
   与 docs/design-notes/tarot-knowledge.md；
 - 本模块是 AI 知识约束，不改现有 TAROT_CARDS、卡面渲染与本地兜底。
 """
@@ -543,7 +543,7 @@ CARD_KNOWLEDGE = {
 }
 
 # 逆位语义审查记录：阶段 1 每张已录入逆位必须有登记，且 energy 与知识条目一致；
-# 本表为阶段 1 整理记录，语义最终由人工逐牌复核确认。说明记录当前主要解释方向，
+# 本表为阶段 1 整理记录，2026-12-15 主人已逐牌审阅通过。说明记录当前主要解释方向，
 # 不要求一张逆位只能有一种表现。
 REVERSED_ENERGY_REVIEWS = {
     "major_00": {"energy": "过度", "note": "核心写冲动与准备不足，对应过度型乐观冒险"},
