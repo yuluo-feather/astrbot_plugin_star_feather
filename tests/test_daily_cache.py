@@ -1396,6 +1396,44 @@ class TestPickCachedSpiritVersionIsolation:
         assert record["spirit_line"] == "新牌灵"
 
 
+    def test_pre_fix_mislabeled_spirit_is_cleared_on_repair(self):
+        """修复前旧代码可能把旧牌灵标成当前 prompt_v；修复写回必须清掉它。"""
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.services.daily import (
+            _PROMPT_V,
+            DailyFortune,
+            _daily_pick,
+            _reading_sign,
+        )
+
+        day = "20260827"
+        uid = "u1"
+        card, upright = _daily_pick(uid, day)
+        picks = [{"card": card, "upright": upright}]
+        sig = _reading_sign(picks)
+        topic = norm_topic("事业运势")
+        old_bucket = {topic: {"text": "有效解读"}}
+        kv = {"sf_daily_u1": _rec(
+            date=day, card_id="stale_card", upright=upright, sign=sig,
+            prompt_v=_PROMPT_V, interps=dict(old_bucket),
+            spirit_line="被误标的旧牌灵", spirit_sign=f"{card['cn']}:{1 if upright else 0}",
+            spirit_persona="")}
+        calls = []
+
+        async def fake_spirit(*args, **kwargs):
+            calls.append(1)
+            return "新牌灵"
+
+        df = DailyFortune(self._ctx(kv), persona="",
+                          interpreter=types.SimpleNamespace(spirit_line=fake_spirit))
+        assert asyncio.run(df.pick_cached(uid, day)) is not None
+        line = asyncio.run(df.spirit_cached(None, uid, picks, "事业运势", None, today=day))
+        assert line == "新牌灵" and calls == [1]
+        record = kv["sf_daily_u1"]
+        assert record["interps"] == old_bucket
+        assert record["spirit_line"] == "新牌灵"
+
+
 class TestAiDisabledIgnoresCache:
     """ai.enable_ai=false：缓存里的历史 AI 产物不许继续返回。
 

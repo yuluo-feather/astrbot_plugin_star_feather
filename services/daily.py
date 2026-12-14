@@ -317,20 +317,13 @@ class DailyFortune:
                 picks = [{"card": card, "upright": upright}]
                 sig = _reading_sign(picks)
                 keep = record.same_context(today, sig, _current_reading_v(), self.persona)
-                spirit_valid = (record.date == today and record.sign == sig
-                                and _spirit_matches(record.prompt_v))
-                if keep:
-                    fresh = record
-                    if not spirit_valid:
-                        fresh.spirit_line, fresh.spirit_sign = "", ""
-                        fresh.spirit_persona = ""
-                else:
-                    fresh = DailyRecord()
-                    if spirit_valid:
-                        fresh.spirit_line = record.spirit_line
-                        fresh.spirit_sign = record.spirit_sign
-                        fresh.spirit_persona = record.spirit_persona
+                fresh = record if keep else DailyRecord()
+                if not keep:
                     fresh.interps = {}
+                # 修复写回时不能信任组合 prompt_v 的牌灵段：修复前被旧代码
+                # 误标成新版本的旧牌灵无法从记录字段区分，宁可重新生成。
+                fresh.spirit_line, fresh.spirit_sign = "", ""
+                fresh.spirit_persona = ""
                 fresh.put_pick(card["id"], upright, sig, today, _PROMPT_V, self.persona)
                 await kv_put(self.kv_store, key, fresh.to_raw(), "每日牌运缓存")
                 await self._note_index(uid, today)
