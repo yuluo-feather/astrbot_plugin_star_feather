@@ -332,6 +332,25 @@ class TestSpiritCache:
         assert l1 == pick_signature(PICK["card"], True, "", strftime("%Y%m%d"))
         assert len(calls) == 0
 
+    def test_long_topic_prompt_keeps_original_question(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import (
+            TOPIC_KEY_MAX_LEN,
+        )
+        kv = {}
+        df, calls = self._daily(kv)
+        long_topic = "工作" + "烦恼" * 3000
+        line = asyncio.run(df.spirit_cached(EVENT, "u1", [PICK], long_topic, None))
+        assert line == "AI 说的那句"
+        assert calls and calls[0][1] == long_topic
+        assert len(calls[0][1]) > TOPIC_KEY_MAX_LEN
+        assert "#" not in calls[0][1]
+
+    def test_generic_topic_prompt_still_maps(self):
+        kv = {}
+        df, calls = self._daily(kv)
+        asyncio.run(df.spirit_cached(EVENT, "u1", [PICK], "今日运势", None))
+        assert calls and calls[0][1] == "（今日牌运）"
+
 # ---------- 牌灵的话：interpret.spirit_line 生成 ----------
 class TestSpiritLine:
     def _interp(self, provider, enable=True):

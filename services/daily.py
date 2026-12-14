@@ -27,7 +27,7 @@ from ..ai.parse import (
 from ..ai.prompts import READING_PROMPT_V, SPIRIT_PROMPT_V
 from ..core.dailylines import pick_signature
 from ..core.draw import render_detail
-from ..core.intent import norm_topic
+from ..core.intent import norm_topic, topic_for_prompt
 from ..core.log import log
 from ..core.models import Interpretation
 from ..core.settings import (
@@ -335,10 +335,7 @@ class DailyFortune:
             # 有效 = 有非空文本，且结构化记录至少有一段可发送的内容。
             # 只判文本会让「text 非空、sections/summary 全空」的记录通过，
             # 发送层切不出段，用户依旧收不到解读，也走不到本地牌义兜底。
-            deliverable = cached.text.strip() and (
-                not cached.structured
-                or bool(cached.summary.strip())
-                or any(seg.strip() for seg in cached.sections))
+            deliverable = cached.is_usable()
             if deliverable and self._structure_ok(cached.text, len(positions)):
                 return cached
             if not deliverable:
@@ -355,6 +352,8 @@ class DailyFortune:
                 "AI 解读", uid)
 
         interp = await _INTERP_FLIGHT.run(reg_key, generate, fallback=None)
+        if isinstance(interp, Interpretation) and not interp.is_usable():
+            interp = None
         if not ok or interp is None:
             return interp
 
@@ -421,7 +420,7 @@ class DailyFortune:
             return await _ai_output(
                 self.interpreter.spirit_line(
                     umo, [(p["card"], p["upright"]) for p in picks],
-                    norm_topic(topic), persona_eff, budget=budget),
+                    topic_for_prompt(topic), persona_eff, budget=budget),
                 "牌灵的话", uid)
 
         line = await _SPIRIT_FLIGHT.run(reg_key, generate, fallback=fallback)

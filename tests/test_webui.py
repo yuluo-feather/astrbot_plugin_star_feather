@@ -144,6 +144,18 @@ def test_detail_serializes_topics_and_stale_flag():
     assert "新解读" in data["topics"][0]["text"]
 
 
+def test_detail_bounds_legacy_long_topic_keys():
+    from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+
+    kv = {}
+    daily, ui = _make(kv)
+    asyncio.run(daily.pick_cached("u1", DAY))
+    long_question = "工作" + "烦恼" * 3000
+    kv["sf_daily_u1"]["interps"] = {long_question: {"text": "旧解读"}}
+    data = asyncio.run(ui.daily_detail("u1"))
+    assert [topic["topic"] for topic in data["topics"]] == [norm_topic(long_question)]
+
+
 def test_detail_missing_user_is_none():
     _, ui = _make({})
     assert asyncio.run(ui.daily_detail("nobody")) is None

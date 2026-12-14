@@ -13,6 +13,7 @@ from data.plugins.astrbot_plugin_star_feather.adapters.deliver import (
 from data.plugins.astrbot_plugin_star_feather.adapters.event import (
     delivery_capabilities,
 )
+from data.plugins.astrbot_plugin_star_feather.core.models import Interpretation
 from data.plugins.astrbot_plugin_star_feather.core.tarot_data import meaning_text
 from stubs import PICK
 
@@ -335,6 +336,20 @@ class TestDeliverAIlessFallback:
         assert evt.result[1].text == "今天安心"
         assert evt.result[2].text.startswith("📖")
         assert not any("🔮 牌阵" in getattr(c, "text", "") for c in evt.result)
+
+    def test_empty_interpretation_uses_plain_fallback(self):
+        """空文本 / 结构化无段落的 Interpretation 等同没有解读，必须走本地牌义兜底。"""
+        for interp in (Interpretation(text=""),
+                       Interpretation(text="   "),
+                       Interpretation(text="有字", sections=(), summary="",
+                                      structured=True),
+                       "   "):
+            evt = self._evt()
+            self._collect(Deliverer(300, "").deliver(
+                _msg(evt), _caps(evt), interp, None, "羽签", ["你的当下"], [PICK],
+                _plain_text))
+            texts = [getattr(c, "text", "") for c in evt.result]
+            assert any("🔮 牌阵：羽签" in text for text in texts), interp
 
 
 class TestInterpretationReuse:

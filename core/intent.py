@@ -193,12 +193,40 @@ _GENERIC_ONLY_NOISE_RE = re.compile(
 )
 
 
-def _bounded_topic(raw: str) -> str:
-    """主题分桶键封顶：超长原文截断后附内容哈希，既不撑大 KV 键也不丢区分度。"""
-    if len(raw) <= TOPIC_KEY_MAX_LEN:
+_BOUND_TOPIC_SUFFIX_RE = re.compile(r"#[0-9a-f]{12}$")
+
+
+def _is_bounded_topic_key(topic: str) -> bool:
+    return (len(topic) == TOPIC_KEY_MAX_LEN + 1 + _TOPIC_HASH_LEN
+            and _BOUND_TOPIC_SUFFIX_RE.search(topic) is not None)
+
+
+def bound_topic_key(topic: str) -> str:
+    """把主题分桶键封顶在 TOPIC_KEY_MAX_LEN 内：超长时截断前缀并附内容哈希。
+
+    幂等：已封顶的键原样返回，重复调用不会再次截断/重算哈希。哈希输入用 surrogatepass，
+    避免孤立代理项抛 UnicodeEncodeError；键前缀里的代理项用 replace 清洗，保证写进 KV
+    与观测台 JSON 的键仍是合法 UTF-8。
+    """
+    if len(topic) <= TOPIC_KEY_MAX_LEN or _is_bounded_topic_key(topic):
+        return topic
+    encoded = topic.encode("utf-8", errors="surrogatepass")
+    digest = hashlib.sha256(encoded).hexdigest()[:_TOPIC_HASH_LEN]
+    prefix = topic[:TOPIC_KEY_MAX_LEN].encode("utf-8", errors="replace").decode("utf-8")
+    return f"{prefix}#{digest}"
+
+
+def topic_for_prompt(clean: str) -> str:
+    """牌灵提示词里的主题文本：与分桶判据同源，但不截断、不加哈希。
+
+    截断交给 ai.chain.spirit_line 按 question_max_len 做头尾保号；缓存键不能顶替原文。
+    """
+    raw = (clean or "").strip().lower()
+    if not raw:
+        return _GENERIC_TOPIC
+    if any(w in raw for w in TOPIC_WORDS):
         return raw
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:_TOPIC_HASH_LEN]
-    return f"{raw[:TOPIC_KEY_MAX_LEN]}#{digest}"
+    return _GENERIC_TOPIC if not _GENERIC_ONLY_NOISE_RE.sub("", raw) else raw
 
 
 def norm_topic(clean: str) -> str:
@@ -218,12 +246,7 @@ def norm_topic(clean: str) -> str:
     Returns:
         主题分桶键；纯泛问返回 _GENERIC_TOPIC；超长主题截断后附哈希。
     """
-    raw = (clean or "").strip().lower()
-    if not raw or any(w in raw for w in TOPIC_WORDS):
-        return _bounded_topic(raw) if raw else _GENERIC_TOPIC
-    if not _GENERIC_ONLY_NOISE_RE.sub("", raw):
-        return _GENERIC_TOPIC
-    return _bounded_topic(raw)
+    return bound_topic_key(topic_for_prompt(clean))
 
 
 # ---- 帮助判定 ----

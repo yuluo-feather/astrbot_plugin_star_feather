@@ -35,6 +35,14 @@ class Interpretation:
         return {"text": self.text, "sections": list(self.sections),
                 "summary": self.summary, "structured": self.structured}
 
+    def is_usable(self) -> bool:
+        """是否有可发送内容：空文本、或结构化但没有任何段落的记录都不算。"""
+        if not self.text.strip():
+            return False
+        if not self.structured:
+            return True
+        return bool(self.summary.strip()) or any(seg.strip() for seg in self.sections)
+
 
 class Pick(TypedDict):
     """一张抽中的牌：牌库字典 + 正逆位。

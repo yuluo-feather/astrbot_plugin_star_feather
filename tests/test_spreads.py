@@ -212,7 +212,20 @@ class TestBuildRequest:
         assert req.topic_key == build_request("daily", long_question,
                                                daily_enabled=True).topic_key
         assert req.topic_key != norm_topic(long_question + "再想想")
+        assert norm_topic(req.topic_key) == req.topic_key
         assert norm_topic("今天运势") == "（今日牌运）"
+
+    def test_long_topic_key_tolerates_unpaired_surrogates(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import (
+            TOPIC_KEY_MAX_LEN,
+            norm_topic,
+        )
+        raw = "工作" + "a" * 199 + "\ud800" + "b" * 100
+        key = norm_topic(raw)
+        assert len(key) <= TOPIC_KEY_MAX_LEN + 16
+        assert "\ud800" not in key
+        assert norm_topic(raw) == key
+        assert key != norm_topic(raw.replace("\ud800", "\udfff"))
 
 
 class TestToolFormationHintAliases:

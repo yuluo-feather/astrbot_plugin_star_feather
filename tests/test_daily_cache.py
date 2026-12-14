@@ -247,6 +247,28 @@ class TestDailyInterpTopic:
         assert kv["sf_daily_u1"]["date"] == "20991231", "昨天的写回盖掉了新一天的记录"
         assert kv["sf_daily_u1"]["interps"] == {"（今日牌运）": "新一天的解读"}
 
+    def test_legacy_long_topic_key_is_migrated_on_read(self):
+        """升级前写入的超长主题键按封顶口径收口：命中旧解读，观测台不再露出长原文。"""
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        long_question = "工作" + "烦恼" * 3000
+        bounded = norm_topic(long_question)
+        day = "20260827"
+        kv = {"sf_daily_u1": _rec(date=day, interps={long_question: "旧解读"})}
+        df, calls = self._daily(kv)
+        out = asyncio.run(df.interp_cached(
+            None, "u1", "羽签", ["你的当下"], [PICK], long_question, today=day))
+        assert _text(out) == "旧解读"
+        assert calls == [], "旧长键迁移后应命中缓存，不该重新生成"
+        record = asyncio.run(df.read_record("u1"))
+        assert list(record.interps) == [bounded]
+        assert long_question not in record.interps
+        # 新旧键同时存在时优先保留新键
+        kv["sf_daily_u1"] = _rec(date=day, interps={long_question: "旧解读",
+                                                    bounded: "新解读"})
+        record = asyncio.run(df.read_record("u1"))
+        assert record.interps[bounded] == "新解读"
+        assert long_question not in record.interps
+
     def test_same_specific_topic_reuses(self):
         kv = {}
         df, calls = self._daily(kv)
@@ -777,6 +799,22 @@ class TestDailyNullInterp:
             slots = cached.get("interps") or {}
             assert topic not in slots, f"失败值 {ret!r} 被写进了分桶"
             assert all(v for v in slots.values()), "分桶里出现了 falsy 值"
+
+    def test_empty_interpretation_not_written_into_slots(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+        from data.plugins.astrbot_plugin_star_feather.core.models import Interpretation
+        topic = norm_topic("今天感情运势")
+        for ret in (Interpretation(text=""),
+                    Interpretation(text="只剩文本", structured=True,
+                                   sections=(), summary="")):
+            kv = {}
+            df, calls = self._daily(kv, ret)
+            out = asyncio.run(df.interp_cached(
+                None, "u1", "羽签", ["你的当下"], [PICK], "今天感情运势"))
+            assert out is None and len(calls) == 1
+            cached = kv.get("sf_daily_u1")
+            if cached is not None:
+                assert topic not in (cached.get("interps") or {})
 
     def test_failure_keeps_other_topics_intact(self):
         """AI 失败只影响本主题：别的主题已缓存内容不得被清掉或改写。"""

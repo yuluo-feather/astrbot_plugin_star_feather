@@ -389,6 +389,27 @@ class TestRunReading:
         assert reading.interpretation is not None
         assert reading.interpretation.text == "AI"
 
+    def test_long_question_spirit_topic_keeps_original_question(self):
+        """牌灵提示词拿原问题，不拿封顶后的缓存键（前缀 + 哈希会丢主题）。"""
+        long_question = "工作" + "烦恼" * 3000
+        seen = {}
+
+        class Daily(FakeDaily):
+            async def spirit_cached(self, umo, uid, picks, topic, persona_eff, budget=None,
+                                    *, today=None):
+                seen["topic"] = topic
+                return "sig"
+
+        self._run(_service(daily=Daily(), interpreter=FakeInterpreter()),
+                  question=long_question)
+        assert seen["topic"] == long_question
+        assert "#" not in seen["topic"]
+
+    def test_empty_interpretation_from_interpreter_becomes_none(self):
+        svc = _service(interpreter=FakeInterpreter(text=""))
+        out = asyncio.run(svc.interpret(None, "羽签", ["你的当下"], [PICK], "问题"))
+        assert out is None
+
     def test_parallel_stages_switch_serializes(self):
         """ai.parallel_stages=false：牌灵的话跑完才开解读。"""
         order = []
@@ -788,6 +809,15 @@ class TestPresenterFallback:
         reading = self._reading(epilogue="收尾句")
         assert self._present(messenger, reading) is True
         assert messenger.texts[-1] == "收尾句"
+
+    def test_fallback_text_uses_local_meanings_for_empty_interpretation(self):
+        from dataclasses import replace
+
+        messenger = self.Messenger(result_ok=False, text_ok=True)
+        reading = replace(self._reading(),
+                          interpretation=Interpretation(text=""))
+        assert self._present(messenger, reading) is True
+        assert any("🔮 牌阵：羽签" in text for text in messenger.texts)
 
     def test_auxiliary_result_failure_does_not_resend_full_text(self):
         """免责声明单独一条时发送失败：主结果已送达，不再整段重发。"""

@@ -6,7 +6,7 @@ Agent Loop 生成补充回复，补充回复会单独排在收尾句之后。
 """
 from ..core.draw import render_text
 from ..core.dto import DeliveryCapabilities
-from ..core.models import Reading
+from ..core.models import Interpretation, Reading
 from ..core.ports import ResultMessenger
 from .deliver import Deliverer
 
@@ -20,8 +20,11 @@ class Presenter:
         parts = []
         if reading.spirit:
             parts.append(reading.spirit)
-        if reading.interpretation:
-            parts.append(reading.interpretation.text)
+        interp = reading.interpretation
+        if isinstance(interp, Interpretation) and interp.is_usable():
+            parts.append(interp.text)
+        elif isinstance(interp, str) and interp.strip():
+            parts.append(interp)
         else:
             parts.append(render_text(reading.formation, list(reading.positions),
                                      list(reading.picks)))

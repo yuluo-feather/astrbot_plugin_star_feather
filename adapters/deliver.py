@@ -114,6 +114,13 @@ class Deliverer:
         收尾句不带在这里：命令入口在 ReadingService.run 之后独立直发（不入合并转发），
         工具入口收尾由 Agent Loop 的 LLM 回复承担——本分发器只发结果本体。
         """
+        # 空解读（含结构化但无任何可发送段的记录）等同「没有解读」：
+        # Interpretation 实例恒为真值，不先归一就会跳过本地下限兜底。
+        if isinstance(interp, Interpretation):
+            if not interp.is_usable():
+                interp = None
+        elif isinstance(interp, str) and not interp.strip():
+            interp = None
         if not interp:
             # 每段一个内容组：forward 下每组一个节点，普通链下拍平成一条消息。
             groups: list[tuple[bool, list]] = []

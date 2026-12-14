@@ -16,7 +16,6 @@ from dataclasses import dataclass
 
 from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
-from ..core.intent import norm_topic
 from ..core.log import log
 from ..core.models import (
     KIND_DAILY,
@@ -109,7 +108,6 @@ class ReadingService:
             preface = hint
 
         clean = (question or "").strip()
-        topic = prepared.request.topic_key or norm_topic(clean)
         persona_eff = resolve_persona(
             self.settings.ai.persona, seed=self._persona_seed(prepared.uid, prepared.today))
         budget = self.interpreter.new_budget()
@@ -133,7 +131,7 @@ class ReadingService:
                 memory_context=memory_text)
 
         # 上下文读取之后再创建牌灵协程：读取期间取消/异常不会留下未 await 的协程。
-        spirit_call = (self.daily.spirit_cached(ctx.umo, prepared.uid, picks, topic,
+        spirit_call = (self.daily.spirit_cached(ctx.umo, prepared.uid, picks, clean,
                                                 persona_eff, budget,
                                                 today=prepared.today)
                        if picks and self.settings.ai.spirit_line else None)
@@ -191,13 +189,15 @@ class ReadingService:
         """AI 结构化解读：牌面详情在这里格式化，解释器保持对塔罗结构零依赖。"""
         detail = render_detail(positions, picks)
         if memory_context is None:
-            return await self.interpreter.interpret(
+            result = await self.interpreter.interpret(
                 umo, formation, positions, picks, user_input, detail,
                 persona_eff=persona_eff, budget=budget)
-        return await self.interpreter.interpret(
-            umo, formation, positions, picks, user_input, detail,
-            persona_eff=persona_eff, budget=budget,
-            memory_context=memory_context)
+        else:
+            result = await self.interpreter.interpret(
+                umo, formation, positions, picks, user_input, detail,
+                persona_eff=persona_eff, budget=budget,
+                memory_context=memory_context)
+        return result if result is None or result.is_usable() else None
 
     def _shuffle_hint(self) -> str | None:
         if not self.settings.output.shuffle_lines:

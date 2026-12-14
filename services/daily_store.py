@@ -6,11 +6,27 @@
 """
 from dataclasses import dataclass, field
 
+from ..core.intent import bound_topic_key
+
 SCHEMA = 2
 
 
 def _str(value, default: str = "") -> str:
     return value if isinstance(value, str) else default
+
+
+def _bound_interp_keys(interps: dict) -> dict:
+    """旧记录里的超长主题键按封顶口径收口；已有新键时保留新值、丢弃旧长键。"""
+    bounded = {}
+    for topic, value in interps.items():
+        if not isinstance(topic, str):
+            bounded[topic] = value
+            continue
+        key = bound_topic_key(topic)
+        if key != topic and key in interps:
+            continue
+        bounded[key] = value
+    return bounded
 
 
 @dataclass
@@ -44,7 +60,7 @@ class DailyRecord:
             sign=_str(raw.get("sign")),
             prompt_v=_str(raw.get("prompt_v")),
             persona=_str(raw.get("persona")),
-            interps=dict(interps) if isinstance(interps, dict) else {},
+            interps=_bound_interp_keys(interps) if isinstance(interps, dict) else {},
             spirit_line=_str(raw.get("spirit_line")),
             spirit_sign=_str(raw.get("spirit_sign")),
             spirit_persona=_str(raw.get("spirit_persona")),
