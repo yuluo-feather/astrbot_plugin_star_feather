@@ -9,10 +9,9 @@ from astrbot.api.message_components import Plain
 
 
 class PluginKV:
-    """插件 KV 的端口实现。
+    """插件 KV 适配：把宿主插件的 get_kv_data / put_kv_data / delete_kv_data 转给调用方。
 
-    同时保留 get_kv_data / put_kv_data：kv_utils 与 gating/daily 仍按这两个方法
-    读写的旧调用点不用跟着改。get / put 是对外端口，负责把存储故障转成 ok 标志。
+    存储故障降级统一收在 adapters/kv_utils.py（kv_get / kv_put / kv_delete），本类只做转调。
     """
 
     def __init__(self, store):
@@ -27,21 +26,6 @@ class PluginKV:
 
     async def delete_kv_data(self, key):
         await self._store.delete_kv_data(key)
-
-    async def get(self, key: str, default=None) -> tuple:
-        try:
-            return await self._store.get_kv_data(key, default), True
-        except Exception as e:
-            logger.warning(f"KV 读取失败（{key}），走调用点降级: {e}")
-            return default, False
-
-    async def put(self, key: str, value) -> bool:
-        try:
-            await self._store.put_kv_data(key, value)
-            return True
-        except Exception as e:
-            logger.warning(f"KV 写入失败（{key}）: {e}")
-            return False
 
 
 class EventMessenger:
