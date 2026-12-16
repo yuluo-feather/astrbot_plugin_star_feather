@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.11.1-f8a5c2" alt="v0.11.1"/>
+<img src="https://img.shields.io/badge/version-v0.12.0-f8a5c2" alt="v0.12.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -52,7 +52,7 @@
 
 > The remembering is handled by my companion, Feather Memory: the things you mention in passing, it keeps for you.
 
-[Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is my lightweight memory extension for Star Feather. It is a separate, optional plugin: the readings work fine without it. It remembers your preferences and recurring topics (never raw messages), keeps group memory isolated per group, and adds a daily-fortune tag that expires at midnight; keep the `memory.*` defaults on and use `/羽忆 关闭` to opt out at any time. Check the Feather Memory repo for version and host requirements; install Star Feather first, then Feather Memory.
+[Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is my lightweight memory extension for Star Feather. It is a separate, optional plugin: the readings work fine without it. It remembers your preferences and recurring topics (never raw messages), keeps group memory isolated per group, and adds a daily-fortune tag that expires at midnight; keep the `memory.*` defaults on and use `/羽忆 关闭` to opt out at any time. Feather Memory 0.2+ requires AstrBot 4.30.4+ and Star Feather 0.12+; install Star Feather first, then Feather Memory.
 
 > If it works well for you, a ⭐ on the [Feather Memory repo](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is appreciated.
 
@@ -272,6 +272,14 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.12.0
+
+- Added: Feather Memory plugin-service integration — on AstrBot 4.30.4+ with Feather Memory installed, Star Feather submits readings and reads context through the `feather-memory` service; when the service is unavailable or on older hosts, private spread/single readings fall back to the legacy file contract
+- Added: memory on by default and a new `memory.transport` (`auto` / `service` / `file`); group memory stays isolated per group, and the daily reading writes a same-day tag that expires at midnight
+- Added: layered card knowledge for AI readings — all 78 cards gained curated core propositions, with spread positions split into base meaning and spread context
+- Fixed: bad numeric config no longer silently disables protections; very long daily questions no longer bloat the cache; dashboard card images no longer block message handling
+- Docs: technical details moved to `docs/technical.md` / `docs/technical.en.md`, and the README now includes a Feather Memory recommendation
+
 #### v0.11.1
 
 - Fixed a few known bugs.
@@ -310,11 +318,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 - Fixed: the Pillow security floor is now 13.0.0, fonttools is 4.68.0, and tzdata is 2026.6
 
-#### v0.9.4
-
-- Fixed: a failed delivery no longer claims the reading was sent; the disclaimer is no longer skipped when the AI returns no reading or delivery falls back to plain text
-
-> Full per-version details for v0.9.3 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.9.4 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 

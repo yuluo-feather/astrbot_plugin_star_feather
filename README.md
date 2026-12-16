@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.11.1-f8a5c2" alt="v0.11.1"/>
+<img src="https://img.shields.io/badge/version-v0.12.0-f8a5c2" alt="v0.12.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -52,7 +52,7 @@
 
 > 记忆这件小事，本羽交给了搭档「羽忆」：你随口说过的偏好，它替你记着。
 
-[羽忆 Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) 是本羽为星羽塔罗做的轻量记忆扩展，独立插件、按需安装；不装也不影响占卜。它会记住你的偏好与关注主题（不保存原话），支持按群隔离的群聊记忆和每日 0 点过期的今日牌运标签；保持星羽里 `memory.*` 默认开启即可使用，随时可用 `/羽忆 关闭` 停用。搭配前先看羽忆仓库的版本与宿主要求，按「先装星羽塔罗、再装羽忆」的顺序安装即可。
+[羽忆 Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) 是本羽为星羽塔罗做的轻量记忆扩展，独立插件、按需安装；不装也不影响占卜。它会记住你的偏好与关注主题（不保存原话），支持按群隔离的群聊记忆和每日 0 点过期的今日牌运标签；保持星羽里 `memory.*` 默认开启即可使用，随时可用 `/羽忆 关闭` 停用。羽忆 0.2+ 需要 AstrBot 4.30.4+ 与星羽塔罗 0.12+，先装星羽再装羽忆。
 
 > 用着顺手的话，记得去[羽忆仓库](https://github.com/yuluo-feather/astrbot_plugin_feather_memory)给它一颗 ⭐。
 
@@ -257,6 +257,14 @@
 
 ## 📜 更新记录
 
+#### v0.12.0
+
+- 新增：羽忆插件间服务接入——AstrBot 4.30.4+ 且安装羽忆时，通过 `feather-memory` 服务投递事件、读取上下文；服务不可用或旧宿主上，私聊普通占卜 / 单抽自动回退旧文件契约
+- 新增：记忆默认开启，新增 `memory.transport`（`auto` / `service` / `file`）；群聊记忆按群隔离，今日牌运写入当日过期标签
+- 新增：AI 解读的牌义素材分层——78 张牌补齐核心命题，牌位说明拆分为基础语义与牌阵上下文
+- 修复：坏配置不再悄悄关闭保护；超长今日牌运问题不再撑大缓存；观测台牌面图加载不再阻塞消息处理
+- 文档：技术实现说明移至 `docs/technical.md` / `docs/technical.en.md`，README 增加羽忆推荐说明
+
 #### v0.11.1
 
 - 修复了一些已知 bug
@@ -295,11 +303,7 @@
 
 - 修复：Pillow 安全下限提升到 13.0.0，fonttools 提升到 4.68.0，tzdata 更新到 2026.6
 
-#### v0.9.4
-
-- 修复：结果没发出去时不再提示「已发送」；AI 未返回解读或转纯文字补发时，免责声明不再漏发
-
-> 更早版本（v0.9.3 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
+> 更早版本（v0.9.4 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
 
 ---
 
