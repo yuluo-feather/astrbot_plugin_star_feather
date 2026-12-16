@@ -210,6 +210,25 @@ def test_render_detail_falls_back_when_knowledge_module_missing(monkeypatch):
     assert "行动参考：" + major["up"]["how"] in detail
 
 
+def test_knowledge_import_failure_warns_on_first_lookup(monkeypatch):
+    warnings = []
+
+    class _Log:
+        def warning(self, message):
+            warnings.append(message)
+
+    monkeypatch.setattr(draw_mod, "_knowledge", None)
+    monkeypatch.setattr(draw_mod, "_knowledge_import_error", RuntimeError("模块导入坏了"))
+    monkeypatch.setattr(draw_mod, "_KNOWLEDGE_WARNED", set())
+    monkeypatch.setattr(draw_mod, "log", _Log())
+    card = CARDS_BY_ID["major_00"]
+    first = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+    second = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+    assert "核心参考：" in first and "核心参考：" in second
+    assert len(warnings) == 1
+    assert "导入失败" in warnings[0] and "模块导入坏了" in warnings[0]
+
+
 def test_knowledge_lookup_failure_warns_once_and_falls_back(monkeypatch):
     warnings = []
 
@@ -306,3 +325,28 @@ def test_prompts_survive_missing_knowledge_module(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", blocked)
     assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION
+
+
+def test_prompts_missing_knowledge_logs_warning(monkeypatch):
+    import builtins
+
+    from data.plugins.astrbot_plugin_star_feather.ai import prompts as prompts_mod
+
+    warnings = []
+
+    class _Log:
+        def warning(self, message):
+            warnings.append(message)
+
+    real_import = builtins.__import__
+
+    def blocked(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "tarot_knowledge" or name.endswith(".tarot_knowledge"):
+            raise ImportError("simulated missing knowledge module")
+        return real_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", blocked)
+    monkeypatch.setattr(prompts_mod, "log", _Log())
+    assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION
+    assert len(warnings) == 1
+    assert "知识层" in warnings[0] and "simulated missing knowledge module" in warnings[0]

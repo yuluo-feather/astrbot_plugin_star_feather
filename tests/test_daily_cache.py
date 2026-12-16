@@ -1539,6 +1539,49 @@ class TestAiDisabledIgnoresCache:
         assert calls == []
 
 
+class TestMissingInterpreterFallsBack:
+    """未注入解释器与关闭 AI 同语义：不抛 AttributeError，解读/牌灵都走本地兜底。"""
+
+    @staticmethod
+    def _df(kv):
+        from data.plugins.astrbot_plugin_star_feather.services.daily import DailyFortune
+
+        class _Ctx:
+            async def get_kv_data(self, key, default=None):
+                return kv.get(key, default)
+
+            async def put_kv_data(self, key, value):
+                kv[key] = value
+
+        return DailyFortune(_Ctx(), persona="")  # interpreter=None，ai_enabled 仍为 True
+
+    def test_interp_cached_returns_none_without_interpreter(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import norm_topic
+
+        day = "20260827"
+        kv = {"sf_daily_u1": _rec(date=day,
+                                  interps={norm_topic("事业运势"): "旧 AI 解读"})}
+        df = self._df(kv)
+        out = asyncio.run(df.interp_cached(None, "u1", "羽签", ["你的当下"], [PICK],
+                                           "事业运势", today=day))
+        assert out is None, "没有解释器时应回退本地牌义，不抛异常、不返回历史缓存"
+
+    def test_spirit_cached_falls_back_to_pool_without_interpreter(self):
+        from data.plugins.astrbot_plugin_star_feather.core.dailylines import (
+            pick_signature,
+        )
+
+        day = "20260827"
+        kv = {"sf_daily_u1": _rec(
+            date=day, spirit_line="旧 AI 牌灵",
+            spirit_sign=f"{PICK['card']['cn']}:1", spirit_persona="")}
+        df = self._df(kv)
+        line = asyncio.run(df.spirit_cached(None, "u1", [PICK], "事业运势", None,
+                                            today=day))
+        assert line == pick_signature(PICK["card"], True, "u1", day)
+        assert line != "旧 AI 牌灵"
+
+
 # ---------- 主题桶内容损坏：当未命中，不静默丢解读 ----------
 _REGENERATED_TEXT = "【第1张·你的当下】新解读。"
 

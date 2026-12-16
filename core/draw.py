@@ -13,6 +13,7 @@ from .spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT
 from .tarot_data import SUIT_CN, TAROT_CARDS, meaning_text
 
 _knowledge: Any = None
+_knowledge_import_error: Exception | None = None
 _KNOWLEDGE_WARNED: set[str] = set()
 
 
@@ -30,7 +31,9 @@ try:  # 新知识层缺失或损坏时退回旧素材格式（回退契约）
     _knowledge = _knowledge_module
 except Exception as exc:
     _knowledge = None
-    _warn_knowledge_fallback("导入失败", exc)
+    _knowledge_import_error = exc
+    # 不在导入期告警：模块 import 发生在宿主 logger 绑定之前，warning 会被
+    # 中立门面的 no-op 目标吞掉，还会先占用去重集合；首次查表时再统一报一次。
 
 
 def draw(formation: str, rng: Rng | None = None) -> tuple[list[str], list[Pick]]:
@@ -69,6 +72,7 @@ def render_text(formation: str, positions: list[str], picks: list[Pick]) -> str:
 
 def _knowledge_for(card_id: str):
     if _knowledge is None:
+        _warn_knowledge_fallback("导入失败", _knowledge_import_error)
         return None
     try:
         return _knowledge.knowledge_for(card_id)

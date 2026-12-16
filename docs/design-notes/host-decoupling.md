@@ -137,7 +137,7 @@
 
 ## 5. 明确暂不处理
 
-- `ports/` 目录重排、`core/ports.py` 拆文件：`Clock` / `Messenger` 目前无人引用，先把端口真正接进 `Container` 的类型，再谈组织。
+- `ports/` 目录重排、`core/ports.py` 拆文件：`core.ports.Clock` 目前无人引用（`ReadingService.__init__` 的 `clock` 未标注类型，`Container.clock` 标注的是适配器 `Clock`）；`Messenger` / `Rng` / `DailyPort` / `InterpreterPort` / `MemoryContextReader` 已在 `services/reading.py`（及 `core/draw.py`）中引用，`ResultMessenger` 在发送适配器中使用。先把是否把 `Clock` 也收进端口类型定下来，再谈目录组织。
 - PlatformCapabilities：当前白名单已在 `adapters/deliver.py`，且只有一个宿主；第二个宿主出现时按真实差异定。
 - Storage Protocol 与原子更新：上游 #10990 未提供，不在插件侧假承诺跨进程原子。
 - 多进程 / 热重载锁边界：见 `concurrency-and-locks.md`，与宿主解耦无关。
