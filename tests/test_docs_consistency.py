@@ -1,4 +1,4 @@
-"""测试清单对账：README.md / README.en.md / tests/conftest.py 三处手写清单
+"""测试清单对账：docs/technical.md / docs/technical.en.md / tests/conftest.py 三处手写清单
 与 tests/ 目录的实际 test_*.py 文件集合必须**相等**（多一个少一个都要报）。
 
 为什么：手写清单没有对账就是过期文档——README 漏了 test_kv_utils、
@@ -24,8 +24,8 @@ _PLUGIN_ROOT = os.path.dirname(_TESTS_DIR)
 
 # 清单锚点：清单紧跟在锚点之后（改文案要同步改这里）
 ANCHORS = {
-    "README.md": "纯逻辑单测位于",
-    "README.en.md": "Pure-logic unit tests in",
+    os.path.join("docs", "technical.md"): "纯逻辑单测位于",
+    os.path.join("docs", "technical.en.md"): "Pure-logic unit tests in",
     os.path.join("tests", "conftest.py"): "测试按域分文件",
 }
 # 模块名形态：test_ 开头 + 小写蛇形；左右不能再接标识符字符（别从 pytest /
