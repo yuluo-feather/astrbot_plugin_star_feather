@@ -890,7 +890,7 @@ class TestReadingContextFailureCleanup:
                 return Interpretation(text="解读")
 
         class Reader:
-            async def load_context(self, uid, scope):
+            async def load_context(self, uid, scope, group_id=None):
                 raise RuntimeError("context load failed")
 
         class Renderer:

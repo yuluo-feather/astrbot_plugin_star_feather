@@ -84,15 +84,41 @@ def self_id(event) -> str:
     return "0"
 
 
+def resolve_group_key(event) -> str:
+    """群聊作用域键：platform_id:escaped_group_id；私聊或取不到群号返回空串。
+
+    与用户标识同一转义规则、只转义一次；服务通道的 group_id 参数与事件字段
+    都按这个完整 group_key 传递（羽忆直接用作 scope key，不二次转义）。
+    """
+    if conversation_scope(event) != "group":
+        return ""
+    candidates = (
+        lambda: event.get_group_id(),
+        lambda: getattr(getattr(event, "message_obj", None), "group_id", ""),
+    )
+    for getter in candidates:
+        try:
+            gid = str(getter() or "").strip()
+        except Exception:
+            continue
+        if gid:
+            pid = platform_id(event)
+            return (f"{escape_identity_part(pid)}:{escape_identity_part(gid)}"
+                    if pid else escape_identity_part(gid))
+    return ""
+
+
 def incoming_from_event(event) -> IncomingEvent:
     """把框架事件转成中立输入；身份在这里解析完，应用层不再碰原始事件。"""
+    scope = conversation_scope(event)
     return IncomingEvent(
         user_id=resolve_sender_uid(event),
         platform_id=platform_id(event),
         conversation_id=getattr(event, "unified_msg_origin", None),
         message_text=getattr(event, "message_str", "") or "",
         platform_name=platform_name(event),
-        conversation_scope=conversation_scope(event),
+        conversation_scope=scope,
+        group_id=resolve_group_key(event) if scope == "group" else "",
     )
 
 

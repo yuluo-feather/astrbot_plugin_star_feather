@@ -14,7 +14,7 @@ from ..core.intent import build_request
 from ..core.log import log
 from ..core.memory_contracts import event_from_reading
 from ..core.memory_topic import classify_topic
-from ..core.models import KIND_HELP, KIND_SINGLE, KIND_SPREAD
+from ..core.models import KIND_DAILY, KIND_HELP, KIND_SINGLE, KIND_SPREAD
 from ..core.ports import ResultMessenger
 from ..core.texts import (
     FAIL_NOTE_TOOL,
@@ -49,25 +49,62 @@ def _exc_detail(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
+async def _deliver_memory(memory, event, enrollment_notified: bool):
+    """调用投递端口：新端口带 enrollment_notified；只有 publish 的旧替身照旧。"""
+    publisher = getattr(memory, "publish_event", None)
+    if publisher is None:
+        await memory.publish(event)
+        return None
+    return await publisher(event, enrollment_notified=enrollment_notified)
+
+
 async def _publish_memory(container, reading, incoming, version: str,
                           messenger=None) -> None:
     """成功送达后投递羽忆事件；任何失败都不许影响已经发出的结果。
 
-    没有授权但羽忆声明默认登记时，这一轮只发一次性提示、不投递；下一轮才登记。
+    私聊与群聊、spread/single/daily 都按门控投递；群聊与今日牌运只在服务通道
+    有效（文件契约 v1 仍只覆盖私聊个人记忆）。没有授权但羽忆声明默认登记时，
+    私聊这一轮只发一次性提示、不投递；下一轮才登记。
     """
     try:
         settings = getattr(getattr(container, "settings", None), "memory", None)
-        if not getattr(settings, "feed_enabled", False):
+        if settings is None or not getattr(settings, "feed_enabled", False):
             return
-        if getattr(incoming, "conversation_scope", "group") != "private":
+        scope = getattr(incoming, "conversation_scope", "group")
+        if scope not in ("private", "group"):
             return
-        if reading.request.kind not in (KIND_SPREAD, KIND_SINGLE):
+        kind = reading.request.kind
+        if kind not in (KIND_SPREAD, KIND_SINGLE, KIND_DAILY):
+            return
+        if scope == "group":
+            if not getattr(settings, "group_enabled", False):
+                return
+            if not str(getattr(incoming, "group_id", "") or "").strip():
+                return
+        if kind == KIND_DAILY and not getattr(settings, "daily_tag_enabled", False):
             return
         memory = getattr(container, "memory", None)
         if memory is None:
             return
+        if kind == KIND_DAILY:
+            clock = getattr(container, "clock", None)
+            day_key = str(getattr(reading, "day_key", "") or "")
+            if not day_key and clock is not None:
+                day_key = clock.today()
+            if clock is None or not day_key:
+                return
+            expires_at = clock.day_expiry_utc(day_key)
+            topic_key = ""
+        else:
+            day_key = expires_at = ""
+            topic_key = classify_topic(reading.request.question)
         event = event_from_reading(
-            reading, incoming, version, classify_topic(reading.request.question))
+            reading, incoming, version, topic_key,
+            day_key=day_key, expires_at=expires_at)
+        if scope == "group":
+            # 群聊不做逐成员首次登记提示；enrollment_notified 固定按 True 传递。
+            await _deliver_memory(memory, event, True)
+            return
         user_key = str(event.user_key)
         lock = _notice_locks.setdefault(user_key, asyncio.Lock())
         async with lock:
@@ -80,12 +117,11 @@ async def _publish_memory(container, reading, incoming, version: str,
                                          False, "羽忆首次提示标记")
                 if ok and value:
                     notified = True
-            publisher = getattr(memory, "publish_event", None)
-            if publisher is None:
-                await memory.publish(event)
+            outcome = await _deliver_memory(memory, event, notified)
+            if outcome is None or not outcome.notice_needed or messenger is None:
                 return
-            outcome = await publisher(event, enrollment_notified=notified)
-            if not outcome.notice_needed or messenger is None:
+            if kind == KIND_DAILY:
+                # daily 事件不触发首次登记提示。
                 return
             # 提示发送成功才落账：失败时下一场占卜会重新提示，不能永久消耗一次机会。
             if await messenger.send_text(MEMORY_ENROLL_NOTICE):
@@ -123,7 +159,8 @@ async def command_entry(container, incoming: IncomingEvent,
         prepared = await container.reading.prepare(request, uid)
         reading = await container.reading.run(
             prepared, ReadingContext(uid, incoming.conversation_id, messenger,
-                                     getattr(incoming, "conversation_scope", "group")),
+                                     getattr(incoming, "conversation_scope", "group"),
+                                     getattr(incoming, "group_id", "")),
             question=request.question, fail_note=fail_note,
             empty_fallback=empty_fallback, epilogue=True)
         delivered = await container.presenter.present(reading, messenger, caps)
@@ -184,7 +221,8 @@ async def tool_entry(container, incoming: IncomingEvent,
         prepared = await container.reading.prepare(request, uid)
         reading = await container.reading.run(
             prepared, ReadingContext(uid, incoming.conversation_id, messenger,
-                                     getattr(incoming, "conversation_scope", "group")),
+                                     getattr(incoming, "conversation_scope", "group"),
+                                     getattr(incoming, "group_id", "")),
             question=request.question, fail_note=FAIL_NOTE_TOOL, epilogue=True)
         delivered = await container.presenter.present(reading, messenger, caps)
         if delivered:

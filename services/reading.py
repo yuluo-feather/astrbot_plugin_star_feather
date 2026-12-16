@@ -43,6 +43,7 @@ class ReadingContext:
     umo: str | None
     messenger: Messenger
     scope: str = "group"
+    group_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -120,11 +121,11 @@ class ReadingService:
         else:
             memory_text = None
             if (prepared.request.kind != KIND_DAILY
-                    and ctx.scope == "private"
+                    and ctx.scope in ("private", "group")
                     and self.settings.memory.context_enabled
                     and self.memory_reader is not None):
                 memory_text = await self.memory_reader.load_context(
-                    prepared.uid, ctx.scope)
+                    prepared.uid, ctx.scope, ctx.group_id)
             interp_call = self.interpret(
                 ctx.umo, prepared.formation, positions, picks,
                 clean or empty_fallback, persona_eff, budget,
@@ -180,6 +181,7 @@ class ReadingService:
             fail_note=fail_note,
             epilogue=random.choice(RESULT_EPILOGUE) if epilogue else "",
             spirit_line_present=bool(spirit),
+            day_key=prepared.today,
         )
 
     async def interpret(self, umo: str | None, formation: str, positions: list[str],

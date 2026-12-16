@@ -12,6 +12,7 @@ import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 from data.plugins.astrbot_plugin_star_feather.adapters.memory_feed import (
@@ -490,21 +491,39 @@ def _incoming(scope="private"):
 
 
 def test_publish_memory_gates_on_flag_scope_and_daily():
+    from data.plugins.astrbot_plugin_star_feather.adapters.clock import Clock
+
+    tz = ZoneInfo("Asia/Shanghai")
+    clock = Clock(tz, now_fn=lambda: datetime(2026, 12, 17, 23, 30, tzinfo=tz))
     memory = _FakeMemory()
     container = SimpleNamespace(
-        settings=SimpleNamespace(memory=SimpleNamespace(feed_enabled=True)),
+        settings=SimpleNamespace(memory=SimpleNamespace(
+            feed_enabled=True, group_enabled=True, daily_tag_enabled=True,
+            transport="auto")),
         memory=memory,
+        clock=clock,
     )
     asyncio.run(_publish_memory(container, _reading(), _incoming(), "0.10.1"))
     assert len(memory.events) == 1
     assert memory.events[0].topic_key == "工作"
 
-    asyncio.run(_publish_memory(container, _reading(kind="daily"), _incoming(), "0.10.1"))
+    daily_reading = _reading(kind="daily")
+    daily_reading.day_key = "20261217"
+    asyncio.run(_publish_memory(container, daily_reading, _incoming(), "0.10.1"))
+    assert len(memory.events) == 2
+    assert memory.events[1].kind == "daily"
+    assert memory.events[1].day_key == "20261217"
+    assert memory.events[1].expires_at == "2026-12-17T16:00:00Z"
     asyncio.run(_publish_memory(container, _reading(kind="help"), _incoming(), "0.10.1"))
-    asyncio.run(_publish_memory(container, _reading(), _incoming("group"), "0.10.1"))
+    group_incoming = SimpleNamespace(
+        platform_id="aiocqhttp", user_id="aiocqhttp:1",
+        conversation_scope="group", group_id="aiocqhttp:98765")
+    asyncio.run(_publish_memory(container, _reading(), group_incoming, "0.10.1"))
+    assert len(memory.events) == 3
+    assert memory.events[2].to_dict()["group_id"] == "aiocqhttp:98765"
     container.settings.memory.feed_enabled = False
     asyncio.run(_publish_memory(container, _reading(), _incoming(), "0.10.1"))
-    assert len(memory.events) == 1
+    assert len(memory.events) == 3
 
 
 def test_notice_is_sent_once_and_marked_after_success():
@@ -543,18 +562,30 @@ def test_notice_send_failure_does_not_consume_the_marker():
 
 
 def test_notice_never_sent_in_group_or_daily():
+    from data.plugins.astrbot_plugin_star_feather.adapters.clock import Clock
+
+    tz = ZoneInfo("Asia/Shanghai")
+    clock = Clock(tz, now_fn=lambda: datetime(2026, 12, 17, 23, 30, tzinfo=tz))
     memory = _NoticeMemory()
     kv = _FakeKV()
     container = SimpleNamespace(
-        settings=SimpleNamespace(memory=SimpleNamespace(feed_enabled=True)),
+        settings=SimpleNamespace(memory=SimpleNamespace(
+            feed_enabled=True, group_enabled=True, daily_tag_enabled=True,
+            transport="auto")),
         memory=memory,
         kv=kv,
+        clock=clock,
     )
     messenger = _Messenger()
-    asyncio.run(_publish_memory(container, _reading(), _incoming("group"), "0.10.1", messenger))
-    asyncio.run(_publish_memory(container, _reading(kind="daily"), _incoming(), "0.10.1", messenger))
+    group_incoming = SimpleNamespace(
+        platform_id="aiocqhttp", user_id="aiocqhttp:1",
+        conversation_scope="group", group_id="aiocqhttp:98765")
+    daily_reading = _reading(kind="daily")
+    daily_reading.day_key = "20261217"
+    asyncio.run(_publish_memory(container, _reading(), group_incoming, "0.10.1", messenger))
+    asyncio.run(_publish_memory(container, daily_reading, _incoming(), "0.10.1", messenger))
     assert messenger.sent == []
-    assert memory.calls == []
+    assert memory.calls == [True, False]
 
 
 def test_concurrent_notice_is_sent_once():
@@ -617,6 +648,25 @@ def test_notice_sent_cache_keeps_recent_hits():
     handlers._remember_notice("new-user")
     assert "user-0" in handlers._notice_sent
     assert "user-1" not in handlers._notice_sent
+
+
+def test_channels_never_fall_back_to_file_for_group_or_daily(tmp_path):
+    from data.plugins.astrbot_plugin_star_feather.adapters.memory_service import (
+        MemoryChannels,
+    )
+
+    feed = MemoryFeed("0.10.1", root=tmp_path)
+    _lease(tmp_path)
+    _auth(tmp_path, "aiocqhttp:1", auto=True, topic=True)
+    channels = MemoryChannels(feed, service=None, transport="auto")
+    assert asyncio.run(channels.publish(_event(scope="group"))) is False
+    assert asyncio.run(channels.publish(_event(kind="daily"))) is False
+    assert asyncio.run(channels.load_context(
+        "aiocqhttp:1", "group", "aiocqhttp:98765")) is None
+    assert not list((tmp_path / "events").glob("*.json"))
+    # 对照：私聊 spread/single 仍回退文件契约
+    assert asyncio.run(channels.publish(_event())) is True
+    assert len(list((tmp_path / "events").glob("*.json"))) == 1
 
 
 def test_notice_cache_hit_in_publish_moves_user_to_the_end():

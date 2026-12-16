@@ -93,6 +93,17 @@ class TestClock:
         """配了时区就以它为准，不看宿主机——「容器 UTC / 面板东八区」这类组合靠这条。"""
         assert Clock(ZoneInfo("Asia/Shanghai")).now().utcoffset() == datetime.timedelta(hours=8)
 
+    def test_day_expiry_utc_is_next_local_midnight(self):
+        """今日牌运记忆标签的过期点：星羽时区次日 00:00，转成 UTC 的 Z 时间。"""
+        instant = datetime.datetime(2026, 12, 17, 23, 30, tzinfo=datetime.timezone.utc)
+        utc_clock = Clock(ZoneInfo("UTC"), now_fn=lambda: instant)
+        sh_tz = ZoneInfo("Asia/Shanghai")
+        sh_clock = Clock(sh_tz, now_fn=lambda: instant.astimezone(sh_tz))
+        assert utc_clock.day_expiry_utc() == "2026-12-18T00:00:00Z"
+        assert sh_clock.today() == "20261218"
+        assert sh_clock.day_expiry_utc() == "2026-12-18T16:00:00Z"
+        assert sh_clock.day_expiry_utc("20261217") == "2026-12-17T16:00:00Z"
+
 
 class TestClockWiring:
     """装配之后：核心那一份 clock 得是各处共用的同一份，别各算各的今天。"""

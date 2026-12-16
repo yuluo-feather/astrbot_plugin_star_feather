@@ -73,3 +73,4 @@ class Reading:
     fail_note: str = ""
     epilogue: str = ""
     spirit_line_present: bool = False
+    day_key: str = ""

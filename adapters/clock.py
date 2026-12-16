@@ -94,3 +94,20 @@ class Clock:
         """
         n = self.now()
         return n.strftime("%Y%m%d"), f"{n.month}月{n.day}日·周{_WEEKDAY_CN[n.weekday()]}"
+
+    def day_expiry_utc(self, day_key: str | None = None) -> str:
+        """day_key（YYYYMMDD，缺省今天）在星羽时区的次日 00:00，转成 UTC ISO（Z）。
+
+        今日牌运记忆标签的过期时间唯一来源：与 today() 共用同一份时区；
+        跨时区部署不会漂到 UTC 0 点，也不会跟牌运日期分家。
+        """
+        now = self.now()
+        day = (datetime.datetime.strptime(day_key, "%Y%m%d").date()
+               if day_key else now.date())
+        tz = self.tz if self.tz is not None else now.tzinfo
+        next_midnight = datetime.datetime.combine(
+            day + datetime.timedelta(days=1), datetime.time.min)
+        if tz is not None:
+            next_midnight = next_midnight.replace(tzinfo=tz)
+        utc = next_midnight.astimezone(datetime.timezone.utc)
+        return utc.isoformat().replace("+00:00", "Z")

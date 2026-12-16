@@ -64,8 +64,8 @@ class MemoryEventPublisher(Protocol):
 class MemoryContextReader(Protocol):
     """按用户读取羽忆上下文；没有有效上下文时返回 None。"""
 
-    async def load_context(self, user_key: str,
-                           conversation_scope: str) -> str | None: ...
+    async def load_context(self, user_key: str, conversation_scope: str,
+                           group_id: str | None = None) -> str | None: ...
 
 
 @runtime_checkable

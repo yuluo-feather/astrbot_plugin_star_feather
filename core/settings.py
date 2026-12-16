@@ -47,6 +47,8 @@ DEFAULT_DAILY_COUNT = 0         # 每用户每日占卜次数上限，0=关闭�
 DEFAULT_QUESTION_MAX_LEN = 200  # 送 AI 的问题长度上限（字符，0=不压缩）：ai.question_max_len
 DEFAULT_SEND_MODE = "forward"   # 输出呈现模式（见 SEND_MODES）：默认合并转发，占卜结果一条消息收齐
 SEND_MODES = ("plain", "forward", "text_only")  # 与 _conf_schema.json 的 options 一一对应
+DEFAULT_MEMORY_TRANSPORT = "auto"  # 羽忆通信通道：auto=服务优先+私聊文件兜底 / service=只走服务 / file=强制文件契约
+MEMORY_TRANSPORTS = ("auto", "service", "file")  # 与 _conf_schema.json 的 options 一一对应
 
 
 @dataclass(frozen=True)
@@ -97,11 +99,14 @@ class OutputSettings:
 
 @dataclass(frozen=True)
 class MemorySettings:
-    """羽忆文件契约：默认全关，只有管理员显式打开才投递 / 注入。"""
+    """羽忆扩展：插件服务为主、文件契约私聊兜底；默认开启，可由管理员关闭。"""
 
-    feed_enabled: bool = False
-    context_enabled: bool = False
+    feed_enabled: bool = True
+    context_enabled: bool = True
     share_topic_text: bool = False
+    group_enabled: bool = True
+    daily_tag_enabled: bool = True
+    transport: str = DEFAULT_MEMORY_TRANSPORT
 
 
 @dataclass(frozen=True)
@@ -226,6 +231,12 @@ def parse(config) -> Settings:
     _max_conc = _cfg_int(config, "ai", "max_concurrency", DEFAULT_AI_MAX_CONCURRENCY)
     if _max_conc < 0:
         _max_conc = DEFAULT_AI_MAX_CONCURRENCY
+    # 羽忆通信通道：非法值回退默认 auto（服务优先、私聊文件兜底）。
+    memory_transport = str(
+        _cfg_get(config, "memory", "transport", DEFAULT_MEMORY_TRANSPORT) or ""
+    ).strip().lower()
+    if memory_transport not in MEMORY_TRANSPORTS:
+        memory_transport = DEFAULT_MEMORY_TRANSPORT
     return Settings(
         ai=AiSettings(
             enable_ai=_cfg_bool(config, "ai", "enable_ai", True),
@@ -268,8 +279,11 @@ def parse(config) -> Settings:
             disclaimer=str(_cfg_get(config, "output", "disclaimer", DEFAULT_DISCLAIMER)),
         ),
         memory=MemorySettings(
-            feed_enabled=_cfg_bool(config, "memory", "feed_enabled", False),
-            context_enabled=_cfg_bool(config, "memory", "context_enabled", False),
+            feed_enabled=_cfg_bool(config, "memory", "feed_enabled", True),
+            context_enabled=_cfg_bool(config, "memory", "context_enabled", True),
             share_topic_text=_cfg_bool(config, "memory", "share_topic_text", False),
+            group_enabled=_cfg_bool(config, "memory", "group_enabled", True),
+            daily_tag_enabled=_cfg_bool(config, "memory", "daily_tag_enabled", True),
+            transport=memory_transport,
         ),
     )

@@ -12,6 +12,7 @@ class IncomingEvent:
     message_text: str
     platform_name: str
     conversation_scope: str = "group"
+    group_id: str = ""
 
     @property
     def conversation_key(self) -> str:

@@ -44,8 +44,11 @@ def flatten(settings) -> dict[str, object]:
         "output.daily_card": settings.output.daily_card,
         "output.shuffle_lines": settings.output.shuffle_lines,
         "output.disclaimer": settings.output.disclaimer,
+        "memory.transport": settings.memory.transport,
         "memory.feed_enabled": settings.memory.feed_enabled,
         "memory.context_enabled": settings.memory.context_enabled,
+        "memory.group_enabled": settings.memory.group_enabled,
+        "memory.daily_tag_enabled": settings.memory.daily_tag_enabled,
         "memory.share_topic_text": settings.memory.share_topic_text,
     }
 

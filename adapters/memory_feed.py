@@ -82,7 +82,9 @@ class MemoryFeed:
             self._warn_once("publish", f"羽忆事件投递失败（不影响占卜）: {exc}")
             return PublishOutcome()
 
-    async def load_context(self, user_key: str, conversation_scope: str) -> str | None:
+    async def load_context(self, user_key: str, conversation_scope: str,
+                           group_id: str | None = None) -> str | None:
+        # 文件契约 v1 只覆盖私聊个人记忆；群聊与今日牌运只走服务通道。
         if str(conversation_scope) != "private":
             return None
         try:
@@ -168,7 +170,7 @@ class MemoryFeed:
         if context is None:
             self._warn_once(str(path), f"羽忆 context 字段不合法，已忽略: {path.name}")
             return None
-        if not context.is_usable(_now()):
+        if not context.is_usable(_now(), "private"):
             return None
         if isinstance(cutoff, str) and cutoff.strip():
             try:

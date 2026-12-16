@@ -181,26 +181,50 @@
   },
   "memory": {
     "type": "object",
-    "description": "[羽忆] 共享记忆文件契约（默认关闭）",
-    "hint": "羽忆是独立插件；这里只控制星羽是否向它投递占卜事件、是否读取它生成的上下文。默认全关，安装羽忆后仍需显式开启。",
+    "description": "[羽忆] 记忆扩展（插件服务优先，文件契约私聊兜底，默认开启）",
+    "hint": "羽忆是独立插件；这里控制星羽是否向它投递占卜事件、是否读取它生成的上下文。默认开启：AstrBot 4.30.4+ 且羽忆提供 feather-memory 服务时走插件间服务；服务不可用或旧宿主上，私聊普通占卜/单抽回退旧文件契约，群聊与今日牌运按无记忆处理。关闭对应开关即可停用对应链路，不影响占卜主流程。",
     "items": {
+      "transport": {
+        "description": "羽忆通信通道",
+        "_special": "select",
+        "options": [
+          "auto",
+          "service",
+          "file"
+        ],
+        "type": "string",
+        "default": "auto",
+        "hint": "auto-服务优先（默认）：探测到羽忆服务就走服务，否则私聊回退文件契约；service-只走插件服务，服务不可用按无记忆处理（排查/验证用）；file-强制旧文件契约，仅支持私聊个人记忆。群聊记忆与今日牌运标签只在服务通道提供。"
+      },
       "feed_enabled": {
         "description": "向羽忆投递占卜事件",
         "type": "bool",
-        "default": false,
-        "hint": "开启后，普通占卜/单抽成功送达后写事件文件；用户已有授权时直接投递，未授权但羽忆声明默认登记时，首次只提示一次、下一次起投递；群聊与今日牌运不投递。默认 false。"
+        "default": true,
+        "hint": "开启后，普通占卜/单抽/今日牌运成功送达后投递事件；私聊与群聊均参与（群聊受 group_enabled 控制），群聊与今日牌运只在服务通道有效。用户已有授权直接投递；私聊未授权且羽忆声明默认登记时，首次只提示一次、下一次起投递。默认 true。"
       },
       "context_enabled": {
         "description": "读取羽忆生成的记忆上下文",
         "type": "bool",
-        "default": false,
-        "hint": "开启后，普通占卜/单抽在私聊中读取有效的 context 文件并作为参考资料注入提示词；没有文件时提示词保持不变。默认 false。"
+        "default": true,
+        "hint": "开启后，普通占卜/单抽读取有效的记忆 context 并作为参考资料注入提示词：私聊注入个人 context，群聊只注入本群 context，个人记忆不进群。没有有效 context 时提示词保持不变。默认 true。"
+      },
+      "group_enabled": {
+        "description": "群聊记忆总开关",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后群聊占卜按群作用域（platform_id + group_id）记录与注入，群内只注入本群 context，群记忆不出群、个人记忆不进群；群聊与今日牌运标签只在服务通道提供。关闭后群聊不投递不注入。默认 true。"
+      },
+      "daily_tag_enabled": {
+        "description": "今日牌运记忆标签",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后每日牌运成功送达时投递 kind=daily 事件，由羽忆写入“今日牌运”标签，按星羽“今天”时区的次日 00:00 过期；只做当日标签，不进入长期主题或显式记忆，不保存原始问题。旧文件兜底与旧宿主上不生效。默认 true。"
       },
       "share_topic_text": {
         "description": "预留：允许事件携带主题文本",
         "type": "bool",
         "default": false,
-        "hint": "契约 v1 只写固定主题枚举，不写原始问题；此键预留给后续版本，当前不改变事件内容。默认 false。"
+        "hint": "只写固定主题枚举，不写原始问题；此键预留给后续版本，当前不改变事件内容。默认 false。"
       }
     }
   }
