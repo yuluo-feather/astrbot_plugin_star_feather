@@ -211,22 +211,39 @@ def test_render_detail_falls_back_when_knowledge_module_missing(monkeypatch):
 
 
 def test_knowledge_import_failure_warns_on_first_lookup(monkeypatch):
+    import builtins
+    import importlib
+
     warnings = []
 
     class _Log:
         def warning(self, message):
             warnings.append(message)
 
-    monkeypatch.setattr(draw_mod, "_knowledge", None)
-    monkeypatch.setattr(draw_mod, "_knowledge_import_error", RuntimeError("模块导入坏了"))
-    monkeypatch.setattr(draw_mod, "_KNOWLEDGE_WARNED", set())
-    monkeypatch.setattr(draw_mod, "log", _Log())
-    card = CARDS_BY_ID["major_00"]
-    first = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
-    second = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
-    assert "核心参考：" in first and "核心参考：" in second
-    assert len(warnings) == 1
-    assert "导入失败" in warnings[0] and "模块导入坏了" in warnings[0]
+    real_import = builtins.__import__
+
+    def blocked(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 1 and fromlist and "tarot_knowledge" in fromlist:
+            raise ImportError("模块导入坏了")
+        return real_import(name, globals, locals, fromlist, level)
+
+    builtins.__import__ = blocked
+    try:
+        importlib.reload(draw_mod)
+        assert draw_mod._knowledge is None
+        assert isinstance(draw_mod._knowledge_import_error, ImportError)
+        assert "模块导入坏了" in str(draw_mod._knowledge_import_error)
+        monkeypatch.setattr(draw_mod, "_KNOWLEDGE_WARNED", set())
+        monkeypatch.setattr(draw_mod, "log", _Log())
+        card = CARDS_BY_ID["major_00"]
+        first = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+        second = render_detail("羽签", ["你的当下"], [{"card": card, "upright": True}])
+        assert "核心参考：" in first and "核心参考：" in second
+        assert len(warnings) == 1
+        assert "导入失败" in warnings[0] and "模块导入坏了" in warnings[0]
+    finally:
+        builtins.__import__ = real_import
+        importlib.reload(draw_mod)
 
 
 def test_knowledge_lookup_failure_warns_once_and_falls_back(monkeypatch):
@@ -324,19 +341,16 @@ def test_prompts_survive_missing_knowledge_module(monkeypatch):
         return real_import(name, globals, locals, fromlist, level)
 
     monkeypatch.setattr(builtins, "__import__", blocked)
+    monkeypatch.setattr(prompts_mod, "defer_warning", lambda message: None)
     assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION
 
 
-def test_prompts_missing_knowledge_logs_warning(monkeypatch):
+def test_prompts_missing_knowledge_queues_warning(monkeypatch):
     import builtins
 
     from data.plugins.astrbot_plugin_star_feather.ai import prompts as prompts_mod
 
-    warnings = []
-
-    class _Log:
-        def warning(self, message):
-            warnings.append(message)
+    queued = []
 
     real_import = builtins.__import__
 
@@ -346,7 +360,7 @@ def test_prompts_missing_knowledge_logs_warning(monkeypatch):
         return real_import(name, globals, locals, fromlist, level)
 
     monkeypatch.setattr(builtins, "__import__", blocked)
-    monkeypatch.setattr(prompts_mod, "log", _Log())
+    monkeypatch.setattr(prompts_mod, "defer_warning", queued.append)
     assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION
-    assert len(warnings) == 1
-    assert "知识层" in warnings[0] and "simulated missing knowledge module" in warnings[0]
+    assert len(queued) == 1
+    assert "知识层" in queued[0] and "simulated missing knowledge module" in queued[0]

@@ -16,7 +16,7 @@
 import hashlib
 import re
 
-from ..core.log import log
+from ..core.log import defer_warning
 from ..core.spreads import SPREAD_VERSION
 from .persona import (  # noqa: F401  （persona 名字从这里可继续导入，保持单一入口）
     PERSONA_POOL,
@@ -35,7 +35,7 @@ def _load_knowledge_version() -> str:
         from ..core.tarot_knowledge import KNOWLEDGE_VERSION as version
         return version
     except Exception as exc:
-        log.warning(
+        defer_warning(
             f"牌义知识层版本读取失败（{type(exc).__name__}: {exc}），"
             f"解读缓存版本回退为 {_KNOWLEDGE_FALLBACK_VERSION!r}")
         return _KNOWLEDGE_FALLBACK_VERSION

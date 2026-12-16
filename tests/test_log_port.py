@@ -82,6 +82,24 @@ def test_bind_none_keeps_current_target():
 
     assert len(records) == 1
 
+
+def test_defer_warning_waits_for_bind_then_flushes(monkeypatch):
+    queued = []
+    monkeypatch.setattr(log_mod, "_PENDING_WARNINGS", queued)
+    log_mod.log._target = log_mod._NullLogger()
+    logger, records = _recorder("sf.test.log_port.deferred")
+
+    log_mod.defer_warning("late warning")
+    assert records == []
+    assert queued == ["late warning"]
+
+    log_mod.bind(logger)
+    assert [record.getMessage() for record in records] == ["late warning"]
+    assert queued == []
+
+    log_mod.defer_warning("after bind")
+    assert [record.getMessage() for record in records] == ["late warning", "after bind"]
+
 _RUNTIME_SKIP_DIRS = {"tests", "scripts", "tools", "__pycache__", ".git",
                       ".ruff_cache", ".pytest_cache", ".mypy_cache"}
 

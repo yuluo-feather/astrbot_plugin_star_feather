@@ -53,6 +53,28 @@ class _LoggerProxy:
 
 
 log = _LoggerProxy(_NullLogger())
+_PENDING_WARNINGS: list[str] = []
+
+
+def defer_warning(message: str) -> None:
+    """启动期关键警告：已绑定宿主 logger 就立即写，否则排队到 bind() 后补发。
+
+    普通日志在绑定前仍按门面默认语义静默丢弃；这里只给「降级会影响运行、
+    必须留痕」的启动告警用。
+    """
+    if isinstance(log._target, _NullLogger):
+        _PENDING_WARNINGS.append(message)
+    else:
+        log.warning(message)
+
+
+def _flush_pending_warnings() -> None:
+    if not _PENDING_WARNINGS:
+        return
+    pending = list(_PENDING_WARNINGS)
+    _PENDING_WARNINGS.clear()
+    for message in pending:
+        log.warning(message)
 
 
 def bind(target: Any) -> None:
@@ -62,3 +84,4 @@ def bind(target: Any) -> None:
     """
     if target is not None:
         log._target = target
+        _flush_pending_warnings()
