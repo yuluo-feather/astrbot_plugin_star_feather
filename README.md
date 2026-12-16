@@ -52,7 +52,7 @@
 
 > 记忆这件小事，本羽交给了搭档「羽忆」：你随口说过的偏好，它替你记着。
 
-[羽忆 Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) 是本羽为星羽塔罗做的轻量记忆扩展，独立插件、按需安装；不装也不影响占卜。它会记住你的偏好与关注主题（不保存原话），支持按群隔离的群聊记忆和每日 0 点过期的今日牌运标签；保持星羽里 `memory.*` 默认开启即可使用，随时可用 `/羽忆 关闭` 停用。羽忆 0.2+ 需要 AstrBot 4.30.4+ 与星羽塔罗 0.12+，先装星羽再装羽忆。
+[羽忆 Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) 是本羽为星羽塔罗做的轻量记忆扩展，独立插件、按需安装；不装也不影响占卜。它会记住你的偏好与关注主题（不保存原话），支持按群隔离的群聊记忆和每日 0 点过期的今日牌运标签；保持星羽里 `memory.*` 默认开启即可使用，随时可用 `/羽忆 关闭` 停用。搭配前先看羽忆仓库的版本与宿主要求，按「先装星羽塔罗、再装羽忆」的顺序安装即可。
 
 > 用着顺手的话，记得去[羽忆仓库](https://github.com/yuluo-feather/astrbot_plugin_feather_memory)给它一颗 ⭐。
 

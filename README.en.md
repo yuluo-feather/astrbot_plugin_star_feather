@@ -52,7 +52,7 @@
 
 > The remembering is handled by my companion, Feather Memory: the things you mention in passing, it keeps for you.
 
-[Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is my lightweight memory extension for Star Feather. It is a separate, optional plugin: the readings work fine without it. It remembers your preferences and recurring topics (never raw messages), keeps group memory isolated per group, and adds a daily-fortune tag that expires at midnight; keep the `memory.*` defaults on and use `/羽忆 关闭` to opt out at any time. Feather Memory 0.2+ requires AstrBot 4.30.4+ and Star Feather 0.12+; install Star Feather first.
+[Feather Memory](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is my lightweight memory extension for Star Feather. It is a separate, optional plugin: the readings work fine without it. It remembers your preferences and recurring topics (never raw messages), keeps group memory isolated per group, and adds a daily-fortune tag that expires at midnight; keep the `memory.*` defaults on and use `/羽忆 关闭` to opt out at any time. Check the Feather Memory repo for version and host requirements; install Star Feather first, then Feather Memory.
 
 > If it works well for you, a ⭐ on the [Feather Memory repo](https://github.com/yuluo-feather/astrbot_plugin_feather_memory) is appreciated.
 
