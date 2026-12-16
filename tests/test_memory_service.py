@@ -157,8 +157,12 @@ class TestDiscoveryAndFolding:
 
     def test_probe_and_require_use_agreed_service_id(self):
         client, service, registry = _client()
+        # 独立于生产常量写死宿主契约值，防止两边一起写错还通过
+        assert FEATHER_PLUGIN_ID == "羽落/feather_memory"
+        assert FEATHER_SERVICE_ID == "feather-memory"
+        expected_id = ("羽落/feather_memory", "feather-memory")
         assert client.probe() is True
-        assert registry.probed == [(FEATHER_PLUGIN_ID, FEATHER_SERVICE_ID)]
+        assert registry.probed == [expected_id]
 
         async def run():
             assert await client.get_service_state() == service.service_state
@@ -167,8 +171,9 @@ class TestDiscoveryAndFolding:
 
         asyncio.run(run())
         assert registry.required == [
-            (FEATHER_PLUGIN_ID, FEATHER_SERVICE_ID, 0.0),
-            (FEATHER_PLUGIN_ID, FEATHER_SERVICE_ID, 0.0),
+            (expected_id[0], expected_id[1], 0.0),
+            (expected_id[0], expected_id[1], 0.0),
+            (expected_id[0], expected_id[1], 0.0),
         ]
 
     def test_probe_exception_is_folded(self):
@@ -248,23 +253,43 @@ class TestMethodValidation:
         context = asyncio.run(client.read_context("aiocqhttp:1", "private"))
         assert context is not None and context.text == "最近关注工作"
         assert context.tags and context.tags[0]["tag_key"] == "daily_fortune"
+        assert ("read_context", ("aiocqhttp:1", "private", None)) in service.calls
+        assert ("get_user_state", ("aiocqhttp:1", "private", None)) in service.calls
 
         # scope 与请求不一致返回 None
         assert asyncio.run(client.read_context("aiocqhttp:1", "group", "aiocqhttp:9")) is None
 
+        service.user_state = dict(service.user_state, scope="group")
         service.context = dict(service.context, scope="group",
                                text="群里的共同主题")
         context = asyncio.run(client.read_context(
             "aiocqhttp:1", "group", "aiocqhttp:9"))
         assert context is not None and context.text == "群里的共同主题"
         assert context.is_usable(datetime.datetime.now(datetime.timezone.utc), "group")
+        assert ("read_context", ("aiocqhttp:1", "group", "aiocqhttp:9")) in service.calls
+        assert ("get_user_state", ("aiocqhttp:1", "group", "aiocqhttp:9")) in service.calls
 
         # 过期 / 非法 tags / 缺字段都按无记忆处理
+        service.user_state = dict(service.user_state, scope="private")
         service.context = dict(service.context, scope="private", expires_at=_iso(-1))
         assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
         service.context = dict(service.context, expires_at=_iso(1), tags="bad")
         assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
         service.context = dict(service.context, tags=[1], text="x")
+        assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
+
+    def test_read_context_rejects_stale_context_after_clear_cutoff(self):
+        client, service, _registry = _client()
+        context = asyncio.run(client.read_context("aiocqhttp:1", "private"))
+        assert context is not None
+        # generated_at <= context_valid_after 一律拒绝（关闭/清空后旧 context 不复活）
+        service.user_state = dict(
+            service.user_state, context_valid_after=context.generated_at)
+        assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
+        service.user_state = dict(service.user_state, context_valid_after=_iso(-1))
+        assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is not None
+        service.user_state = dict(
+            service.user_state, context_valid_after="not-a-time")
         assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
 
     def test_read_context_none_is_not_an_error(self):
@@ -308,7 +333,8 @@ class TestTransportSelection:
         assert asyncio.run(channels.publish_event(event)).published is True
         assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) == "最近关注工作"
         assert feed.publish_calls == [] and feed.context_calls == []
-        assert [c[0] for c in service.calls] == ["submit_reading", "read_context"]
+        assert [c[0] for c in service.calls] == [
+            "submit_reading", "read_context", "get_user_state"]
 
     def test_auto_falls_back_to_file_for_private_spread_and_single(self):
         channels, feed, _service = _channels("auto", available=False)
@@ -317,6 +343,16 @@ class TestTransportSelection:
         assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) == "file-ctx"
         assert len(feed.publish_calls) == 2
         assert feed.context_calls == [("aiocqhttp:1", "private", None)]
+
+    def test_file_fallback_converts_dict_event_before_feed(self):
+        channels, feed, _service = _channels("auto", available=False)
+        assert asyncio.run(channels.publish_event(_event())).published is True
+        assert len(feed.publish_calls) == 1
+        event_obj, _notified = feed.publish_calls[0]
+        assert hasattr(event_obj, "to_dict")
+        assert event_obj.event_id == "evt-1"
+        assert event_obj.user_key == "aiocqhttp:1"
+        assert event_obj.topic_key == "工作"
 
     def test_auto_unavailable_never_writes_group_or_daily_to_file(self):
         channels, feed, _service = _channels("auto", available=False)
@@ -588,15 +624,16 @@ class TestScopeIsolation:
 
     def test_group_key_resolution_escapes_platform_and_group_id(self):
         class _Evt:
-            def __init__(self, private=False, group="123"):
+            def __init__(self, private=False, group="123", platform="aiocqhttp"):
                 self._private = private
                 self._group = group
+                self._platform = platform
 
             def is_private_chat(self):
                 return self._private
 
             def get_platform_id(self):
-                return "aiocqhttp"
+                return self._platform
 
             def get_platform_name(self):
                 return "aiocqhttp"
@@ -613,6 +650,8 @@ class TestScopeIsolation:
         assert resolve_group_key(_Evt()) == "aiocqhttp:123"
         assert resolve_group_key(_Evt(group="a:b%c")) == "aiocqhttp:a%3Ab%25c"
         assert resolve_group_key(_Evt(private=True)) == ""
+        # 缺平台命名空间不退回裸群号：避免不同平台同群号共享作用域
+        assert resolve_group_key(_Evt(platform="")) == ""
         incoming = incoming_from_event(_Evt())
         assert incoming.conversation_scope == "group"
         assert incoming.group_id == "aiocqhttp:123"
@@ -684,6 +723,20 @@ class TestScopeIsolation:
         assert reader.calls == [("aiocqhttp:1", "group", "aiocqhttp:98765")]
         assert captured["memory_context"] == "本群近期话题"
         assert prepared.today
+
+        # group_enabled=false 是群聊记忆总开关：关闭后不读取群 context
+        reader_off = Reader()
+        settings_off = parse({
+            "memory": {"context_enabled": True, "group_enabled": False}})
+        svc_off = ReadingService(settings=settings_off, clock=Clock(), daily=Daily(),
+                                 interpreter=Interp(), renderer=Renderer(),
+                                 memory_reader=reader_off)
+        prepared_off = asyncio.run(
+            svc_off.prepare(build_request("auto", "问感情"), "aiocqhttp:1"))
+        captured["memory_context"] = "unchanged"
+        asyncio.run(svc_off.run(prepared_off, ctx, question="问感情"))
+        assert reader_off.calls == []
+        assert captured["memory_context"] is None
 
     def test_settings_memory_defaults_and_transport_validation(self):
         settings = parse(None)

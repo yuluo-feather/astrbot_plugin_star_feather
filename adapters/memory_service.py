@@ -11,7 +11,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..core.log import log
-from ..core.memory_contracts import MemoryContext, parse_service_context
+from ..core.memory_contracts import (
+    MemoryContext,
+    ReadingEvent,
+    parse_service_context,
+    parse_ts,
+)
 from .memory_feed import MemoryFeed, PublishOutcome
 
 FEATHER_PLUGIN_ID = "羽落/feather_memory"
@@ -206,6 +211,18 @@ class MemoryServiceClient:
             return None
         if not context.is_usable(_now(), scope):
             return None
+        # 防御性复核：服务端已完成授权/清空校验；星羽仍按与文件契约同一口径
+        # 拒绝早于或等于 context_valid_after 的旧 context，避免清空后残留被注入。
+        state = await self.get_user_state(user_key, scope, group_id)
+        if state is None:
+            return None
+        cutoff = state.get("context_valid_after")
+        if isinstance(cutoff, str) and cutoff.strip():
+            try:
+                if parse_ts(context.generated_at) <= parse_ts(cutoff):
+                    return None
+            except (TypeError, ValueError):
+                return None
         return context
 
     # ---- 内部 ---------------------------------------------------------
@@ -264,8 +281,11 @@ class MemoryChannels:
                 return PublishOutcome()
             if payload.get("kind") not in ("spread", "single"):
                 return PublishOutcome()
+            feed_event = _event_object(payload) if isinstance(event, dict) else event
+            if feed_event is None:
+                return PublishOutcome()
             return await self.feed.publish_event(
-                event, enrollment_notified=enrollment_notified)
+                feed_event, enrollment_notified=enrollment_notified)
         return PublishOutcome()
 
     async def load_context(self, user_key: str, conversation_scope: str,
@@ -294,6 +314,35 @@ class MemoryChannels:
         if callable(to_dict):
             payload = to_dict()
             return payload if isinstance(payload, dict) else None
+        return None
+
+
+def _event_object(payload: dict) -> ReadingEvent | None:
+    """把字典事件还原成文件契约认识的事件对象；字段缺失按无法投递处理。"""
+    cards_raw = payload.get("cards")
+    if not isinstance(cards_raw, list):
+        return None
+    try:
+        cards = tuple(
+            {"id": str(card.get("id", "")), "upright": bool(card.get("upright"))}
+            for card in cards_raw if isinstance(card, dict))
+        return ReadingEvent(
+            event_id=str(payload["event_id"]),
+            created_at=str(payload["created_at"]),
+            source_version=str(payload.get("source_version", "")),
+            platform_id=str(payload.get("platform_id", "")),
+            user_key=str(payload["user_key"]),
+            conversation_scope=str(payload.get("conversation_scope", "")),
+            kind=str(payload.get("kind", "")),
+            spread=str(payload.get("spread", "")),
+            cards=cards,
+            topic_key=str(payload.get("topic_key", "")),
+            spirit_line_present=bool(payload.get("spirit_line_present", False)),
+            group_id=str(payload.get("group_id", "")),
+            day_key=str(payload.get("day_key", "")),
+            expires_at=str(payload.get("expires_at", "")),
+        )
+    except (KeyError, TypeError, ValueError):
         return None
 
 

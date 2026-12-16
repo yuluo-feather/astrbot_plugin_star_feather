@@ -89,6 +89,7 @@ def resolve_group_key(event) -> str:
 
     与用户标识同一转义规则、只转义一次；服务通道的 group_id 参数与事件字段
     都按这个完整 group_key 传递（羽忆直接用作 scope key，不二次转义）。
+    平台 ID 缺失时返回空串：裸群号跨平台会撞作用域，宁可少记也不串群。
     """
     if conversation_scope(event) != "group":
         return ""
@@ -103,8 +104,9 @@ def resolve_group_key(event) -> str:
             continue
         if gid:
             pid = platform_id(event)
-            return (f"{escape_identity_part(pid)}:{escape_identity_part(gid)}"
-                    if pid else escape_identity_part(gid))
+            if not pid:
+                return ""
+            return f"{escape_identity_part(pid)}:{escape_identity_part(gid)}"
     return ""
 
 

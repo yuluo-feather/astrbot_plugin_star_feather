@@ -121,9 +121,11 @@ class ReadingService:
         else:
             memory_text = None
             if (prepared.request.kind != KIND_DAILY
-                    and ctx.scope in ("private", "group")
                     and self.settings.memory.context_enabled
-                    and self.memory_reader is not None):
+                    and self.memory_reader is not None
+                    and (ctx.scope == "private"
+                         or (ctx.scope == "group"
+                             and self.settings.memory.group_enabled))):
                 memory_text = await self.memory_reader.load_context(
                     prepared.uid, ctx.scope, ctx.group_id)
             interp_call = self.interpret(
