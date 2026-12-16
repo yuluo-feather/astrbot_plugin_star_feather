@@ -226,7 +226,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `memory.transport` | string | `auto` | Transport: `auto` prefers the plugin service and falls back to the legacy file contract for private readings; `service` only uses the plugin service (no memory when unavailable); `file` forces the legacy file contract (private personal memory only). Group memory and the daily-fortune tag are service-only. |
+| `memory.transport` | string | `auto` | Transport: `auto` prefers the plugin service and falls back to the legacy file contract for private readings only when no service is detected (a failed service call means no memory for that reading); `service` only uses the plugin service (no memory when unavailable); `file` forces the legacy file contract (private personal memory only). Group memory and the daily-fortune tag are service-only. |
 | `memory.feed_enabled` | bool | `true` | Publish reading events to Feather Memory after a delivered spread/single/daily reading; private and group chats both participate (groups are gated by `group_enabled`), and group/daily events are service-only. For private chats, an unauthorized user gets one notice first and is enrolled from the next reading when Feather Memory advertises default enrollment. |
 | `memory.context_enabled` | bool | `true` | Read Feather Memory context and inject it as reference material: private readings receive personal context, group readings only receive that group's context (personal memory never enters groups); without usable context the prompt is unchanged. |
 | `memory.group_enabled` | bool | `true` | Group memory master switch. When on, group readings are recorded and injected under a group scope (`platform_id + group_id`) and group memory stays inside its group; when off, groups neither publish nor inject. |
@@ -274,8 +274,8 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 #### v0.12.0
 
-- Added: Feather Memory plugin-service integration — on AstrBot 4.30.4+ with Feather Memory installed, Star Feather submits readings and reads context through the `feather-memory` service; when the service is unavailable or on older hosts, private spread/single readings fall back to the legacy file contract
-- Added: memory on by default and a new `memory.transport` (`auto` / `service` / `file`); group memory stays isolated per group, and the daily reading writes a same-day tag that expires at midnight
+- Added: Feather Memory plugin-service integration — on AstrBot 4.30.4+ with Feather Memory installed, Star Feather submits readings and reads context through the `feather-memory` service; when no Feather Memory service is detected or on older hosts, private spread/single readings fall back to the legacy file contract, and a failed service call means no memory for that reading
+- Added: memory on by default and a new `memory.transport` (`auto` / `service` / `file`); group memory stays isolated per group, and for users already enrolled in memory the daily reading writes a same-day tag that expires at midnight
 - Added: layered card knowledge for AI readings — all 78 cards gained curated core propositions, with spread positions split into base meaning and spread context
 - Fixed: bad numeric config no longer silently disables protections; very long daily questions no longer bloat the cache; dashboard card images no longer block message handling
 - Docs: technical details moved to `docs/technical.md` / `docs/technical.en.md`, and the README now includes a Feather Memory recommendation
