@@ -62,11 +62,6 @@ class StarFeatherPlugin(Star):
                 await asyncio.to_thread(cleanup_stale_images, image_dir)
             except Exception as e:
                 logger.warning(f"启动回收过期图片失败（不影响加载）: {e}")
-        # 羽忆共享目录清扫：没有启用 / 没有安装时只是扫描空目录，不建目录。
-        try:
-            await asyncio.to_thread(self.container.memory.sweep)
-        except Exception as e:
-            logger.warning(f"羽忆共享目录清扫失败（不影响加载）: {e}")
         # 登记当前代并打一行 [cfg] LOAD：诊断可以失效，插件加载不能失败。
         register_instance(self)
 

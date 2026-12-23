@@ -4,6 +4,7 @@
 """
 import asyncio
 import datetime
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -698,6 +699,26 @@ class TestScopeIsolation:
         # 旧配置里的 transport 被忽略，不报错也不影响默认开启
         legacy = parse({"memory": {"transport": "file"}}).memory
         assert legacy.feed_enabled is True and not hasattr(legacy, "transport")
+
+    def test_initialize_with_service_channel_does_not_call_legacy_sweep(self, caplog):
+        """服务通道下 initialize() 正常启动，不再调用已移除的文件契约 sweep。"""
+        from data.plugins.astrbot_plugin_star_feather.main import StarFeatherPlugin
+
+        channels, _service, _registry = _channels(available=True)
+        plugin = StarFeatherPlugin.__new__(StarFeatherPlugin)
+        plugin.context = SimpleNamespace()
+        plugin.tarot = SimpleNamespace(
+            shuffle_lines=False, enable_ai=True, ai_timeout=5, llm_tool_enabled=True)
+        plugin.container = SimpleNamespace(memory=channels)
+        with caplog.at_level(logging.INFO):
+            asyncio.run(plugin.initialize())
+        messages = [record.getMessage() for record in caplog.records]
+        warnings = [record.getMessage() for record in caplog.records
+                    if record.levelno >= logging.WARNING]
+        assert any("[cfg] LOAD" in msg for msg in messages)
+        assert not any("羽忆" in msg or "清扫" in msg for msg in warnings), warnings
+        assert channels.service_available() is True
+        assert asyncio.run(channels.publish_event(_event())).published is True
 
     def test_runtime_never_uses_shared_plugin_data_path(self):
         root = Path(__file__).resolve().parent.parent
