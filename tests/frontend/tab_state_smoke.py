@@ -1,4 +1,4 @@
-"""本地 smoke：观测台页签的 URL、ARIA、键盘与滚动复位。
+"""本地 smoke：WebUI 页签的 URL、ARIA、键盘与滚动复位。
 
 运行：
     python tests/frontend/tab_state_smoke.py
@@ -27,7 +27,7 @@ def main():
     except ImportError:
         print("SKIP: playwright not installed")
         return 2
-    from _browser import launch
+    from _browser import launch, with_intro_skipped
     from host_contract_smoke import FAKE_BRIDGE
     if not view_dir.is_dir():
         print("SKIP: view dir not found: " + str(view_dir))
@@ -63,6 +63,7 @@ def main():
             "    visible: visible.map((panel) => panel.id),"
             "    visibleAria: visible.map((panel) => panel.getAttribute('aria-hidden')),"
             "    hidden,"
+            "    hiddenInert: [...document.querySelectorAll('.panel.hidden')].every((panel) => panel.inert),"
             "    focusId: document.activeElement ? document.activeElement.id : '',"
             "    dailyTabIndex: document.querySelector('#panel-daily').tabIndex,"
             "    scrollRestoration: history.scrollRestoration,"
@@ -77,12 +78,13 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?tab=cards", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?tab=cards"), wait_until="load")
             page.wait_for_selector(".card-cell", timeout=5000)
             state = tab_state(page)
             check("initial.active", state["active"] == ["cards"], state)
             check("initial.selected", state["selected"] == ["cards"], state)
             check("initial.visible", state["visible"] == ["panel-cards"], state)
+            check("initial.hidden_inert", state["hiddenInert"], state)
             check("initial.aria_hidden", state["hidden"], state)
             check("initial.aria_visible", state["visibleAria"] == ["false"], state)
             check("initial.daily_tabindex", state["dailyTabIndex"] == 0, state)
@@ -96,7 +98,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?tab=nope", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?tab=nope"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
             state = tab_state(page)
             check("invalid.active", state["active"] == ["daily"], state)
@@ -105,7 +107,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=slowdaily&tab=cards", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=slowdaily&tab=cards"), wait_until="load")
             page.wait_for_selector(".card-cell", timeout=1200)
             check(
                 "deeplink.slow_daily",
@@ -115,7 +117,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=slowcards&tab=cards", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=slowcards&tab=cards"), wait_until="load")
             page.wait_for_timeout(700)
             page.click("#refresh")
             page.wait_for_timeout(2200)
@@ -134,7 +136,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/", wait_until="load")
+            page.goto(with_intro_skipped(base + "/"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
 
             page.click('#tab-cards')

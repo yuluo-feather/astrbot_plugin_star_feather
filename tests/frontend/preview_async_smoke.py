@@ -15,6 +15,8 @@ import sys
 import threading
 from pathlib import Path
 
+from _browser import with_intro_skipped
+
 DEFAULT_VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
 
 BRIDGE = r"""
@@ -116,7 +118,7 @@ def run_scenario(browser, base_url, scenario):
         if scenario == "reduced":
             page.emulate_media(reduced_motion="reduce")
         page.add_init_script(BRIDGE)
-        page.goto(f"{base_url}/index.html?scenario={scenario}", wait_until="networkidle")
+        page.goto(with_intro_skipped(f"{base_url}/index.html?scenario={scenario}"), wait_until="networkidle")
         open_preview(page)
         if scenario == "drawStale":
             page.click("#preview-draw")

@@ -3,7 +3,7 @@
 > Back to [README.en.md](../README.en.md)
 
 - **Code structure (layered, one-way dependencies, no cycles; one line of responsibility per module, pure logic independently testable)**:
-  - Entry layer: `main.py` (≤150 lines, only registers commands/tools) → `app/` (`container.py` wiring, `handlers.py` three entries, `diagnostics.py` config freshness, `webui.py` observer backend)
+  - Entry layer: `main.py` (≤150 lines, only registers commands/tools) → `app/` (`container.py` wiring, `handlers.py` three entries, `diagnostics.py` config freshness, `webui.py` WebUI backend)
   - Orchestration layer: `services/` (`reading.py` reading pipeline, `render.py` rendering & image lifecycle, `daily.py` daily cache, `gating.py` rate-limit gate, `daily_store.py` single-key record, `singleflight.py` same-key dedup)
   - Adapters: `adapters/` (`astrbot_io.py` KV & messages, `event.py` event DTO / delivery capabilities, `deliver.py` segmentation, `presenter.py` ordered delivery, `llm.py` provider gateway, `clock.py` date boundary, `kv_utils.py` KV primitives, `log.py` neutral log binding, `web.py` WebUI request adapter, `memory_feed.py` file contract, `memory_service.py` Feather Memory service and dual transport)
   - AI layer: `ai/` (`chain.py` candidate chain, `gateway.py` provider port, `budget.py` budget, `prompts.py` / `persona.py` / `parse.py` / `hardening.py`)

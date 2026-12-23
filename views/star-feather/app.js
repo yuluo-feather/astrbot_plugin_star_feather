@@ -1,4 +1,4 @@
-// 星羽塔罗 · 观测台：Dashboard iframe 里的只读视图。
+// 星羽塔罗 · 月相秘典：Dashboard iframe 里的交互式只读视图。
 // 数据访问在 feathers/api.js，DOM 工具在 feathers/dom.js；这里只放页面功能与装配。
 import { $, el, showToast } from "./feathers/dom.js";
 import {
@@ -38,8 +38,9 @@ let scrollLocked = false;
 const SUIT_NAMES = {
   major: "大阿卡纳", wands: "权杖", cups: "圣杯", swords: "宝剑", pentacles: "星币",
 };
-const SUBTITLE_DEFAULT = "今日牌运与牌面，只读";
+const SUBTITLE_DEFAULT = "STAR FEATHER · TAROT ATELIER";
 const TABS = new Set(["daily", "cards", "spreads", "preview"]);
+const TABS_ORDER = ["daily", "cards", "spreads", "preview"];
 let currentTab = "daily";
 
 function formatTime(ts) {
@@ -965,9 +966,196 @@ function resetScroll() {
   }
 }
 
+function motionIsReduced() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function animatePanelTurn(panel, direction = 1) {
+  if (!panel || motionIsReduced() || typeof panel.animate !== "function") return;
+  panel.getAnimations().forEach((animation) => animation.cancel());
+  panel.classList.remove("is-page-entering");
+  // Force a clean start when users move between tabs quickly.
+  void panel.offsetWidth;
+  panel.classList.add("is-page-entering");
+  const animation = panel.animate([
+    {
+      opacity: 0.72,
+      transform: `perspective(1800px) translate3d(${direction * 22}px, 5px, -12px) rotateY(${direction * 8}deg)`,
+      filter: "brightness(.88) blur(1.2px)",
+      boxShadow: "inset 18px 0 28px rgba(8, 12, 28, .24)",
+    },
+    {
+      opacity: 1,
+      transform: "perspective(1800px) translate3d(0, 0, 0) rotateY(0deg)",
+      filter: "brightness(1) blur(0)",
+      boxShadow: "inset 0 0 0 rgba(8, 12, 28, 0)",
+    },
+  ], { duration: 680, easing: "cubic-bezier(.2,.72,.18,1)", fill: "both" });
+  animation.finished.then(
+    () => panel.classList.remove("is-page-entering"),
+    () => panel.classList.remove("is-page-entering"),
+  );
+}
+
+function markIntroSeen() {
+  try { window.sessionStorage.setItem("star-feather:grimoire-intro-seen", "1"); }
+  catch (_) { /* 宿主禁用存储时仍可正常使用页面 */ }
+}
+
+function closeGrimoireIntro({ skip = false } = {}) {
+  const intro = $("grimoire-intro");
+  if (!intro || !intro.open || intro.classList.contains("is-opening")) return;
+  const book = intro.querySelector(".intro-book");
+  const cover = intro.querySelector(".book-cover");
+  const openButton = $("intro-open");
+  intro.classList.add("is-opening");
+  if (openButton) openButton.disabled = true;
+
+  const finish = () => {
+    markIntroSeen();
+    intro.classList.add("is-closed");
+    if (intro.open && typeof intro.close === "function") intro.close();
+    else intro.removeAttribute("open");
+    if (typeof intro.showModal !== "function") {
+      for (const sibling of document.body.children) {
+        if (sibling !== intro) sibling.inert = false;
+      }
+    }
+    intro.inert = true;
+    document.body.classList.remove("intro-active");
+    const firstTab = document.querySelector(".tab.active");
+    if (firstTab) firstTab.focus({ preventScroll: true });
+  };
+
+  if (skip || motionIsReduced() || !book || !cover || typeof book.animate !== "function") {
+    finish();
+    return;
+  }
+
+  const play = async () => {
+    // 第一幕：只掀封面。合上时左侧完全透明，不提前露出摊开的内页。
+    const bookShift = book.animate([
+      { transform: "translateX(0) rotateX(0deg)" },
+      { transform: "translateX(8%) rotateX(1.5deg)", offset: .42 },
+      { transform: "translateX(25%) rotateX(0deg)" },
+    ], { duration: 1080, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
+
+    await cover.animate([
+      { transform: "translateZ(3px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
+      { transform: "translateZ(3px) rotateY(-92deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .56 },
+      { transform: "translateZ(3px) rotateY(-178deg)", boxShadow: "inset -22px 0 28px rgba(0,0,0,.30)" },
+    ], { duration: 900, easing: "cubic-bezier(.24,.68,.18,1)", fill: "forwards" }).finished;
+
+    // 封面内侧留在左边，页芯在封面完全打开后才显现。
+    cover.style.zIndex = "0";
+    const leftPage = intro.querySelector(".spread-page-left");
+    const spread = intro.querySelector(".book-spread");
+    if (spread) {
+      spread.animate([
+        { transform: "translateZ(0)" },
+        { transform: "translateZ(5px)" },
+      ], { duration: 420, easing: "ease-out", fill: "forwards" });
+    }
+    if (leftPage) {
+      await leftPage.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 320, easing: "ease-out", fill: "forwards",
+      }).finished;
+    }
+
+    // 第二幕：三张纸页从右向左逐张翻过书脊；每张都是真正的双面纸页。
+    const leaves = [...intro.querySelectorAll(".book-leaf")];
+    for (let index = 0; index < leaves.length; index += 1) {
+      const leaf = leaves[index];
+      const depth = 5 + index * 2;
+      await leaf.animate([
+        { transform: `translateZ(${depth}px) rotateY(0deg)`, boxShadow: "0 2px 4px rgba(0,0,0,.08)" },
+        { transform: `translateZ(${depth + 12}px) rotateY(-88deg)`, boxShadow: "0 12px 18px rgba(0,0,0,.22)", offset: .52 },
+        { transform: `translateZ(${depth + 7}px) rotateY(-180deg)`, boxShadow: "0 1px 3px rgba(0,0,0,.08)" },
+      ], {
+        duration: 430,
+        easing: "cubic-bezier(.32,.68,.18,1)",
+        fill: "forwards",
+      }).finished;
+    }
+
+    await bookShift.finished;
+    intro.dataset.opened = "true";
+    // 第三幕：仪式结束后淡出场景，落到已经存在的首页。
+    await intro.animate([
+      { opacity: 1, clipPath: "inset(0 0 0 0)" },
+      { opacity: .96, offset: .48 },
+      { opacity: 0, clipPath: "inset(8% 4% 8% 4% round 48px)" },
+    ], { duration: 680, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" }).finished;
+    finish();
+  };
+
+  play().catch(finish);
+}
+
+function initGrimoireIntro() {
+  const intro = $("grimoire-intro");
+  if (!intro) return;
+  const params = new URLSearchParams(window.location.search);
+  const deepLinked = TABS.has(params.get("tab"));
+  let alreadySeen = false;
+  try { alreadySeen = window.sessionStorage.getItem("star-feather:grimoire-intro-seen") === "1"; }
+  catch (_) { /* 宿主禁用存储时退回本次页面状态 */ }
+
+  // 自动化测试可显式跳过；深链直达目标页；同一标签页内只播放一次。
+  if (params.get("intro") === "skip" || deepLinked || alreadySeen) {
+    intro.classList.add("is-closed");
+    intro.setAttribute("aria-hidden", "true");
+    intro.inert = true;
+    return;
+  }
+
+  document.body.classList.add("intro-active");
+  intro.inert = false;
+  if (typeof intro.showModal === "function") {
+    intro.showModal();
+  } else {
+    // 旧宿主降级：仍阻止背景交互，并将焦点留在序幕内。
+    intro.setAttribute("open", "");
+    for (const sibling of document.body.children) {
+      if (sibling !== intro) sibling.inert = true;
+    }
+  }
+  $("intro-open").addEventListener("click", () => closeGrimoireIntro());
+  $("intro-skip").addEventListener("click", () => closeGrimoireIntro({ skip: true }));
+  intro.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeGrimoireIntro({ skip: true });
+  });
+  intro.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const focusable = [$("intro-open"), $("intro-skip")]
+      .filter((node) => node && !node.disabled);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  if (motionIsReduced()) intro.classList.add("motion-reduced");
+  const initialFocus = $("intro-open");
+  if (initialFocus) initialFocus.focus({ preventScroll: true });
+}
+
 function switchTab(tab, { push = false, scroll = true, load = true } = {}) {
   const next = TABS.has(tab) ? tab : "daily";
+  const previousTab = currentTab;
   const changed = next !== currentTab;
+  const previousPanel = $(`panel-${previousTab}`);
+  const focusWasInsidePrevious = changed && previousPanel && previousPanel.contains(document.activeElement);
+  if (focusWasInsidePrevious) {
+    const nextControl = document.querySelector(`.tab[data-tab="${next}"]`);
+    if (nextControl) nextControl.focus({ preventScroll: true });
+  }
   currentTab = next;
   for (const button of document.querySelectorAll(".tab")) {
     const active = button.dataset.tab === next;
@@ -979,6 +1167,8 @@ function switchTab(tab, { push = false, scroll = true, load = true } = {}) {
     const active = panel.id === `panel-${next}`;
     panel.classList.toggle("hidden", !active);
     panel.setAttribute("aria-hidden", String(!active));
+    panel.inert = !active;
+    if (active && changed) animatePanelTurn(panel, TABS_ORDER.indexOf(next) >= TABS_ORDER.indexOf(previousTab) ? 1 : -1);
   }
   if (push) syncTabURL(next);
   if (scroll && changed) resetScroll();
@@ -1172,6 +1362,7 @@ async function retryConnection() {
 
 async function boot() {
   $("version").textContent = "";
+  initGrimoireIntro();
   renderFreshness();
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   initBackground();
@@ -1203,6 +1394,7 @@ async function boot() {
     if (active) active.focus();
   });
   $("refresh").addEventListener("click", () => refresh({ announce: true }));
+  $("hero-start").addEventListener("click", () => switchTab("preview", { push: true }));
   $("lightbox-retry").addEventListener("click", (event) => {
     event.stopPropagation();
     if (lightboxTarget) openLightbox(lightboxTarget.card, lightboxTarget.upright);

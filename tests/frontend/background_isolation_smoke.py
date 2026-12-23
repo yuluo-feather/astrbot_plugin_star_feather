@@ -58,7 +58,7 @@ def main():
     except ImportError:
         print("SKIP: playwright not installed")
         return 2
-    from _browser import launch
+    from _browser import launch, with_intro_skipped
     if not view_dir.is_dir():
         print(f"SKIP: view dir not found: {view_dir}")
         return 2
@@ -73,7 +73,7 @@ def main():
         with sync_playwright() as p:
             browser = launch(p)
             page = browser.new_page(viewport={"width": 1180, "height": 900})
-            page.goto(url, wait_until="load")
+            page.goto(with_intro_skipped(url), wait_until="load")
             page.wait_for_timeout(1000)
             samples["baseline"] = page.evaluate(CHECK)
 

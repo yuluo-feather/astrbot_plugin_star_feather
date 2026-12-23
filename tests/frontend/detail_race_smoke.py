@@ -13,6 +13,8 @@ import sys
 import threading
 from pathlib import Path
 
+from _browser import with_intro_skipped
+
 VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
 
 BRIDGE = r"""
@@ -79,7 +81,7 @@ def run_scenario(browser, base_url, scenario):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     try:
         page.add_init_script(BRIDGE)
-        page.goto(f"{base_url}/index.html?race={scenario}", wait_until="networkidle")
+        page.goto(with_intro_skipped(f"{base_url}/index.html?race={scenario}"), wait_until="networkidle")
         page.wait_for_selector(".detail-title h2", timeout=5000)
         # 第一次详情来自 boot；随后同一用户连点两次：旧请求停在 gate 上，
         # 新请求先渲染，再显式放行旧请求。

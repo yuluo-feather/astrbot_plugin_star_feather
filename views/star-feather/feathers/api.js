@@ -2,7 +2,7 @@
 // 页面只认 apiGet / apiPost / connect，不直接碰 bridge。
 
 const TITLE_KEY = "views.star-feather.title";
-const DEFAULT_TITLE = "星羽塔罗 · 观测台";
+const DEFAULT_TITLE = "星羽塔罗 · 月相秘典";
 const CONNECT_TIMEOUT_MS = 3000;
 const REQUEST_TIMEOUT_MS = 20000;
 const BRIDGE_METHODS = ["ready", "t", "apiGet", "apiPost"];

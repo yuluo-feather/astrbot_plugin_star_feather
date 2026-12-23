@@ -80,7 +80,7 @@ def main():
     except ImportError:
         print("SKIP: playwright not installed")
         return 2
-    from _browser import launch
+    from _browser import launch, with_intro_skipped
     if not view_dir.is_dir():
         print("SKIP: view dir not found: " + str(view_dir))
         return 2
@@ -102,7 +102,7 @@ def main():
             browser = launch(p)
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/", wait_until="load")
+            page.goto(with_intro_skipped(base + "/"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
             page.click("#tab-cards")
             page.wait_for_selector(".card-cell", timeout=5000)

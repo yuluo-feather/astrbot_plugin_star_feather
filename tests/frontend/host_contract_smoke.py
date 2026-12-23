@@ -106,7 +106,7 @@ def main():
     except ImportError:
         print("SKIP: playwright not installed")
         return 2
-    from _browser import launch
+    from _browser import launch, with_intro_skipped
     if not view_dir.is_dir():
         print("SKIP: view dir not found: " + str(view_dir))
         return 2
@@ -129,14 +129,14 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=ready", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=ready"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
             check("ready.banner", page.locator("#connection-banner").is_hidden())
             check("ready.user", page.locator(".user").count() == 1)
             check("ready.stats", "1" in page.locator("#stats").inner_text())
             check(
                 "ready.title",
-                page.locator("#heading").inner_text() == "星羽塔罗 · 观测台",
+                page.locator("#heading").inner_text() == "星羽塔罗 · 月相秘典",
             )
             check(
                 "ready.canvas",
@@ -146,7 +146,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=timeout", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=timeout"), wait_until="load")
             page.wait_for_timeout(3400)
             check(
                 "timeout.banner",
@@ -177,7 +177,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=late", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=late"), wait_until="load")
             page.wait_for_timeout(3400)
             check(
                 "late.degraded_first",
@@ -204,7 +204,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=light", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=light"), wait_until="load")
             page.wait_for_timeout(1000)
             check(
                 "light.data_theme",
@@ -228,7 +228,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=hang", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=hang"), wait_until="load")
             page.wait_for_timeout(500)
             message = page.evaluate(
                 "async () => {"
@@ -246,7 +246,7 @@ def main():
 
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
-            page.goto(base + "/?host=drop", wait_until="load")
+            page.goto(with_intro_skipped(base + "/?host=drop"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
             page.wait_for_timeout(1800)
             page.click("#refresh")

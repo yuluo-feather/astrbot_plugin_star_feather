@@ -122,7 +122,7 @@ def main():
     except ImportError:
         print("SKIP: playwright not installed")
         return 2
-    from _browser import launch
+    from _browser import launch, with_intro_skipped
     if not view_dir.is_dir():
         print("SKIP: view dir not found: " + str(view_dir))
         return 2
@@ -142,7 +142,7 @@ def main():
     def open_page(browser, scenario):
         page = browser.new_page(viewport={"width": 1180, "height": 900})
         page.add_init_script(FAKE_BRIDGE)
-        page.goto(base + "/?errors=" + scenario, wait_until="load")
+        page.goto(with_intro_skipped(base + "/?errors=" + scenario), wait_until="load")
         return page
 
     try:
@@ -234,7 +234,7 @@ def main():
                 "preview.loading_text",
                 "牌阵加载中" in page.locator("#preview-spread").inner_text(),
             )
-            page.click("#preview-draw")
+            page.click("#preview-draw", force=True)
             check(
                 "preview.blocked",
                 "牌阵还在加载" in page.locator("#toast").inner_text(),

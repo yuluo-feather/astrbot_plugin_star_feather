@@ -14,6 +14,8 @@ import sys
 import threading
 from pathlib import Path
 
+from _browser import with_intro_skipped
+
 DEFAULT_VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
 
 BRIDGE = r"""
@@ -81,12 +83,14 @@ def run_scenario(browser, base_url, mode):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     try:
         page.add_init_script(BRIDGE)
-        page.goto(f"{base_url}/index.html?mode={mode}", wait_until="networkidle")
+        page.goto(with_intro_skipped(f"{base_url}/index.html?mode={mode}"), wait_until="networkidle")
         page.wait_for_selector(".user img.thumb", timeout=5000)
+        page.locator(".user").first.scroll_into_view_if_needed()
         try:
             if mode == "retry":
                 page.wait_for_function(FAILED, timeout=5000)
                 page.click("#refresh")
+                page.locator(".user").first.scroll_into_view_if_needed()
                 page.wait_for_function(RETRIED, timeout=5000)
                 page.wait_for_function(READY, timeout=5000)
             else:

@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>星羽塔罗 · 观测台</title>
+  <meta name="theme-color" content="#0c1224" />
+  <meta name="description" content="星羽塔罗 · 在星辰与月相之间，探索牌面的启示。" />
+  <title>星羽塔罗 · 月相秘典</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -41,18 +43,59 @@
     </defs>
   </svg>
 
+  <dialog id="grimoire-intro" class="grimoire-intro" role="dialog" aria-labelledby="intro-title" aria-describedby="intro-description" aria-modal="true">
+    <div class="intro-sky-glow" aria-hidden="true"></div>
+    <div class="intro-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="intro-copy">
+      <span class="intro-kicker">THE CELESTIAL GRIMOIRE · XVII</span>
+      <h2 id="intro-title">星羽<span>秘典</span></h2>
+      <p id="intro-description">在星辰与月相之间，开启一场与自我的对话</p>
+    </div>
+    <div class="intro-stage" aria-hidden="true">
+      <div class="intro-orbit orbit-one"></div><div class="intro-orbit orbit-two"></div>
+      <div class="intro-crystal"><span></span></div>
+      <div class="intro-card intro-card-left"><b>☾</b><small>THE MOON</small></div>
+      <div class="intro-card intro-card-right"><b>✦</b><small>THE STAR</small></div>
+      <div class="intro-book-wrap">
+        <div class="intro-book">
+          <div class="book-back" aria-hidden="true"></div>
+          <div class="book-pages" aria-hidden="true">
+            <div class="book-spread">
+              <section class="spread-page spread-page-left"><span class="spread-rule"></span><span class="spread-moon">☾</span><strong>星辰为引</strong><small>THE INNER PATH</small><i>✦　✧　✦</i><span class="spread-lines"></span><span class="spread-folio">XVII</span></section>
+              <section class="spread-page spread-page-right"><span class="spread-rule"></span><span class="spread-star">✧</span><strong>聆听内在</strong><small>READ THE SIGNS</small><i>☽　✦　☾</i><span class="spread-lines"></span><span class="spread-folio">XVIII</span></section>
+            </div>
+            <div class="book-leaf"><span class="leaf-front"><i>✧</i><b>星辰的低语</b><small>THE WHISPER OF STARS</small><em>☾</em></span><span class="leaf-back"><i>☽</i><b>月相之间</b><small>BETWEEN THE MOON PHASES</small><em>✦</em></span></div>
+            <div class="book-leaf"><span class="leaf-front"><i>✦</i><b>命运之轮</b><small>WHEEL OF FORTUNE</small><em>☼</em></span><span class="leaf-back"><i>☼</i><b>静候答案</b><small>WAIT FOR THE ANSWER</small><em>✧</em></span></div>
+            <div class="book-leaf"><span class="leaf-front"><i>☾</i><b>隐秘的道路</b><small>THE HIDDEN PATH</small><em>✧</em></span><span class="leaf-back"><i>✧</i><b>心之所向</b><small>WHERE THE HEART LEADS</small><em>☽</em></span></div>
+          </div>
+          <div class="book-cover">
+            <div class="book-cover-front"><span class="book-corner corner-a"></span><span class="book-corner corner-b"></span><span class="book-emblem">✧</span><strong>星羽秘典</strong><small>THE CELESTIAL TAROT</small><i>☾　✦　☽</i></div>
+            <div class="book-cover-inner"><span>✧</span><strong>EX LIBRIS</strong><small>星羽塔罗 · 月相秘典</small><i>☾　✦　☽</i></div>
+          </div>
+          <div class="book-spine"></div>
+        </div>
+      </div>
+    </div>
+    <div class="intro-actions">
+      <button id="intro-open" class="intro-open" type="button" autofocus><span>开启秘典</span><b>✧</b></button>
+      <button id="intro-skip" class="intro-skip" type="button">跳过序幕</button>
+    </div>
+    <span class="intro-footnote">TAKE A BREATH · FOLLOW THE STARS</span>
+  </dialog>
+
   <header class="top">
     <div class="brand">
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
              stroke-linecap="round" aria-hidden="true">
-          <path d="M12 2.5v19M2.5 12h19M5.2 5.2l13.6 13.6M18.8 5.2L5.2 18.8" />
-          <path d="M12 6.2l1.35 4.45L17.8 12l-4.45 1.35L12 17.8l-1.35-4.45L6.2 12l4.45-1.35z" />
+          <path d="M17.8 3.5c-5.9 1.1-10.2 5.8-10.2 11.1 0 3.2 1.7 5.2 4.1 5.9-5.3.5-9.2-3.2-9.2-8.1C2.5 6.8 7.2 2.5 12.8 2.5c1.8 0 3.5.4 5 1z" />
+          <path d="M12.2 21c1.5-5.3 4.4-9.5 8.8-12.4M14.3 15.1l-4.2-1.2M16.7 11.7l-.2-4.1" />
+          <path d="M19.8 3.2v3.2M18.2 4.8h3.2" />
         </svg>
       </span>
       <div>
-        <h1 id="heading">星羽塔罗 · 观测台</h1>
-        <p id="subtitle" class="sub">今日牌运与牌面，只读</p>
+        <h1 id="heading">星羽塔罗</h1>
+        <p id="subtitle" class="sub">STAR FEATHER · TAROT ATELIER</p>
       </div>
     </div>
     <div class="top-right">
@@ -74,7 +117,7 @@
     <button id="connection-retry" class="ghost" type="button">重试连接</button>
   </div>
 
-  <nav class="tabs" role="tablist" aria-label="观测台页面">
+  <nav class="tabs" role="tablist" aria-label="星羽塔罗主导航">
     <button id="tab-daily" class="tab active" data-tab="daily" type="button"
             role="tab" aria-selected="true" aria-controls="panel-daily" tabindex="0">
       <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -82,7 +125,7 @@
         <rect x="4" y="5" width="16" height="15" rx="2" />
         <path d="M8 3v4M16 3v4M4 10h16" />
       </svg>
-      <span>今日牌运</span>
+      <span>观星大厅</span>
     </button>
     <button id="tab-cards" class="tab" data-tab="cards" type="button"
             role="tab" aria-selected="false" aria-controls="panel-cards" tabindex="-1">
@@ -91,7 +134,7 @@
         <rect x="4" y="6" width="12" height="15" rx="2" />
         <path d="M8 6V4h12v15h-2" />
       </svg>
-      <span>牌意图鉴</span>
+      <span>塔罗牌典</span>
     </button>
     <button id="tab-spreads" class="tab" data-tab="spreads" type="button"
             role="tab" aria-selected="false" aria-controls="panel-spreads" tabindex="-1">
@@ -102,7 +145,7 @@
         <rect x="4" y="13" width="7" height="7" rx="1.5" />
         <rect x="13" y="13" width="7" height="7" rx="1.5" />
       </svg>
-      <span>牌阵介绍</span>
+      <span>牌阵秘图</span>
     </button>
     <button id="tab-preview" class="tab" data-tab="preview" type="button"
             role="tab" aria-selected="false" aria-controls="panel-preview" tabindex="-1">
@@ -110,12 +153,23 @@
            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
       </svg>
-      <span>占卜预览</span>
+      <span>抽牌仪式</span>
     </button>
   </nav>
 
   <main>
     <section id="panel-daily" class="panel" role="tabpanel" aria-labelledby="tab-daily" aria-hidden="false" tabindex="0">
+      <div class="page-hero daily-hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><i></i> THE CELESTIAL JOURNAL</span>
+          <h2>在星辰之间，<em>聆听牌的回响。</em></h2>
+          <p>每一张牌，都是一面映照内心的星镜。愿你在此找到值得带走的启示。</p>
+          <button id="hero-start" class="hero-cta" type="button"><span>✧</span> 开始一次占卜 <b>↗</b></button>
+        </div>
+        <div class="hero-moon" aria-hidden="true"><span class="moon-halo"></span><span class="moon-disc"></span><span class="moon-star star-a">✧</span><span class="moon-star star-b">✦</span><span class="moon-orbit"></span></div>
+        <div class="hero-foot"><span>XVII · THE STAR</span><span>GUIDANCE THROUGH THE UNKNOWN</span></div>
+      </div>
+      <div class="section-heading"><div><span class="eyebrow">TODAY'S READING</span><h2>今日观星记录</h2><p>今日已留下的牌面与解读</p></div><span class="section-ornament">✧　☾　✧</span></div>
       <div id="stats" class="stats"></div>
       <div id="error-overview" class="error-strip hidden" role="alert">
         <span class="error-text"></span>
@@ -138,7 +192,8 @@
       </div>
     </section>
 
-    <section id="panel-cards" class="panel hidden" role="tabpanel" aria-labelledby="tab-cards" aria-hidden="true">
+    <section id="panel-cards" class="panel hidden" role="tabpanel" aria-labelledby="tab-cards" aria-hidden="true" inert>
+      <div class="section-heading page-heading"><div><span class="eyebrow">THE ARCANA LIBRARY</span><h2>塔罗牌典</h2><p>七十八张牌，七十八种映照灵魂的语言</p></div><span class="section-ornament">✧　Ⅰ — ⅩⅩⅠ　✧</span></div>
       <div id="error-cards" class="error-strip hidden" role="alert">
         <span class="error-text"></span>
         <button class="ghost error-retry" type="button">重试</button>
@@ -146,15 +201,16 @@
       <div class="cards-toolbar">
         <label class="switch">
           <input type="checkbox" id="reversed" />
-          <span>逆位预览</span>
+          <span>以逆位展示牌面</span>
         </label>
-        <span class="hint">点牌面看牌义与关键词</span>
+        <span class="hint">选择一张牌，翻阅它的正位与逆位启示</span>
       </div>
       <div class="suit-filter" id="suit-filter"></div>
       <div class="card-grid" id="card-grid"></div>
     </section>
 
-    <section id="panel-spreads" class="panel hidden" role="tabpanel" aria-labelledby="tab-spreads" aria-hidden="true">
+    <section id="panel-spreads" class="panel hidden" role="tabpanel" aria-labelledby="tab-spreads" aria-hidden="true" inert>
+      <div class="section-heading page-heading"><div><span class="eyebrow">THE SACRED PATTERNS</span><h2>牌阵秘图</h2><p>不同的排列方式，照见问题的不同侧面</p></div><span class="section-ornament">☽　✧　☾</span></div>
       <div id="error-spreads" class="error-strip hidden" role="alert">
         <span class="error-text"></span>
         <button class="ghost error-retry" type="button">重试</button>
@@ -162,7 +218,8 @@
       <div class="spread-grid" id="spread-grid"></div>
     </section>
 
-    <section id="panel-preview" class="panel hidden" role="tabpanel" aria-labelledby="tab-preview" aria-hidden="true">
+    <section id="panel-preview" class="panel hidden" role="tabpanel" aria-labelledby="tab-preview" aria-hidden="true" inert>
+      <div class="section-heading page-heading"><div><span class="eyebrow">A MOMENT OF REVELATION</span><h2>抽牌仪式</h2><p>静下心来，写下问题，让牌面为你展开一段探索</p></div><span class="section-ornament">✧　☾　✧</span></div>
       <div id="error-preview" class="error-strip hidden" role="alert">
         <span class="error-text"></span>
         <button class="ghost error-retry" type="button">重试</button>
@@ -174,15 +231,15 @@
             <select id="preview-spread"></select>
           </label>
           <label class="field field-grow">
-            <span>问题（可留空）</span>
+            <span>此刻想探索的问题（可留空）</span>
             <input id="preview-question" type="text" maxlength="200"
-                   placeholder="想看看什么？" />
+                   placeholder="把你的疑问轻轻放在这里……" />
           </label>
-          <button id="preview-draw" class="primary" type="button">抽牌</button>
+          <button id="preview-draw" class="primary" type="button">揭开命运之牌</button>
         </div>
         <div class="preview-actions">
-          <button id="preview-ai" class="ghost" type="button" disabled>AI 深度解读</button>
-          <span id="preview-note" class="hint">预览不消耗次数、不写入缓存、不会发送到聊天</span>
+          <button id="preview-ai" class="ghost" type="button" disabled>聆听深度解读</button>
+          <span id="preview-note" class="hint">此处为独立预览，不消耗次数、不写入缓存，也不会发送到聊天</span>
         </div>
       </div>
       <div id="preview-result" class="preview-result">
