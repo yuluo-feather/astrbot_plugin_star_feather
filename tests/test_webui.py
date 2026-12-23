@@ -260,9 +260,27 @@ def test_card_detail_maps_knowledge_for_all_78_cards():
         if card["suit"] == "major":
             assert knowledge["element"] == ""
             assert knowledge["number_stage"] == ""
+            assert knowledge["court"] == {}
         else:
             assert knowledge["element"]
             assert knowledge["suit_domain"]
+            if card["num"] in ("11", "12", "13", "14"):
+                assert knowledge["court"].get("rank")
+            else:
+                assert knowledge["court"] == {}
+
+
+def test_card_detail_court_metadata_only_for_minor_court_cards():
+    _, ui = _make({})
+    for card_id in ("major_11", "major_12", "major_13", "major_14"):
+        assert ui.card_detail(card_id)["knowledge"]["court"] == {}, card_id
+    court_cards = {
+        "wands_11": "侍从", "wands_12": "骑士",
+        "wands_13": "王后", "wands_14": "国王",
+    }
+    for card_id, rank in court_cards.items():
+        assert ui.card_detail(card_id)["knowledge"]["court"]["rank"] == rank
+    assert ui.card_detail("wands_01")["knowledge"]["court"] == {}
 
 
 def test_card_detail_rejects_unknown_card():

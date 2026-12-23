@@ -330,6 +330,7 @@ function renderSuitFilter() {
 }
 
 function renderCards() {
+  if (!state.cardsLoaded) return;
   const grid = $("card-grid");
   grid.replaceChildren();
   for (const button of $("suit-filter").querySelectorAll(".suit-chip")) {
@@ -399,6 +400,7 @@ function renderCards() {
 
 let cardDetailSeq = 0;
 let cardImageSeq = 0;
+let cardOrientationTimer = 0;
 
 function setBackgroundInert(inert) {
   for (const node of [
@@ -433,6 +435,9 @@ function openCardModal() {
 function closeCardModal() {
   const modal = $("card-modal");
   if (modal.classList.contains("hidden")) return;
+  window.clearTimeout(cardOrientationTimer);
+  cardOrientationTimer = 0;
+  modal.querySelector(".modal-panel")?.classList.remove("orientation-shift");
   if (!$("lightbox").classList.contains("hidden")) closeLightbox();
   modal.classList.add("hidden");
   if (modalTrap) {
@@ -1696,12 +1701,16 @@ async function boot() {
       const nextUpright = button.dataset.upright === "1";
       if (nextUpright === state.detailUpright) return;
       state.detailUpright = nextUpright;
+      window.clearTimeout(cardOrientationTimer);
       const panel = $("card-modal").querySelector(".modal-panel");
       panel.classList.remove("orientation-shift");
       void panel.offsetWidth;
       panel.classList.add("orientation-shift");
       renderCardDetail();
-      window.setTimeout(() => panel.classList.remove("orientation-shift"), 620);
+      cardOrientationTimer = window.setTimeout(() => {
+        panel.classList.remove("orientation-shift");
+        cardOrientationTimer = 0;
+      }, 620);
     });
   }
   $("connection-retry").addEventListener("click", retryConnection);

@@ -2880,12 +2880,17 @@ main { position: relative; }
   #panel-spreads .spread-node,
   #panel-spreads .spread-position-item,
   #card-modal .modal-panel.orientation-shift,
+  #card-modal .card-modal-img,
   #card-modal .knowledge-core,
   #card-modal .knowledge-facets,
   #card-modal .knowledge-imagery,
   #card-modal .knowledge-context {
     animation: none !important;
     transition: none !important;
+  }
+  #card-modal .orientation-shift .card-modal-img {
+    transform: none !important;
+    filter: none !important;
   }
   #panel-cards .card-cell:hover,
   #panel-spreads .spread-card:hover { transform: none; }

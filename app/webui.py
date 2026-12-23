@@ -240,7 +240,8 @@ class WebUI:
         suit = card.get("suit", "")
         number = str(card.get("num", ""))
         suit_info = SUIT_INFO.get(suit, {})
-        court = COURT_INFO.get(number)
+        is_minor = knowledge.get("arcana_type") == "minor"
+        court = COURT_INFO.get(number) if is_minor else None
         return {
             "id": card["id"],
             "cn": card["cn"],
@@ -255,7 +256,7 @@ class WebUI:
                 "suit_name": SUIT_CN.get(suit, suit),
                 "element": suit_info.get("element", ""),
                 "suit_domain": suit_info.get("domain", ""),
-                "number_stage": NUMBER_INFO.get(number, "") if suit != "major" else "",
+                "number_stage": NUMBER_INFO.get(number, "") if is_minor else "",
                 "court": court or {},
             },
         }
