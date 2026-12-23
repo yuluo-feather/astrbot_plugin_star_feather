@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.13.0-f8a5c2" alt="v0.13.0"/>
+<img src="https://img.shields.io/badge/version-v0.13.1-f8a5c2" alt="v0.13.1"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -271,6 +271,10 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.13.1
+
+- Fixed: Feather Memory now uses the plugin-service channel only; the legacy file contract fallback and the `memory.transport` option are removed, and Star Feather no longer writes to shared directories outside its own data directory — environments without the service or on older hosts run without memory
+
 #### v0.13.0
 
 - Added: the WebUI is redesigned as "Star Feather · Lunar Grimoire" — a deep-space lunar theme, an opening book-flip intro, page entrance motion, and the restored 12.5-second nebula and water hue cycle
@@ -313,15 +317,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 - Fixed: readings generated before a prompt update, or with AI turned off, are no longer served; strict structure checking now covers cached readings
 - Fixed: negative config values no longer silently disable protections; the overview reads with bounded concurrency and duplicate thumbnail requests for the same card are merged
 
-#### v0.10.0
-
-- Added: `ai.spirit_line` — turn it off to skip the spirit's opening line entirely (the `/今日牌运` poster drops its quote and sign-off too) without touching the deep reading
-- Fixed: session cooldowns no longer release early — remaining time rounds up and the stored timestamp keeps sub-second precision, so a cooldown that is not truly over always reports at least one more second
-- Fixed: the disclaimer is now its own message in all three send modes, AI-less fallbacks also follow `output.send_mode`, and an empty disclaimer sends nothing
-- Fixed: failures in the natural-language entry's front steps (intent parsing, throttling, daily counter) no longer escape to the Agent Loop and instead send the usual failure note
-- Refactored: the core is decoupled from the host — logging, events and the provider gateway now sit behind adapters, with no behaviour or config change
-
-> Full per-version details for v0.9.5 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.10.0 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 

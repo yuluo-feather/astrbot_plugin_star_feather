@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.13.0-f8a5c2" alt="v0.13.0"/>
+<img src="https://img.shields.io/badge/version-v0.13.1-f8a5c2" alt="v0.13.1"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -256,6 +256,10 @@
 
 ## 📜 更新记录
 
+#### v0.13.1
+
+- 修复：羽忆记忆改为仅通过插件间服务接入，移除旧文件契约兜底与 `memory.transport` 配置，不再向插件自身目录之外的共享目录写入数据；未探测到服务或旧宿主按无记忆处理
+
 #### v0.13.0
 
 - 新增：WebUI 改版为「星羽塔罗 · 月相秘典」——深空月相主题、开场翻书序幕、页签入场动效，并恢复星云与水面 12.5 秒色相循环
@@ -298,15 +302,7 @@
 - 修复：更新提示词或关闭 AI 后不再返回旧的今日解读；严格结构校验覆盖已缓存的解读
 - 修复：负数配置不再静默关闭保护；观测台概览改为固定并发读取，同一张牌的重复缩略图请求合并为一次
 
-#### v0.10.0
-
-- 新增：`ai.spirit_line` 开关——关闭后不再生成、发送牌灵的话（`/今日牌运` 海报的签文与署名一并隐藏），深度解读不受影响
-- 修复：会话冷却不再提前放行——剩余时间向上取整、时间戳保留小数，冷却没真正走完就至少再等 1 秒
-- 修复：免责声明在三种发送方式下都作为独立一条消息发送，AI 不可用时也遵循 `output.send_mode`；留空则整条不发送
-- 修复：自然语言入口的前置步骤（意图解析 / 节流 / 每日计数）异常不再漏给 Agent Loop，统一回一句失败提示
-- 重构：核心与宿主解耦——日志、事件与模型网关收口到适配层，行为与配置不变
-
-> 更早版本（v0.9.5 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
+> 更早版本（v0.10.0 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
 
 ---
 

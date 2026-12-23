@@ -2,6 +2,7 @@
 
 > 每个版本一个文件，见 [`changelogs/`](changelogs/)。
 
+- [v0.13.1](changelogs/v0.13.1.md)
 - [v0.13.0](changelogs/v0.13.0.md)
 - [v0.12.0](changelogs/v0.12.0.md)
 - [v0.11.1](changelogs/v0.11.1.md)
