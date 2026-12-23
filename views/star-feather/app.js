@@ -569,6 +569,7 @@ async function loadSpreads({ force = false } = {}) {
 let previewBusy = false;
 let previewAiSeq = 0;
 let previewSeq = 0;
+let ritualPhaseTimer = 0;
 
 async function loadPreviewForm({ force = false } = {}) {
   const select = $("preview-spread");
@@ -629,6 +630,7 @@ async function drawPreview() {
   }
   const seq = ++previewSeq;
   previewBusy = true;
+  setRitualPhase("shuffling");
   previewAiSeq += 1;  // 抽牌一开始就作废上一轮 AI，不必等抽牌结果返回
   $("preview-draw").disabled = true;
   $("preview-ai").disabled = true;
@@ -645,22 +647,49 @@ async function drawPreview() {
       aiError: "",
     };
     renderPreview({ animate: true });
+    setRitualPhase("dealing");
   } catch (error) {
-    if (seq === previewSeq) showToast(error.message || "抽牌失败");
+    if (seq === previewSeq) {
+      setRitualPhase("idle", "这次没有成功抽取，请稍后再试。", "重新整理心绪");
+      showToast(error.message || "抽牌失败");
+    }
   } finally {
     if (seq === previewSeq) {
       previewBusy = false;
       $("preview-draw").disabled = false;
       updatePreviewAIButton();
+      if (state.preview && state.preview.picks.length) {
+        window.clearTimeout(ritualPhaseTimer);
+        const revealDuration = 1120 + Math.max(0, state.preview.picks.length - 1) * 310;
+        ritualPhaseTimer = window.setTimeout(() => setRitualPhase("revealed"), revealDuration);
+      }
     }
   }
 }
 
+function setRitualPhase(phase, message = "", title = "") {
+  const stage = $("preview-ritual");
+  if (!stage) return;
+  stage.dataset.phase = phase;
+  const titleNode = $("ritual-title");
+  const statusNode = $("ritual-status");
+  const copy = {
+    idle: ["让问题在心中沉淀", "选择牌阵，准备好后开启抽牌仪式。"],
+    shuffling: ["洗去纷扰，聆听直觉", "正在整理牌序，等待牌面回应……"],
+    dealing: ["牌面正在展开", "每一张牌都已落入对应的位置。"],
+    revealed: ["牌已揭晓", "慢慢看向每张牌，留意它带给你的启示。"],
+  }[phase] || ["让问题在心中沉淀", "选择牌阵，准备好后开启抽牌仪式。"];
+  if (titleNode) titleNode.textContent = title || copy[0];
+  if (statusNode) statusNode.textContent = message || copy[1];
+}
+
 function resetPreview() {
+  window.clearTimeout(ritualPhaseTimer);
   previewSeq += 1;
   previewAiSeq += 1;
   previewBusy = false;
   state.preview = null;
+  setRitualPhase("idle");
   const draw = $("preview-draw");
   const ai = $("preview-ai");
   if (draw) draw.disabled = false;
@@ -730,6 +759,8 @@ function renderPreview({ animate = false } = {}) {
   preview.picks.forEach((pick, index) => {
     const card = el("article", "pick-card");
     if (animate) {
+      card.classList.add("pick-card--deal");
+      card.style.setProperty("--deal-index", String(index));
       card.classList.add("flip-animate");
       card.style.setProperty("--flip-delay", `${index * 130}ms`);
     }
@@ -743,13 +774,6 @@ function renderPreview({ animate = false } = {}) {
     front.append(makeThumb(pick.id, pick.upright, 150, pick.cn));
     flip.append(back, front);
     thumb.append(flip);
-    if (animate) {
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        card.classList.add("card-flipped");
-      } else {
-        front.addEventListener("animationend", () => card.classList.add("card-flipped"), { once: true });
-      }
-    }
     figure.append(thumb);
     figure.append(el("span", "pick-pos",
                      `${index + 1} · ${preview.positions[index] || ""}`));
@@ -775,23 +799,48 @@ function renderPreview({ animate = false } = {}) {
   box.append(grid);
   box.append(buildAiBlock(preview, false));
   if (animate) {
-    // 等所有正面和牌背都就绪后再统一起跳：否则先 decode 完的牌会抢先翻，
-    // 顺序和间隔都会随图片加载时间漂移。
     const fronts = [...grid.querySelectorAll(".pick-front .thumb")];
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     Promise.all(fronts.map((img) => loadThumb(img)))
       .then(() => ensureCardBack())
       .then((url) => {
-        if (url) {
-          box.querySelectorAll(".pick-back").forEach((node) => {
-            node.style.backgroundImage = `url("${url}")`;
-          });
+        if (url) box.querySelectorAll(".pick-back").forEach((node) => {
+          node.style.backgroundImage = `url("${url}")`;
+        });
+        if (reduced) {
+          grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
+          box.classList.add("ritual-result-ready");
+          return;
         }
         grid.classList.add("flips-ready");
+        const cards = [...grid.querySelectorAll(".pick-card")];
+        cards.forEach((node, index) => {
+          const flipNode = node.querySelector(".pick-flip");
+          const delay = index * 310;
+          window.setTimeout(() => {
+            if (!node.isConnected) return;
+            const animation = flipNode.animate(
+              [{ transform: "rotateY(0deg)" }, { transform: "rotateY(180deg)" }],
+              { duration: 920, easing: "cubic-bezier(.22,.72,.18,1)", fill: "forwards" },
+            );
+            animation.finished.then(() => {
+              if (!node.isConnected) return;
+              node.classList.add("card-flipped");
+              animation.cancel();
+            }).catch(() => {});
+          }, delay);
+        });
+        const total = 920 + Math.max(0, cards.length - 1) * 310;
+        window.setTimeout(() => {
+          if (box.isConnected) box.classList.add("ritual-result-ready");
+        }, total + 100);
       })
       .catch(() => {
-        grid.classList.add("flips-ready");
+        grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
+        box.classList.add("ritual-result-ready");
       });
   }
+
 }
 
 function buildAiBlock(preview, animate = false) {

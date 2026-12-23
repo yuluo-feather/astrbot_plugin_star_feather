@@ -2141,3 +2141,252 @@ body.intro-active { overflow: hidden; }
   .panel { animation:none !important; }
   .panel.is-page-entering::before { animation:none !important; }
 }
+
+/* ======================================================================
+   TAROT DRAW RITUAL · v6
+   A quiet altar, a single deck, then backend-authoritative cards are dealt.
+   ====================================================================== */
+.preview-ritual {
+  --ritual-gold: #d9bd83;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(116px, 180px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(18px, 4vw, 42px);
+  min-height: 190px;
+  margin: 8px 0 18px;
+  padding: 24px clamp(18px, 4vw, 38px);
+  overflow: hidden;
+  border: 1px solid rgba(217,189,131,.24);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 25% 55%, rgba(92,76,133,.25), transparent 48%),
+              linear-gradient(112deg, rgba(17,23,44,.97), rgba(22,27,48,.88) 58%, rgba(34,29,52,.92));
+  box-shadow: inset 0 1px rgba(255,255,255,.035), 0 18px 42px rgba(0,0,0,.18);
+}
+.preview-ritual::before, .preview-ritual::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  border: 1px solid rgba(217,189,131,.12); border-radius: 50%;
+}
+.preview-ritual::before { width: 310px; height: 310px; left: -88px; top: -72px; }
+.preview-ritual::after { width: 230px; height: 230px; left: -48px; top: -32px; }
+.ritual-aura {
+  position: absolute; z-index: -1; width: 220px; height: 220px; left: 10px; top: -18px;
+  border-radius: 50%; background: rgba(125,105,177,.16); filter: blur(38px);
+  transition: opacity .5s ease, transform .8s ease;
+}
+.ritual-deck { position: relative; width: 104px; height: 142px; justify-self: center; perspective: 700px; }
+.ritual-card {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  width: 96px; height: 138px; border: 1px solid rgba(222,194,139,.72); border-radius: 9px;
+  box-shadow: 0 12px 26px rgba(0,0,0,.34); background-color: #1b1b39;
+}
+.ritual-card-back { background: repeating-linear-gradient(45deg, transparent 0 7px, rgba(220,192,139,.11) 7px 8px), linear-gradient(145deg,#242344,#10172b); }
+.ritual-card-back-a { transform: translate(-8px,5px) rotate(-9deg); opacity: .72; }
+.ritual-card-back-b { transform: translate(5px,2px) rotate(6deg); opacity: .88; }
+.ritual-card-top { color: #e4cf9f; border: 2px solid rgba(222,194,139,.72); outline: 1px solid rgba(222,194,139,.3); outline-offset: -7px; }
+.ritual-card-top::before { content: ""; position: absolute; inset: 12px; border: 1px solid rgba(222,194,139,.35); border-radius: 50%; }
+.ritual-card-top i { font-style: normal; font-size: 38px; line-height: 1; text-shadow: 0 0 18px rgba(220,192,139,.5); }
+.ritual-card-top b { position: absolute; top: 20px; font-size: 12px; }
+.ritual-card-top small { position: absolute; bottom: 19px; font: 7px Georgia,serif; letter-spacing: .18em; }
+.ritual-copy { min-width: 0; }
+.ritual-copy .eyebrow { display: block; margin-bottom: 9px; color: #c9b17e; font-size: 9px; letter-spacing: .2em; }
+.ritual-copy strong { display: block; color: #f0e4d0; font: 400 clamp(19px,2.5vw,25px)/1.35 Georgia,"Songti SC",serif; letter-spacing: .07em; }
+.ritual-copy p { margin: 8px 0 0; color: #aeb4c6; font-size: 12px; line-height: 1.7; }
+.ritual-stars { color: rgba(220,194,145,.55); font-size: 13px; letter-spacing: .35em; white-space: nowrap; }
+.preview-ritual[data-phase="shuffling"] .ritual-card-top { animation: ritual-shuffle .62s ease-in-out infinite alternate; }
+.preview-ritual[data-phase="shuffling"] .ritual-card-back-a { animation: ritual-back-a .62s ease-in-out infinite alternate; }
+.preview-ritual[data-phase="shuffling"] .ritual-card-back-b { animation: ritual-back-b .62s ease-in-out infinite alternate; }
+.preview-ritual[data-phase="dealing"] .ritual-card-top { animation: ritual-deck-deal .8s cubic-bezier(.2,.75,.25,1) both; }
+.preview-ritual[data-phase="revealed"] .ritual-aura { opacity: .55; transform: scale(1.12); }
+@keyframes ritual-shuffle { to { transform: translate(3px,-5px) rotate(3deg); } }
+@keyframes ritual-back-a { to { transform: translate(-14px,1px) rotate(-14deg); } }
+@keyframes ritual-back-b { to { transform: translate(10px,5px) rotate(10deg); } }
+@keyframes ritual-deck-deal { 0% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-15px) rotate(-5deg); } 100% { transform: translateY(0) rotate(0); } }
+.ritual-submit { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 142px; padding: 11px 22px; box-shadow: 0 7px 22px rgba(143,112,69,.2); }
+.ritual-submit-mark { font-size: 16px; }
+#preview-draw:disabled .ritual-submit-mark { animation: ritual-mark-spin 1.6s linear infinite; }
+@keyframes ritual-mark-spin { to { transform: rotate(360deg); } }
+.preview-result.ritual-result-ready .preview-head { animation: ritual-heading-in .45s ease both; }
+@keyframes ritual-heading-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+.preview-cards { perspective: 1100px; }
+.pick-card--deal { transform-origin: 50% 100%; animation: ritual-card-land .65s cubic-bezier(.18,.72,.24,1) both; animation-delay: calc(var(--deal-index, 0) * 115ms); }
+@keyframes ritual-card-land {
+  0% { opacity: 0; transform: translate3d(0,34px,0) rotate(5deg) scale(.9); }
+  65% { opacity: 1; transform: translate3d(0,-5px,0) rotate(-1deg) scale(1.015); }
+  100% { opacity: 1; transform: none; }
+}
+.pick-card--deal .pick-thumb { box-shadow: 0 18px 36px rgba(0,0,0,.42), 0 0 0 1px rgba(224,195,139,.18); }
+.pick-card--deal .pick-pos { display: inline-block; padding: 5px 8px; border-radius: 999px; background: rgba(212,184,127,.09); }
+.pick-card--deal .pick-title { padding-bottom: 7px; border-bottom: 1px solid rgba(216,189,134,.16); }
+@media (max-width: 680px) {
+  .preview-ritual { grid-template-columns: 88px minmax(0,1fr); gap: 16px; min-height: 160px; padding: 18px 16px; }
+  .ritual-deck { transform: scale(.78); transform-origin: center; width: 82px; height: 116px; }
+  .ritual-stars { display: none; }
+  .ritual-submit { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-ritual *, .pick-card--deal, .preview-result.ritual-result-ready .preview-head { animation: none !important; transition: none !important; }
+  .pick-card--deal { opacity: 1; transform: none; }
+}
+
+/* ======================================================================
+   V7 · THE REVEAL & THE LIBRARY
+   One physical card, two faces, a real 180° turn around its vertical axis.
+   ====================================================================== */
+.pick-thumb { overflow: visible; background: transparent; box-shadow: none; }
+.pick-flip {
+  transform: rotateY(0deg);
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+.pick-face {
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  opacity: 1;
+  transition: none;
+}
+.pick-back {
+  transform: rotateY(0deg);
+  opacity: 1;
+  background-color: #17172f;
+  background-size: cover;
+  box-shadow: inset 0 0 0 5px rgba(220,190,132,.12), inset 0 0 0 7px rgba(220,190,132,.38);
+}
+.pick-front { transform: rotateY(180deg); opacity: 1; }
+.pick-card.flip-animate .pick-back,
+.pick-card.flip-animate .pick-front,
+.preview-cards.flips-ready .pick-card.flip-animate .pick-back,
+.preview-cards.flips-ready .pick-card.flip-animate .pick-front {
+  animation: none !important;
+  opacity: 1;
+}
+.pick-card.flip-animate .pick-flip { transform: rotateY(0deg); }
+.pick-card.flip-animate.card-flipped .pick-flip { transform: rotateY(180deg); }
+.pick-card.flip-animate .pick-body { opacity: 0; animation: none !important; transition: opacity .42s ease .08s, transform .42s ease .08s; transform: translateY(8px); }
+.pick-card.flip-animate.card-flipped .pick-body { opacity: 1; transform: none; }
+.pick-card.flip-animate.card-flipped .pick-thumb { perspective: none; }
+.pick-card.flip-animate.card-flipped .pick-flip { transform-style: preserve-3d; will-change: auto; }
+.pick-card--deal { animation: ritual-card-land .72s cubic-bezier(.18,.72,.24,1) both; }
+.pick-card--deal .pick-thumb { box-shadow: 0 18px 38px rgba(0,0,0,.4), 0 0 0 1px rgba(224,195,139,.22); }
+
+/* Shared visual language for the remaining pages: quiet editorial panels,
+   consistent brass rules, calmer surfaces and clearer reading hierarchy. */
+:root {
+  --page-glass: rgba(17, 24, 43, .78);
+  --page-line: rgba(218, 190, 139, .19);
+  --page-glow: 0 18px 48px rgba(0,0,0,.19);
+}
+main { position: relative; }
+.section-heading {
+  position: relative;
+  padding: 5px 2px 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--page-line);
+}
+.section-heading h2 { letter-spacing: .075em; text-shadow: 0 2px 20px rgba(218,190,139,.1); }
+.section-heading p { max-width: 58ch; line-height: 1.8; }
+.section-ornament { color: rgba(220,194,145,.68); text-shadow: 0 0 18px rgba(220,194,145,.2); }
+.page-heading { margin-top: 4px; }
+.cards-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 17px; border: 1px solid var(--page-line); border-radius: 14px;
+  background: linear-gradient(110deg, rgba(23,31,54,.86), rgba(18,24,43,.72));
+  box-shadow: inset 0 1px rgba(255,255,255,.035);
+}
+.suit-filter { gap: 8px; margin: 16px 0 20px; }
+.suit-chip {
+  border: 1px solid rgba(218,190,139,.17); border-radius: 999px;
+  background: rgba(20,27,47,.72); padding: 8px 14px;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.suit-chip.active { border-color: rgba(222,194,139,.58); background: rgba(174,139,81,.17); color: #f0dfbc; box-shadow: 0 0 20px rgba(196,160,96,.08); }
+.card-grid { gap: clamp(12px, 2vw, 22px); }
+.card-cell {
+  position: relative; padding: 12px 10px 14px; border: 1px solid rgba(218,190,139,.15);
+  border-radius: 14px; background: linear-gradient(160deg, rgba(25,33,56,.92), rgba(15,21,39,.88));
+  box-shadow: 0 10px 26px rgba(0,0,0,.14), inset 0 1px rgba(255,255,255,.035);
+}
+.card-cell:hover { border-color: rgba(222,194,139,.5); box-shadow: 0 16px 34px rgba(0,0,0,.24), 0 0 24px rgba(194,160,102,.08); }
+.card-figure .thumb { border-radius: 8px; box-shadow: 0 10px 22px rgba(0,0,0,.32); }
+.card-name { margin-top: 11px; color: #eee2cd; letter-spacing: .04em; }
+.card-en { color: #a6a9b9; font-size: 10px; letter-spacing: .13em; }
+.spread-grid { gap: 14px; }
+.spread-card {
+  overflow: hidden; border: 1px solid var(--page-line); border-radius: 15px;
+  background: linear-gradient(145deg, rgba(26,34,58,.94), rgba(15,21,39,.92));
+  box-shadow: 0 12px 32px rgba(0,0,0,.16);
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+.spread-card:hover, .spread-card.expanded { border-color: rgba(222,194,139,.42); box-shadow: var(--page-glow); }
+.spread-toggle { min-height: 72px; padding: 18px 20px; }
+.spread-name { color: #efe2cc; font-family: Georgia, "Songti SC", serif; letter-spacing: .06em; }
+.spread-count { border: 1px solid rgba(220,194,145,.25); border-radius: 999px; padding: 4px 10px; color: #d9bd83; background: rgba(217,189,131,.08); }
+.spread-body { padding: 0 20px 20px; }
+.spread-layout { gap: 10px; }
+.spread-slot {
+  border: 1px solid rgba(218,190,139,.13); border-radius: 11px; padding: 12px;
+  background: rgba(8,14,29,.28);
+}
+.spread-num { display: inline-grid; place-items: center; width: 23px; height: 23px; margin-bottom: 7px; border-radius: 50%; color: #e5cb94; background: rgba(217,189,131,.12); font-size: 11px; }
+.preview-form {
+  border: 1px solid var(--page-line); border-radius: 16px; padding: clamp(16px,2.4vw,24px);
+  background: linear-gradient(145deg, rgba(24,32,55,.88), rgba(14,21,39,.82));
+  box-shadow: inset 0 1px rgba(255,255,255,.035), 0 14px 34px rgba(0,0,0,.14);
+}
+.field > span { color: #d9c7a7; font-size: 11px; letter-spacing: .07em; }
+.field select, .field input { border-color: rgba(218,190,139,.2); background-color: rgba(8,14,28,.56); }
+.preview-actions { align-items: center; }
+.preview-actions .ghost { border: 1px solid rgba(218,190,139,.26); border-radius: 999px; padding: 9px 16px; }
+.preview-head { padding: 5px 2px 15px; border-bottom: 1px solid var(--page-line); }
+.preview-head h2 { font-size: clamp(21px,2.6vw,27px); letter-spacing: .08em; }
+.preview-question { padding: 5px 10px; border: 1px solid rgba(218,190,139,.13); border-radius: 999px; background: rgba(217,189,131,.06); }
+.pick-card {
+  align-items: start; gap: 15px; padding: 16px;
+  border: 1px solid rgba(218,190,139,.19); border-radius: 15px;
+  background: linear-gradient(145deg, rgba(26,34,57,.94), rgba(14,20,37,.96));
+  box-shadow: 0 14px 34px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.pick-pos { color: #d8c39d; letter-spacing: .08em; }
+.pick-title strong { color: #f1e4d0; font-family: Georgia, "Songti SC", serif; font-size: 17px; letter-spacing: .04em; }
+.pick-text { color: #d0cfce; line-height: 1.85; }
+.pick-advice { margin-top: 10px; padding: 9px 11px; border-left: 2px solid rgba(220,190,130,.7); border-radius: 0 8px 8px 0; background: rgba(217,189,131,.055); line-height: 1.7; }
+.kw-row { gap: 6px; margin: 8px 0 10px; }
+.kw { border: 1px solid rgba(218,190,139,.15); border-radius: 999px; padding: 4px 9px; color: #ddc99f; background: rgba(217,189,131,.07); font-size: 10px; }
+.ai-result { border-color: rgba(218,190,139,.22); background: linear-gradient(145deg, rgba(25,32,54,.9), rgba(14,20,37,.92)); box-shadow: var(--page-glow); }
+.ai-result h3 { font-family: Georgia, "Songti SC", serif; letter-spacing: .08em; }
+.ai-text { color: #d8d4cd; line-height: 1.95; }
+@media (max-width: 680px) {
+  .cards-toolbar { align-items: flex-start; flex-direction: column; }
+  .preview-row { grid-template-columns: 1fr; }
+  .preview-actions { align-items: flex-start; flex-direction: column; }
+  .pick-card { grid-template-columns: 84px minmax(0,1fr); gap: 12px; padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none !important; }
+  .pick-flip { transform: none !important; }
+  .pick-face { backface-visibility: visible; -webkit-backface-visibility: visible; }
+  .pick-back { display: none; }
+  .pick-front { transform: none; }
+  .pick-card.flip-animate .pick-body { opacity: 1; transform: none; }
+}
+/* Daily observatory: the archive list and reading sheet share the same material. */
+.stat-card { position: relative; overflow: hidden; border-color: var(--page-line); background: linear-gradient(145deg, rgba(26,34,57,.9), rgba(14,20,37,.88)); box-shadow: 0 10px 28px rgba(0,0,0,.14), inset 0 1px rgba(255,255,255,.035); }
+.stat-card::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(220,194,145,.45), transparent); }
+.stat-value { color: #f0dfbf; font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+.stat-label { letter-spacing: .1em; text-transform: uppercase; }
+.split { gap: 16px; }
+.list { padding: 4px 5px 4px 0; }
+.user { border-color: rgba(218,190,139,.14); border-radius: 13px; background: linear-gradient(120deg, rgba(25,33,56,.88), rgba(15,21,39,.88)); }
+.user.active { border-color: rgba(222,194,139,.48); background: linear-gradient(120deg, rgba(93,75,111,.27), rgba(29,37,61,.92)); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.detail { border-color: var(--page-line); border-radius: 16px; background: linear-gradient(150deg, rgba(25,33,56,.9), rgba(14,20,37,.94)); box-shadow: var(--page-glow), inset 0 1px rgba(255,255,255,.035); }
+.detail-head { gap: clamp(16px,2.4vw,26px); }
+.detail-card .thumb { border: 1px solid rgba(220,194,145,.28); box-shadow: 0 16px 34px rgba(0,0,0,.3); }
+.detail-title h2 { color: #f0e2ca; font-family: Georgia, "Songti SC", serif; letter-spacing: .06em; }
+.detail-spirit { border-left-color: rgba(220,194,145,.7); background: rgba(217,189,131,.07); line-height: 1.85; }
+@media (max-width: 820px) {
+  .detail { padding: 16px; }
+  .list { max-height: 42vh; }
+}

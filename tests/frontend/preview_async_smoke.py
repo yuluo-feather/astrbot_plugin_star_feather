@@ -3,10 +3,11 @@
 运行：
     python tests/frontend/preview_async_smoke.py [view_dir]
 
-三个场景（假 bridge 注入，不依赖 AstrBot）：
+四个场景（假 bridge 注入，不依赖 AstrBot）：
 - drawStale：旧抽牌响应晚归，不能覆盖刷新后重新抽出的结果。
 - aiStale：AI 解读在途时刷新并重新抽牌，旧解读不能落到新结果的界面上。
-- reduced：prefers-reduced-motion 下翻牌立即可见，不等 animationend。
+- flip：验证普通模式下每张牌完成真实 3D 翻转。
+- reduced：prefers-reduced-motion 下直接展示牌面，不执行翻转动画。
 需要本机安装 Playwright 与 Edge；缺少依赖时返回非零，不静默通过。
 """
 import functools
@@ -75,6 +76,7 @@ BRIDGE = r"""
           await drawGate;
           return draw("old");
         }
+        await new Promise((resolve) => setTimeout(resolve, 80));
         return draw("new");
       }
       if (endpoint === "preview/interpret") {
@@ -103,12 +105,17 @@ FLIPPED_ALL = """(() => {
 
 def open_preview(page):
     page.click('[data-tab="preview"]')
+    assert page.locator("#preview-ritual").get_attribute("data-phase") == "idle"
+    assert page.locator("#ritual-status").is_visible()
     page.wait_for_selector("#preview-spread option", state="attached", timeout=5000)
     page.wait_for_function("!document.querySelector('#preview-draw').disabled", timeout=5000)
 
 
 def draw_once(page):
     page.click("#preview-draw")
+    page.wait_for_function(
+        "document.querySelector('#preview-ritual')?.dataset.phase === 'shuffling'",
+        timeout=1500)
     page.wait_for_selector("#preview-result .pick-card", timeout=5000)
 
 
@@ -148,8 +155,12 @@ def run_scenario(browser, base_url, scenario):
                     "text": page.inner_text("#preview-result"),
                     "titles": page.evaluate(CARD_TITLES)}
         draw_once(page)
-        page.wait_for_function(FLIPPED_ALL, timeout=300)
-        return {"scenario": scenario, "flipped": True}
+        page.wait_for_function(FLIPPED_ALL, timeout=6500)
+        page.wait_for_function(
+            "document.querySelector('#preview-ritual')?.dataset.phase === 'revealed'",
+            timeout=5000)
+        return {"scenario": scenario, "flipped": True,
+                "ritualStatus": page.inner_text("#ritual-status")}
     except Exception as error:  # 超时也算失败，交给 check() 判定
         return {"scenario": scenario, "error": type(error).__name__}
     finally:
@@ -189,7 +200,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = launch(p)
-            for scenario in ("drawStale", "aiStale", "reduced"):
+            for scenario in ("drawStale", "aiStale", "flip", "reduced"):
                 results.append(run_scenario(browser, base_url, scenario))
             browser.close()
     finally:

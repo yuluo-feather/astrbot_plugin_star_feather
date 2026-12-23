@@ -224,6 +224,20 @@
         <span class="error-text"></span>
         <button class="ghost error-retry" type="button">重试</button>
       </div>
+      <section id="preview-ritual" class="preview-ritual" data-phase="idle" aria-label="抽牌仪式阶段">
+        <div class="ritual-aura" aria-hidden="true"></div>
+        <div class="ritual-deck" aria-hidden="true">
+          <span class="ritual-card ritual-card-back ritual-card-back-a"></span>
+          <span class="ritual-card ritual-card-back ritual-card-back-b"></span>
+          <span class="ritual-card ritual-card-top"><i>✦</i><b>✧</b><small>STAR FEATHER</small></span>
+        </div>
+        <div class="ritual-copy">
+          <span class="eyebrow">A QUIET MOMENT WITH THE CARDS</span>
+          <strong id="ritual-title">让问题在心中沉淀</strong>
+          <p id="ritual-status" aria-live="polite">选择牌阵，准备好后开启抽牌仪式。</p>
+        </div>
+        <div class="ritual-stars" aria-hidden="true">✧　·　☾　·　✦</div>
+      </section>
       <div class="preview-form">
         <div class="preview-row">
           <label class="field">
@@ -235,7 +249,7 @@
             <input id="preview-question" type="text" maxlength="200"
                    placeholder="把你的疑问轻轻放在这里……" />
           </label>
-          <button id="preview-draw" class="primary" type="button">揭开命运之牌</button>
+          <button id="preview-draw" class="primary ritual-submit" type="button"><span class="ritual-submit-mark" aria-hidden="true">✧</span><span>开始抽牌</span></button>
         </div>
         <div class="preview-actions">
           <button id="preview-ai" class="ghost" type="button" disabled>聆听深度解读</button>
