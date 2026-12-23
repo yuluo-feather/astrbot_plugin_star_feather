@@ -5,7 +5,6 @@ from ..adapters.astrbot_io import PluginKV
 from ..adapters.clock import Clock
 from ..adapters.deliver import Deliverer
 from ..adapters.llm import AstrBotProviderGateway
-from ..adapters.memory_feed import MemoryFeed
 from ..adapters.memory_service import MemoryChannels, MemoryServiceClient
 from ..adapters.presenter import Presenter
 from ..ai.chain import AiInterpreter
@@ -54,9 +53,8 @@ def build_container(context, plugin, config, version: str) -> Container:
                          structure_check=settings.ai.structure_check)
     gate = LimitGate(kv, settings.tool.cmd_rate_limit, settings.limit.daily_count, clock)
     renderer = Renderer(new_instance_image_dir(), settings.output.send_mode)
-    memory_feed = MemoryFeed(version)
     memory_service = MemoryServiceClient(context, version)
-    memory = MemoryChannels(memory_feed, memory_service, settings.memory.transport)
+    memory = MemoryChannels(memory_service)
     reading = ReadingService(
         settings=settings, clock=clock, daily=daily,
         interpreter=interpreter, renderer=renderer, memory_reader=memory)

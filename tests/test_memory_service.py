@@ -1,4 +1,4 @@
-"""羽忆插件间服务与双通道：探测、四方法、异常降级、transport 三态、群聊/每日门控。
+"""羽忆插件间服务：探测、四方法、异常降级、群聊/每日门控。
 
 只碰内存里的假服务与临时目录；不启动 AstrBot，也不 import 羽忆模块。
 """
@@ -14,15 +14,12 @@ from data.plugins.astrbot_plugin_star_feather.adapters.event import (
     incoming_from_event,
     resolve_group_key,
 )
-from data.plugins.astrbot_plugin_star_feather.adapters.memory_feed import (
-    MemoryFeed,
-    PublishOutcome,
-)
 from data.plugins.astrbot_plugin_star_feather.adapters.memory_service import (
     FEATHER_PLUGIN_ID,
     FEATHER_SERVICE_ID,
     MemoryChannels,
     MemoryServiceClient,
+    PublishOutcome,
 )
 from data.plugins.astrbot_plugin_star_feather.app import handlers
 from data.plugins.astrbot_plugin_star_feather.app.handlers import _publish_memory
@@ -30,11 +27,7 @@ from data.plugins.astrbot_plugin_star_feather.core.intent import build_request
 from data.plugins.astrbot_plugin_star_feather.core.memory_contracts import (
     parse_service_context,
 )
-from data.plugins.astrbot_plugin_star_feather.core.settings import (
-    DEFAULT_MEMORY_TRANSPORT,
-    MEMORY_TRANSPORTS,
-    parse,
-)
+from data.plugins.astrbot_plugin_star_feather.core.settings import parse
 from data.plugins.astrbot_plugin_star_feather.core.texts import MEMORY_ENROLL_NOTICE
 from data.plugins.astrbot_plugin_star_feather.services.reading import (
     ReadingContext,
@@ -149,7 +142,7 @@ def _event(**over):
 
 # ---------- 探测与异常折叠 ----------
 class TestDiscoveryAndFolding:
-    def test_old_host_without_service_falls_back_silently(self):
+    def test_old_host_without_service_returns_none(self):
         client = MemoryServiceClient(SimpleNamespace(), "0.12.0")
         assert client.probe() is False
         assert asyncio.run(client.get_service_state()) is None
@@ -298,103 +291,64 @@ class TestMethodValidation:
         assert asyncio.run(client.read_context("aiocqhttp:1", "private")) is None
 
 
-# ---------- 双通道选择 ----------
-class _FeedSpy:
-    def __init__(self, context_text="file-ctx"):
-        self.publish_calls = []
-        self.context_calls = []
-        self.context_text = context_text
-
-    async def publish_event(self, event, *, enrollment_notified=False):
-        self.publish_calls.append((event, enrollment_notified))
-        return PublishOutcome(published=True)
-
-    async def load_context(self, user_key, conversation_scope, group_id=None):
-        self.context_calls.append((user_key, conversation_scope, group_id))
-        return self.context_text if conversation_scope == "private" else None
-
-    def sweep(self):
-        pass
-
-
-def _channels(transport="auto", *, available=True, service=None):
+# ---------- 插件服务通道 ----------
+def _channels(*, available=True, service=None):
     service = service or _Service()
     registry = _Registry(service, available=available)
     client = MemoryServiceClient(SimpleNamespace(service=registry), "0.12.0")
-    feed = _FeedSpy()
-    channels = MemoryChannels(feed, client, transport)
-    return channels, feed, service
+    channels = MemoryChannels(client)
+    return channels, service, registry
 
 
-class TestTransportSelection:
-    def test_auto_prefers_service_and_never_touches_file(self):
-        channels, feed, service = _channels("auto", available=True)
-        event = _event()
-        assert asyncio.run(channels.publish_event(event)).published is True
+class TestServiceChannel:
+    def test_channel_uses_service_for_publish_and_context(self):
+        channels, service, _registry = _channels(available=True)
+        assert asyncio.run(channels.publish_event(_event())).published is True
         assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) == "最近关注工作"
-        assert feed.publish_calls == [] and feed.context_calls == []
         assert [c[0] for c in service.calls] == [
             "submit_reading", "read_context", "get_user_state"]
 
-    def test_auto_falls_back_to_file_for_private_spread_and_single(self):
-        channels, feed, _service = _channels("auto", available=False)
-        for kind in ("spread", "single"):
-            assert asyncio.run(channels.publish_event(_event(kind=kind))).published is True
-        assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) == "file-ctx"
-        assert len(feed.publish_calls) == 2
-        assert feed.context_calls == [("aiocqhttp:1", "private", None)]
-
-    def test_file_fallback_converts_dict_event_before_feed(self):
-        channels, feed, _service = _channels("auto", available=False)
-        assert asyncio.run(channels.publish_event(_event())).published is True
-        assert len(feed.publish_calls) == 1
-        event_obj, _notified = feed.publish_calls[0]
-        assert hasattr(event_obj, "to_dict")
-        assert event_obj.event_id == "evt-1"
-        assert event_obj.user_key == "aiocqhttp:1"
-        assert event_obj.topic_key == "工作"
-
-    def test_auto_unavailable_never_writes_group_or_daily_to_file(self):
-        channels, feed, _service = _channels("auto", available=False)
-        group_event = _event(conversation_scope="group", group_id="aiocqhttp:9")
-        daily_event = _event(kind="daily", day_key="20261217",
-                             expires_at="2026-12-17T16:00:00Z", topic_key="")
-        assert asyncio.run(channels.publish_event(group_event)).published is False
-        assert asyncio.run(channels.publish_event(daily_event)).published is False
-        assert asyncio.run(channels.load_context(
-            "aiocqhttp:1", "group", "aiocqhttp:9")) is None
-        assert feed.publish_calls == [] and feed.context_calls == []
-
-    def test_service_mode_never_falls_back_when_unavailable(self):
-        channels, feed, _service = _channels("service", available=False)
+    def test_channel_unavailable_returns_no_memory(self):
+        channels, service, _registry = _channels(available=False)
         assert asyncio.run(channels.publish_event(_event())).published is False
         assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) is None
-        assert feed.publish_calls == [] and feed.context_calls == []
+        assert service.calls == []
 
-    def test_service_failure_during_call_does_not_duplicate_to_file(self):
+    def test_channel_service_failure_does_not_retry_elsewhere(self):
         service = _Service()
-        channels, feed, _ = _channels("auto", available=True, service=service)
+        channels, _service, _registry = _channels(available=True, service=service)
 
         async def fail(*args, **kwargs):
             raise RuntimeError("unloaded mid-call")
 
         service.submit_reading = fail
+        service.read_context = fail
         assert asyncio.run(channels.publish_event(_event())).published is False
-        assert feed.publish_calls == []
+        assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) is None
 
-    def test_file_mode_forces_file_even_when_service_available(self):
-        channels, feed, service = _channels("file", available=True)
-        assert asyncio.run(channels.publish_event(_event())).published is True
-        assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) == "file-ctx"
+    def test_channel_without_service_or_with_invalid_scope_is_noop(self):
+        channels = MemoryChannels(None)
+        assert asyncio.run(channels.publish_event(_event())).published is False
+        assert asyncio.run(channels.load_context("aiocqhttp:1", "private")) is None
+        channels, service, _registry = _channels(available=True)
+        assert asyncio.run(channels.load_context("aiocqhttp:1", "group", "")) is None
         assert service.calls == []
-        assert len(feed.publish_calls) == 1 and len(feed.context_calls) == 1
-        # 文件通道对群聊/每日同样不生效
-        assert asyncio.run(channels.publish_event(
-            _event(conversation_scope="group", group_id="aiocqhttp:9"))).published is False
-        assert asyncio.run(channels.publish_event(
-            _event(kind="daily", day_key="20261217",
-                   expires_at="2026-12-17T16:00:00Z"))).published is False
-        assert len(feed.publish_calls) == 1
+
+    def test_channel_passes_group_scope_and_daily_event_to_service(self):
+        channels, service, _registry = _channels(available=True)
+        group_event = _event(conversation_scope="group", group_id="aiocqhttp:9")
+        daily_event = _event(kind="daily", day_key="20261217",
+                             expires_at="2026-12-17T16:00:00Z", topic_key="")
+        assert asyncio.run(channels.publish_event(group_event)).published is True
+        assert asyncio.run(channels.publish_event(daily_event)).published is True
+        service.context = {**service.context, "scope": "group"}
+        service.user_state = {**service.user_state, "scope": "group"}
+        assert asyncio.run(channels.load_context(
+            "aiocqhttp:1", "group", "aiocqhttp:9")) == "最近关注工作"
+        assert service.calls[-2:] == [
+            ("read_context", ("aiocqhttp:1", "group", "aiocqhttp:9")),
+            ("get_user_state", ("aiocqhttp:1", "group", "aiocqhttp:9")),
+        ]
 
 
 # ---------- 处理器门控、事件字段与首次提示 ----------
@@ -437,7 +391,7 @@ class _Messenger:
 
 def _settings(**over):
     defaults = dict(feed_enabled=True, context_enabled=True, group_enabled=True,
-                    daily_tag_enabled=True, transport="auto")
+                    daily_tag_enabled=True)
     defaults.update(over)
     return SimpleNamespace(**defaults)
 
@@ -659,10 +613,6 @@ class TestScopeIsolation:
         assert incoming.conversation_scope == "private"
         assert incoming.group_id == ""
 
-    def test_file_feed_never_serves_group_context(self, tmp_path):
-        feed = MemoryFeed("0.12.0", root=tmp_path)
-        assert asyncio.run(feed.load_context("aiocqhttp:1", "group", "aiocqhttp:9")) is None
-
     def test_reading_service_group_reads_group_context_with_group_key(self):
         captured = {}
 
@@ -738,17 +688,31 @@ class TestScopeIsolation:
         assert reader_off.calls == []
         assert captured["memory_context"] is None
 
-    def test_settings_memory_defaults_and_transport_validation(self):
+    def test_settings_memory_defaults(self):
         settings = parse(None)
         assert settings.memory.feed_enabled is True
         assert settings.memory.context_enabled is True
         assert settings.memory.group_enabled is True
         assert settings.memory.daily_tag_enabled is True
-        assert settings.memory.transport == DEFAULT_MEMORY_TRANSPORT == "auto"
-        assert MEMORY_TRANSPORTS == ("auto", "service", "file")
-        for value in MEMORY_TRANSPORTS:
-            assert parse({"memory": {"transport": value}}).memory.transport == value
-        assert parse({"memory": {"transport": "weird"}}).memory.transport == "auto"
+        assert not hasattr(settings.memory, "transport")
+        # 旧配置里的 transport 被忽略，不报错也不影响默认开启
+        legacy = parse({"memory": {"transport": "file"}}).memory
+        assert legacy.feed_enabled is True and not hasattr(legacy, "transport")
+
+    def test_runtime_never_uses_shared_plugin_data_path(self):
+        root = Path(__file__).resolve().parent.parent
+        skip = {"tests", "scripts", "tools", "__pycache__", ".git", ".ruff_cache",
+                ".pytest_cache", ".mypy_cache"}
+        hits = []
+        for path in root.rglob("*.py"):
+            if any(part in skip for part in path.relative_to(root).parts):
+                continue
+            text = path.read_text(encoding="utf-8")
+            for needle in ("_shared/feather_memory", "feather_memory/v1",
+                           "memory_feed", "get_astrbot_plugin_data_path"):
+                if needle in text:
+                    hits.append(f"{path.relative_to(root)}: {needle}")
+        assert not hits, "插件持久化不再写自身目录之外的共享路径：" + "；".join(hits)
 
     def test_plugin_never_imports_feather_memory_module(self):
         root = Path(__file__).resolve().parent.parent

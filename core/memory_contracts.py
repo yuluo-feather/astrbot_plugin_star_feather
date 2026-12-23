@@ -1,6 +1,6 @@
-"""羽忆共享文件契约 v1 的核心模型：不 import astrbot。
+"""羽忆记忆事件与上下文契约的核心模型：不 import astrbot。
 
-字段与失败语义见羽忆插件仓库的 `docs/contracts_v1.md`（跨插件契约 v1）；
+字段与失败语义见羽忆契约文档（插件间服务 v1）；
 本文件只保留星羽核心需要产生 / 读取的那部分。
 """
 from __future__ import annotations
@@ -10,15 +10,8 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-SCHEMA_LEASE = "star_feather.memory_lease.v1"
-SCHEMA_AUTH = "star_feather.memory_auth.v1"
 SCHEMA_EVENT = "star_feather.reading_event.v1"
-SCHEMA_CONTEXT = "star_feather.memory_context.v1"
 
-EVENT_MAX_BYTES = 16 * 1024
-CONTEXT_MAX_BYTES = 8 * 1024
-LEASE_MAX_BYTES = 4 * 1024
-AUTH_MAX_BYTES = 4 * 1024
 CONTEXT_TEXT_MAX_CHARS = 600
 CONTEXT_ITEMS_MAX = 5
 VALID_MEMORY_SCOPES = ("private", "group")
@@ -89,7 +82,7 @@ class ReadingEvent:
             "topic_key": self.topic_key,
             "spirit_line_present": bool(self.spirit_line_present),
         }
-        # 可选扩展字段只在有值时出现：文件契约 v1 的既有事件字节不变。
+        # 可选扩展字段只在有值时出现，保持既有事件负载形状不变。
         if self.group_id:
             payload["group_id"] = self.group_id
         if self.day_key:
@@ -158,52 +151,6 @@ class MemoryContext:
             and len(self.text) <= CONTEXT_TEXT_MAX_CHARS
             and len(self.items) <= CONTEXT_ITEMS_MAX
         )
-
-
-def parse_context(payload: object) -> MemoryContext | None:
-    """严格按契约读取；任何不符都返回 None，由调用方按无记忆处理。"""
-    if not isinstance(payload, dict) or payload.get("schema") != SCHEMA_CONTEXT:
-        return None
-    try:
-        revision = payload.get("revision")
-        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
-            return None
-        generated_at = payload.get("generated_at")
-        expires_at = payload.get("expires_at")
-        source = payload.get("source")
-        scope = payload.get("scope")
-        text = payload.get("text")
-        items_raw = payload.get("items")
-        if not isinstance(generated_at, str) or not generated_at.strip():
-            return None
-        if not isinstance(expires_at, str) or not expires_at.strip():
-            return None
-        if not isinstance(source, str) or not source.strip():
-            return None
-        if not isinstance(scope, str) or not scope.strip():
-            return None
-        parse_ts(generated_at)
-        parse_ts(expires_at)
-        if (scope not in VALID_MEMORY_SCOPES or not isinstance(text, str)
-                or not isinstance(items_raw, list)):
-            return None
-        if len(items_raw) > CONTEXT_ITEMS_MAX:
-            return None
-        items = []
-        for item in items_raw:
-            if not isinstance(item, dict):
-                return None
-            kind = item.get("kind")
-            item_text = item.get("text")
-            if not isinstance(kind, str) or not kind.strip():
-                return None
-            if not isinstance(item_text, str) or not item_text.strip():
-                return None
-            items.append({"kind": kind, "text": item_text})
-        return MemoryContext(revision, generated_at, expires_at, source, scope,
-                             tuple(items), text)
-    except (TypeError, ValueError):
-        return None
 
 
 def parse_service_context(payload: object, expected_scope: str) -> MemoryContext | None:

@@ -50,13 +50,13 @@ class ResultMessenger(Messenger, Protocol):
 
 @runtime_checkable
 class MemoryEventPublisher(Protocol):
-    """把一次成功送达的占卜交给羽忆；授权 / 租约 / 文件失败都返回 False。"""
+    """把一次成功送达的占卜交给羽忆；服务不可用或调用失败都返回 False。"""
 
     async def publish(self, event: Any) -> bool: ...
 
     async def publish_event(self, event: Any, *,
                             enrollment_notified: bool = False) -> Any:
-        """返回 adapters.memory_feed.PublishOutcome（是否投递、是否需要提示）。"""
+        """返回 adapters.memory_service.PublishOutcome（是否投递、是否需要提示）。"""
         ...
 
 

@@ -1,4 +1,4 @@
-"""羽忆插件间服务适配：feather-memory 客户端与双通道选择。
+"""羽忆插件间服务适配：feather-memory 客户端与插件服务通道。
 
 只有这一层碰 `ctx.service`；core / app 不 import astrbot，也不 import 羽忆模块。
 任何服务失败都按「本次无羽忆」处理，绝不影响占卜主流程。
@@ -7,17 +7,16 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from ..core.log import log
 from ..core.memory_contracts import (
     MemoryContext,
-    ReadingEvent,
     parse_service_context,
     parse_ts,
 )
-from .memory_feed import MemoryFeed, PublishOutcome
 
 FEATHER_PLUGIN_ID = "羽落/feather_memory"
 FEATHER_SERVICE_ID = "feather-memory"
@@ -30,6 +29,14 @@ _VALID_KINDS = ("spread", "single", "daily")
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+@dataclass(frozen=True)
+class PublishOutcome:
+    """一次投递的结果：是否投递，以及是否需要向用户展示首次登记提示。"""
+
+    published: bool = False
+    notice_needed: bool = False
 
 
 class MemoryServiceClient:
@@ -211,7 +218,7 @@ class MemoryServiceClient:
             return None
         if not context.is_usable(_now(), scope):
             return None
-        # 防御性复核：服务端已完成授权/清空校验；星羽仍按与文件契约同一口径
+        # 防御性复核：服务端已完成授权/清空校验；星羽仍按同一口径
         # 拒绝早于或等于 context_valid_after 的旧 context，避免清空后残留被注入。
         state = await self.get_user_state(user_key, scope, group_id)
         if state is None:
@@ -244,16 +251,10 @@ class MemoryServiceClient:
 
 
 class MemoryChannels:
-    """按 memory.transport 为每次 publish / load_context 选且只选一个通道。"""
+    """羽忆插件服务通道：publish / load_context 只走 feather-memory 服务。"""
 
-    def __init__(self, feed: MemoryFeed, service: MemoryServiceClient | None,
-                 transport: str = "auto"):
-        self.feed = feed
+    def __init__(self, service: MemoryServiceClient | None):
         self.service = service
-        self.transport = transport if transport in ("auto", "service", "file") else "auto"
-
-    def sweep(self) -> None:
-        self.feed.sweep()
 
     def service_available(self) -> bool:
         return self.service is not None and self.service.probe()
@@ -264,47 +265,20 @@ class MemoryChannels:
     async def publish_event(self, event, *,
                             enrollment_notified: bool = False) -> PublishOutcome:
         payload = self._payload(event)
-        if payload is None:
+        if payload is None or self.service is None:
             return PublishOutcome()
-        use_service = self.transport == "service" or (
-            self.transport == "auto" and self.service_available())
-        if use_service:
-            if self.service is None:
-                return PublishOutcome()
-            result = await self.service.submit_reading(
-                str(payload.get("user_key", "")), payload,
-                bool(enrollment_notified))
-            return _outcome(result)
-        if self.transport in ("auto", "file"):
-            # 文件契约 v1 只兜底私聊 spread/single；群聊与每日永不回退旧文件。
-            if payload.get("conversation_scope") != "private":
-                return PublishOutcome()
-            if payload.get("kind") not in ("spread", "single"):
-                return PublishOutcome()
-            feed_event = _event_object(payload) if isinstance(event, dict) else event
-            if feed_event is None:
-                return PublishOutcome()
-            return await self.feed.publish_event(
-                feed_event, enrollment_notified=enrollment_notified)
-        return PublishOutcome()
+        result = await self.service.submit_reading(
+            str(payload.get("user_key", "")), payload,
+            bool(enrollment_notified))
+        return _outcome(result)
 
     async def load_context(self, user_key: str, conversation_scope: str,
                            group_id: str | None = None) -> str | None:
         scope = str(conversation_scope)
-        if scope not in _VALID_SCOPES:
+        if scope not in _VALID_SCOPES or self.service is None:
             return None
-        use_service = self.transport == "service" or (
-            self.transport == "auto" and self.service_available())
-        if use_service:
-            if self.service is None:
-                return None
-            context = await self.service.read_context(user_key, scope, group_id)
-            return context.text if context is not None else None
-        if self.transport in ("auto", "file"):
-            if scope != "private":
-                return None
-            return await self.feed.load_context(user_key, scope, group_id)
-        return None
+        context = await self.service.read_context(user_key, scope, group_id)
+        return context.text if context is not None else None
 
     @staticmethod
     def _payload(event) -> dict | None:
@@ -314,35 +288,6 @@ class MemoryChannels:
         if callable(to_dict):
             payload = to_dict()
             return payload if isinstance(payload, dict) else None
-        return None
-
-
-def _event_object(payload: dict) -> ReadingEvent | None:
-    """把字典事件还原成文件契约认识的事件对象；字段缺失按无法投递处理。"""
-    cards_raw = payload.get("cards")
-    if not isinstance(cards_raw, list):
-        return None
-    try:
-        cards = tuple(
-            {"id": str(card.get("id", "")), "upright": bool(card.get("upright"))}
-            for card in cards_raw if isinstance(card, dict))
-        return ReadingEvent(
-            event_id=str(payload["event_id"]),
-            created_at=str(payload["created_at"]),
-            source_version=str(payload.get("source_version", "")),
-            platform_id=str(payload.get("platform_id", "")),
-            user_key=str(payload["user_key"]),
-            conversation_scope=str(payload.get("conversation_scope", "")),
-            kind=str(payload.get("kind", "")),
-            spread=str(payload.get("spread", "")),
-            cards=cards,
-            topic_key=str(payload.get("topic_key", "")),
-            spirit_line_present=bool(payload.get("spirit_line_present", False)),
-            group_id=str(payload.get("group_id", "")),
-            day_key=str(payload.get("day_key", "")),
-            expires_at=str(payload.get("expires_at", "")),
-        )
-    except (KeyError, TypeError, ValueError):
         return None
 
 

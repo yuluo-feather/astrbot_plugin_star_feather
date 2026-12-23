@@ -62,9 +62,9 @@ async def _publish_memory(container, reading, incoming, version: str,
                           messenger=None) -> None:
     """成功送达后投递羽忆事件；任何失败都不许影响已经发出的结果。
 
-    私聊与群聊、spread/single/daily 都按门控投递；群聊与今日牌运只在服务通道
-    有效（文件契约 v1 仍只覆盖私聊个人记忆）。没有授权但羽忆声明默认登记时，
-    私聊这一轮只发一次性提示、不投递；下一轮才登记。
+    私聊与群聊、spread/single/daily 都按门控投递；记忆只走插件服务，服务不可用
+    按无记忆处理。没有授权但羽忆声明默认登记时，私聊这一轮只发一次性提示、
+    不投递；下一轮才登记。
     """
     try:
         settings = getattr(getattr(container, "settings", None), "memory", None)
