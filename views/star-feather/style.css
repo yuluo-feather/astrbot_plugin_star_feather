@@ -1511,9 +1511,6 @@ body::after {
     radial-gradient(ellipse at 13% 45%, rgba(68, 91, 143, .13), transparent 42%),
     linear-gradient(180deg, rgba(8, 13, 28, .30), rgba(8, 13, 28, .84) 65%, #0a1020 100%);
 }
-.sky-hue, .water-hue { animation: none !important; }
-.sky-hue { filter: saturate(.66) hue-rotate(-8deg) brightness(.73); }
-.water-hue { filter: saturate(.56) hue-rotate(-8deg) brightness(.55); }
 .sky::before {
   background: linear-gradient(180deg, rgba(5,9,20,.40), rgba(7,12,26,.28) 42%, rgba(8,13,28,.74));
 }
