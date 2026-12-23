@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.12.0-f8a5c2" alt="v0.12.0"/>
+<img src="https://img.shields.io/badge/version-v0.13.0-f8a5c2" alt="v0.13.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -257,6 +257,14 @@
 
 ## 📜 更新记录
 
+#### v0.13.0
+
+- 新增：WebUI 改版为「星羽塔罗 · 月相秘典」——深空月相主题、开场翻书序幕、页签入场动效，并恢复星云与水面 12.5 秒色相循环
+- 新增：抽牌仪式页签的牌堆舞台与洗牌 / 发牌 / 牌已揭晓阶段提示，结果牌逐张错峰 3D 翻面
+- 新增：牌典接入牌义知识层——主题母题、正逆核心、情境映照、画面线索与体系线索，支持牌名 / 主题 / 关键词搜索、带数量花色筛选与正逆位切换
+- 变更：牌阵秘图改为牌阵选择器 + 独立星图与牌位指南详情
+- 修复：WebUI 焦点与序幕键盘操作更稳，切换页签先交接焦点并屏蔽隐藏面板，序幕支持 Esc 提前关闭
+
 #### v0.12.0
 
 - 新增：羽忆插件间服务接入——AstrBot 4.30.4+ 且安装羽忆时，通过 `feather-memory` 服务投递事件、读取上下文；未探测到羽忆服务或旧宿主上，私聊普通占卜 / 单抽自动回退旧文件契约，读取调用异常时本次不注入上下文，投递调用异常时本次事件不投递
@@ -299,11 +307,7 @@
 - 修复：自然语言入口的前置步骤（意图解析 / 节流 / 每日计数）异常不再漏给 Agent Loop，统一回一句失败提示
 - 重构：核心与宿主解耦——日志、事件与模型网关收口到适配层，行为与配置不变
 
-#### v0.9.5
-
-- 修复：Pillow 安全下限提升到 13.0.0，fonttools 提升到 4.68.0，tzdata 更新到 2026.6
-
-> 更早版本（v0.9.4 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
+> 更早版本（v0.9.5 及以前）的逐条明细见 [CHANGELOG.md](CHANGELOG.md) 与 `changelogs/` 目录——这里只保留最近 6 个版本的摘要。
 
 ---
 

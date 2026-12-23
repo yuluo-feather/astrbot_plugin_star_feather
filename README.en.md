@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.12.0-f8a5c2" alt="v0.12.0"/>
+<img src="https://img.shields.io/badge/version-v0.13.0-f8a5c2" alt="v0.13.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -272,6 +272,14 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.13.0
+
+- Added: the WebUI is redesigned as "Star Feather · Lunar Grimoire" — a deep-space lunar theme, an opening book-flip intro, page entrance motion, and the restored 12.5-second nebula and water hue cycle
+- Added: a deck stage in Draw Ritual with shuffling, dealing and revealed phases, plus staggered 3D flips for result cards
+- Added: the Card Library now reads from the card knowledge layer — theme, upright/reversed core, reading facets, imagery and arcana context, with name/theme/keyword search, suit filters with counts and upright/reversed switching
+- Changed: Spread Patterns now uses a spread selector with a dedicated star map and position guide
+- Fixed: more reliable WebUI focus and intro keyboard handling — tab switches hand over focus and make hidden panels inert, and Esc closes the intro early
+
 #### v0.12.0
 
 - Added: Feather Memory plugin-service integration — on AstrBot 4.30.4+ with Feather Memory installed, Star Feather submits readings and reads context through the `feather-memory` service; when no Feather Memory service is detected or on older hosts, private spread/single readings fall back to the legacy file contract, a failed context call omits context and a failed publish call drops that event
@@ -314,11 +322,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 - Fixed: failures in the natural-language entry's front steps (intent parsing, throttling, daily counter) no longer escape to the Agent Loop and instead send the usual failure note
 - Refactored: the core is decoupled from the host — logging, events and the provider gateway now sit behind adapters, with no behaviour or config change
 
-#### v0.9.5
-
-- Fixed: the Pillow security floor is now 13.0.0, fonttools is 4.68.0, and tzdata is 2026.6
-
-> Full per-version details for v0.9.4 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.9.5 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 
