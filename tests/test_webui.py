@@ -216,19 +216,53 @@ def test_cards_returns_the_whole_deck():
     assert len({card["id"] for card in cards}) == 78
 
 
-def test_cards_expose_english_names():
+def test_cards_expose_english_names_and_knowledge_summaries():
     _, ui = _make({})
     cards = ui.cards()
     assert all(isinstance(card.get("en"), str) for card in cards)
     assert cards[0]["en"] == TAROT_CARDS[0]["en"]
+    assert all(card["up_core"] and card["down_core"] for card in cards)
+    assert all(card["theme"] for card in cards if card["suit"] == "major")
+    assert all(len(card["up_keywords"]) == 3 and len(card["down_keywords"]) == 3
+               for card in cards)
 
 
-def test_card_detail_exposes_both_orientations():
+def test_card_detail_exposes_both_orientations_and_canonical_knowledge():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        CARD_KNOWLEDGE,
+    )
+
     _, ui = _make({})
     detail = ui.card_detail(PICK["card"]["id"])
     assert detail["cn"] == PICK["card"]["cn"]
     assert detail["up"]["keywords"] and detail["up"]["what"] and detail["up"]["how"]
     assert detail["down"]["keywords"] and detail["down"]["turn"]
+    assert detail["knowledge"]["up"]["core"] == CARD_KNOWLEDGE[detail["id"]]["up"]["core"]
+    assert detail["knowledge"]["down"]["core"] == CARD_KNOWLEDGE[detail["id"]]["down"]["core"]
+    assert detail["knowledge"]["theme"] == CARD_KNOWLEDGE[detail["id"]]["theme"]
+    assert detail["knowledge"]["down"]["energy"] == CARD_KNOWLEDGE[detail["id"]]["down"]["energy"]
+
+
+def test_card_detail_maps_knowledge_for_all_78_cards():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        CARD_KNOWLEDGE,
+    )
+
+    _, ui = _make({})
+    for card in TAROT_CARDS:
+        detail = ui.card_detail(card["id"])
+        knowledge = detail["knowledge"]
+        expected = CARD_KNOWLEDGE[card["id"]]
+        assert knowledge["up"]["core"] == expected["up"]["core"]
+        assert knowledge["down"]["core"] == expected["down"]["core"]
+        assert knowledge["down"]["energy"] == expected["down"]["energy"]
+        assert knowledge["theme"] == expected.get("theme", "")
+        if card["suit"] == "major":
+            assert knowledge["element"] == ""
+            assert knowledge["number_stage"] == ""
+        else:
+            assert knowledge["element"]
+            assert knowledge["suit_domain"]
 
 
 def test_card_detail_rejects_unknown_card():

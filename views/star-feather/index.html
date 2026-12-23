@@ -198,15 +198,28 @@
         <span class="error-text"></span>
         <button class="ghost error-retry" type="button">重试</button>
       </div>
-      <div class="cards-toolbar">
-        <label class="switch">
-          <input type="checkbox" id="reversed" />
-          <span>以逆位展示牌面</span>
+      <div class="cards-console">
+        <label class="cards-search-wrap" for="card-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="card-search" type="search" autocomplete="off"
+                 placeholder="搜索牌名、主题、关键词或牌义……" />
+          <kbd>/</kbd>
         </label>
-        <span class="hint">选择一张牌，翻阅它的正位与逆位启示</span>
+        <div class="cards-console-side">
+          <label class="switch">
+            <input type="checkbox" id="reversed" />
+            <span>逆位视角</span>
+          </label>
+          <span id="cards-count" class="cards-count">正在整理牌册…</span>
+        </div>
       </div>
-      <div class="suit-filter" id="suit-filter"></div>
-      <div class="card-grid" id="card-grid"></div>
+      <div class="cards-intro-strip">
+        <span class="cards-intro-mark">✧</span>
+        <span>从一张牌开始，沿着主题、象征与正逆位能量，读懂它真正想说的话。</span>
+        <span class="cards-intro-total">78 <small>ARCANA</small></span>
+      </div>
+      <div class="suit-filter" id="suit-filter" aria-label="按阿卡纳与花色筛选"></div>
+      <div class="card-grid" id="card-grid" aria-live="polite"></div>
     </section>
 
     <section id="panel-spreads" class="panel hidden" role="tabpanel" aria-labelledby="tab-spreads" aria-hidden="true" inert>
@@ -267,18 +280,22 @@
     <div class="modal-panel">
       <button id="card-modal-close" class="modal-close" type="button" aria-label="关闭">×</button>
       <div class="card-modal-head">
-        <button id="card-modal-open" class="card-modal-open" type="button" aria-label="查看大图">
-          <img id="card-modal-img" class="thumb card-modal-img" alt="" />
-        </button>
+        <div class="card-modal-art">
+          <button id="card-modal-open" class="card-modal-open" type="button" aria-label="查看大图">
+            <img id="card-modal-img" class="thumb card-modal-img" alt="" />
+          </button>
+          <span class="card-art-caption">THE CARD · THE MIRROR</span>
+        </div>
         <div class="card-modal-info">
+          <span class="knowledge-kicker">THE CELESTIAL ARCHIVE</span>
           <h2 id="card-modal-name"></h2>
           <p id="card-modal-en" class="detail-meta"></p>
           <p id="card-modal-meta" class="detail-meta"></p>
           <div class="seg" id="card-orient" role="group" aria-label="正逆位">
-            <button type="button" data-upright="1">正位</button>
-            <button type="button" data-upright="0">逆位</button>
+            <button type="button" data-upright="1">☼ 正位</button>
+            <button type="button" data-upright="0">☾ 逆位</button>
           </div>
-          <p class="hint">点牌面看大图</p>
+          <p class="hint">切换视角，观察同一股能量的不同表达。</p>
         </div>
       </div>
       <div id="card-modal-body" class="card-modal-body"></div>

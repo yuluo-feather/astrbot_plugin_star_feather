@@ -71,7 +71,30 @@ FAKE_BRIDGE = r"""
       upright: true, stale: false, persona: "off", spirit: "",
       topics: [{ topic: "测试主题", text: "测试解读" }],
     },
-    "cards": { items: [{ id: "major_00", cn: "愚者", en: "The Fool", suit: "major" }] },
+    "cards": { items: [{
+      id: "major_00", cn: "愚者", en: "The Fool", suit: "major", num: "0",
+      theme: "未知、启程与信任",
+      up_core: "带着赤子之心迈入未知，信任直觉也保持基本警觉",
+      down_core: "准备不足、冲动冒险，或用自由逃避现实与责任",
+      up_keywords: ["新的开始", "冒险", "信任直觉"],
+      down_keywords: ["冲动冒险", "缺乏规划", "逃避现实"],
+    }] },
+    "card-detail": {
+      id: "major_00", cn: "愚者", en: "The Fool", suit: "major", num: "0",
+      up: { keywords: ["新的开始", "冒险", "信任直觉"] },
+      down: { keywords: ["冲动冒险", "缺乏规划", "逃避现实"] },
+      knowledge: {
+        arcana_type: "major", suit: null, card_number: "0",
+        theme: "未知、启程与信任", imagery: ["悬崖", "白玫瑰", "小狗", "行囊"],
+        up: { core: "带着赤子之心迈入未知，信任直觉也保持基本警觉",
+          facets: { "感情": "新的关系阶段或一次坦白的尝试",
+            "事业": "新方向或新项目的起点，先试水",
+            "成长": "放下过度准备，先迈出第一步" } },
+        down: { core: "准备不足、冲动冒险，或用自由逃避现实与责任",
+          energy: "过度", facets: { "成长": "把逃避包装成自由，需要落地计划" } },
+      },
+    },
+    "card-image": { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p7sAAAAASUVORK5CYII=" },
     "spreads": {
       items: [{
         name: "羽签", scenario: "测试牌阵",
