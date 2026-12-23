@@ -12,7 +12,7 @@ import {
 } from "./feathers/card-images.js";
 
 const state = {
-  items: [], selected: null, cards: [], spreads: [], reversed: false, suitFilter: "all",
+  items: [], selected: null, cards: [], spreads: [], reversed: false, suitFilter: "all", cardSearch: "",
   overview: null, cardDetail: null, detailUpright: true,
   preview: null, aiEnabled: true,
   listIndexedTotal: 0, listShown: 0, listTruncated: false,
@@ -312,11 +312,15 @@ async function loadCards({ force = false } = {}) {
 function renderSuitFilter() {
   const box = $("suit-filter");
   box.replaceChildren();
-  for (const [key, label] of [["all", "全部"], ...Object.entries(SUIT_NAMES)]) {
+  const filters = [["all", "全部牌面"], ...Object.entries(SUIT_NAMES)];
+  for (const [key, label] of filters) {
+    const count = key === "all" ? state.cards.length
+      : state.cards.filter((card) => card.suit === key).length;
     const button = el("button", "suit-chip" + (state.suitFilter === key ? " active" : ""));
     button.type = "button";
     button.dataset.suit = key;
-    button.textContent = label;
+    button.setAttribute("aria-pressed", state.suitFilter === key ? "true" : "false");
+    button.append(el("span", "suit-chip-label", label), el("small", "suit-chip-count", String(count)));
     button.addEventListener("click", () => {
       state.suitFilter = key;
       renderCards();
@@ -328,24 +332,66 @@ function renderSuitFilter() {
 function renderCards() {
   const grid = $("card-grid");
   grid.replaceChildren();
+  for (const button of $("suit-filter").querySelectorAll(".suit-chip")) {
+    const active = button.dataset.suit === state.suitFilter;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  }
   if (state.cardsLoaded && !state.cards.length) {
     grid.append(el("p", "empty", "没有可显示的牌面。"));
+    $("cards-count").textContent = "0 张牌";
     return;
   }
-  for (const button of $("suit-filter").querySelectorAll(".suit-chip")) {
-    button.classList.toggle("active", button.dataset.suit === state.suitFilter);
+  const query = state.cardSearch.trim().toLocaleLowerCase();
+  const filtered = state.cards.filter((card) => {
+    if (state.suitFilter !== "all" && card.suit !== state.suitFilter) return false;
+    if (!query) return true;
+    const searchable = [card.cn, card.en, card.id, card.theme, card.up_core,
+      card.down_core, ...(card.up_keywords || []), ...(card.down_keywords || [])]
+      .join(" ").toLocaleLowerCase();
+    return searchable.includes(query);
+  });
+  $("cards-count").textContent = `显示 ${filtered.length} / ${state.cards.length} 张`;
+  if (!filtered.length) {
+    const empty = el("div", "cards-empty");
+    empty.append(el("span", "cards-empty-mark", "☾"),
+      el("strong", "", "没有找到这张牌"),
+      el("p", "", "试试牌名、花色、主题词，或换一个筛选条件。"));
+    const reset = el("button", "ghost", "清除筛选");
+    reset.type = "button";
+    reset.addEventListener("click", () => {
+      state.cardSearch = "";
+      state.suitFilter = "all";
+      $("card-search").value = "";
+      renderSuitFilter();
+      renderCards();
+    });
+    empty.append(reset);
+    grid.append(empty);
+    return;
   }
-  const cards = state.suitFilter === "all"
-    ? state.cards
-    : state.cards.filter((card) => card.suit === state.suitFilter);
-  for (const card of cards) {
+  for (const card of filtered) {
     const cell = el("button", "card-cell");
     cell.type = "button";
+    cell.setAttribute("aria-label", `查看${card.cn}：${card.theme || "牌义详情"}`);
+    cell.dataset.suit = card.suit || "unknown";
+    cell.style.setProperty("--card-stagger", `${Math.min(grid.children.length, 14) * 32}ms`);
     const figure = el("div", "card-figure");
-    figure.append(makeThumb(card.id, !state.reversed, 150, card.cn));
-    cell.append(figure);
-    cell.append(el("span", "card-name", card.cn));
+    figure.append(makeThumb(card.id, !state.reversed, 170, card.cn));
+    const number = card.suit === "major" ? String(card.num).padStart(2, "0")
+      : `${SUIT_NAMES[card.suit] || ""} · ${card.num}`;
+    const marker = el("span", "card-index", number);
+    cell.append(marker, figure, el("span", "card-name", card.cn));
     if (card.en) cell.append(el("span", "card-en", card.en));
+    if (card.theme) cell.append(el("span", "card-theme", card.theme));
+    const excerpt = state.reversed ? card.down_core : card.up_core;
+    if (excerpt) cell.append(el("span", "card-core-preview", excerpt));
+    const keywords = state.reversed ? card.down_keywords : card.up_keywords;
+    if (Array.isArray(keywords) && keywords.length) {
+      const tags = el("span", "card-keywords");
+      for (const keyword of keywords.slice(0, 3)) tags.append(el("i", "", keyword));
+      cell.append(tags);
+    }
     cell.addEventListener("click", () => openCardDetail(card));
     grid.append(cell);
   }
@@ -460,25 +506,31 @@ function renderCardDetail() {
   const detail = state.cardDetail;
   if (!detail) return;
   const upright = state.detailUpright;
-  const part = (upright ? detail.up : detail.down) || {};
+  const legacyPart = (upright ? detail.up : detail.down) || {};
+  const knowledge = detail.knowledge || {};
+  const part = (upright ? knowledge.up : knowledge.down) || {};
 
   $("card-modal-name").textContent = detail.cn;
   $("card-modal-en").textContent = detail.en || "";
-  const suit = SUIT_NAMES[detail.suit] || detail.suit || "";
-  $("card-modal-meta").textContent = `${suit}${detail.num ? ` · ${detail.num}` : ""}`;
+  const suitName = SUIT_NAMES[detail.suit] || detail.suit || "";
+  const numberLabel = detail.suit === "major" ? `${detail.num} · 大阿卡纳`
+    : `${suitName} · ${detail.num}`;
+  $("card-modal-meta").textContent = numberLabel;
   $("card-modal-open").disabled = false;
 
   for (const button of $("card-orient").querySelectorAll("button")) {
     button.disabled = false;
-    button.classList.toggle("active", button.dataset.upright === (upright ? "1" : "0"));
+    const active = button.dataset.upright === (upright ? "1" : "0");
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
   const imageSeq = ++cardImageSeq;
   const img = $("card-modal-img");
-  img.alt = detail.cn;
+  img.alt = `${detail.cn}${upright ? "正位" : "逆位"}`;
   img.removeAttribute("src");
-  thumbURL(detail.id, upright, 240).then((url) => {
-    if (imageSeq !== cardImageSeq) return;  // 已被新的牌/朝向/关闭取代
+  thumbURL(detail.id, upright, 300).then((url) => {
+    if (imageSeq !== cardImageSeq) return;
     if (url) img.src = url;
   }).catch(() => {
     if (imageSeq === cardImageSeq) showToast("牌面加载失败");
@@ -486,22 +538,79 @@ function renderCardDetail() {
 
   const body = $("card-modal-body");
   body.replaceChildren();
-  const keywords = Array.isArray(part.keywords) ? part.keywords : [];
+  if (knowledge.theme) {
+    const theme = el("section", "knowledge-theme");
+    theme.append(el("span", "knowledge-label", "CARD THEME · 主题母题"));
+    theme.append(el("p", "knowledge-theme-text", knowledge.theme));
+    body.append(theme);
+  }
+
+  const keywords = Array.isArray(legacyPart.keywords) ? legacyPart.keywords : [];
   if (keywords.length) {
+    const keywordBlock = el("section", "knowledge-keyword-block");
+    keywordBlock.append(el("span", "knowledge-label", "KEYWORDS · 关键词"));
     const row = el("div", "kw-row");
     for (const keyword of keywords) row.append(el("span", "kw", String(keyword)));
-    body.append(row);
+    keywordBlock.append(row);
+    body.append(keywordBlock);
   }
-  const rows = upright
-    ? [["牌义", part.what], ["建议", part.how]]
-    : [["牌义", part.what], ["提醒", part.turn], ["能量", part.energy]];
-  for (const [label, text] of rows) {
-    if (!text) continue;
-    const section = el("section", "meaning");
-    section.append(el("dt", "meaning-label", label));
-    section.append(el("dd", "meaning-text", String(text)));
+
+  const core = el("section", `knowledge-core ${upright ? "is-upright" : "is-reversed"}`);
+  const coreHead = el("div", "knowledge-core-head");
+  coreHead.append(el("span", "knowledge-label", upright ? "UPRIGHT · 正位核心" : "REVERSED · 逆位核心"));
+  if (!upright && part.energy) coreHead.append(el("span", "energy-mark", `${part.energy}能量`));
+  core.append(coreHead);
+  core.append(el("p", "knowledge-core-text", part.core || "暂无核心释义。"));
+  body.append(core);
+
+  const facets = part.facets && typeof part.facets === "object" ? part.facets : {};
+  const facetEntries = Object.entries(facets);
+  if (facetEntries.length) {
+    const section = el("section", "knowledge-facets");
+    section.append(el("span", "knowledge-label", "READING FACETS · 情境映照"));
+    const grid = el("div", "facet-grid");
+    for (const [label, value] of facetEntries) {
+      const facet = el("article", "facet-card");
+      facet.append(el("span", "facet-name", label), el("p", "facet-text", String(value)));
+      grid.append(facet);
+    }
+    section.append(grid);
     body.append(section);
   }
+
+  const imagery = Array.isArray(knowledge.imagery) ? knowledge.imagery : [];
+  if (imagery.length) {
+    const section = el("section", "knowledge-imagery");
+    section.append(el("span", "knowledge-label", "SYMBOLS · 画面线索"));
+    const row = el("div", "imagery-tags");
+    for (const item of imagery) row.append(el("span", "imagery-tag", String(item)));
+    section.append(row);
+    body.append(section);
+  }
+
+  const metaItems = [];
+  if (knowledge.element) metaItems.push(["元素", knowledge.element]);
+  if (knowledge.suit_domain) metaItems.push(["花色倾向", knowledge.suit_domain]);
+  if (knowledge.number_stage) metaItems.push(["数字阶段", knowledge.number_stage]);
+  if (knowledge.court && knowledge.court.rank) {
+    metaItems.push(["宫廷原型", `${knowledge.court.rank} · ${knowledge.court.archetype}`]);
+  }
+  if (metaItems.length) {
+    const section = el("section", "knowledge-context");
+    section.append(el("span", "knowledge-label", "ARCANA CONTEXT · 体系线索"));
+    const list = el("div", "context-list");
+    for (const [label, value] of metaItems) {
+      const item = el("div", "context-item");
+      item.append(el("span", "context-label", label), el("span", "context-value", value));
+      list.append(item);
+    }
+    section.append(list);
+    body.append(section);
+  }
+
+  const sourceNote = el("p", "knowledge-source-note");
+  sourceNote.textContent = "本页核心释义与抽牌解读共用同一知识层；关键词用于快速索引，最终含义仍需结合问题与牌阵位置理解。";
+  body.append(sourceNote);
 }
 
 function closeCardDetail() {
@@ -873,6 +982,30 @@ function updateAiBlock({ animate = false } = {}) {
   old.replaceWith(buildAiBlock(state.preview, animate));
 }
 
+function spreadKind(name, count) {
+  if (name === "羽签") return "single";
+  if (name === "羽时三刻") return "timeline";
+  if (name === "羽镜") return "mirror";
+  if (name === "恋羽十字") return "cross";
+  return count === 1 ? "single" : count === 3 ? "timeline" : count === 4 ? "cross" : "constellation";
+}
+
+function makeSpreadNodes(positions, compact = false) {
+  const nodes = el(compact ? "span" : "div", compact ? "spread-mini" : "spread-stage-nodes");
+  positions.forEach((position, index) => {
+    const node = el("span", compact ? "spread-mini-node" : "spread-node");
+    node.dataset.index = String(index);
+    node.style.setProperty("--node-delay", `${index * 180}ms`);
+    node.append(el("i", "", String(index + 1).padStart(2, "0")));
+    if (!compact) {
+      node.append(el("strong", "", position.name));
+      if (position.meaning) node.append(el("small", "", position.meaning));
+    }
+    nodes.append(node);
+  });
+  return nodes;
+}
+
 function renderSpreads() {
   const box = $("spread-grid");
   box.replaceChildren();
@@ -880,48 +1013,104 @@ function renderSpreads() {
     box.append(el("p", "empty", "没有可显示的牌阵。"));
     return;
   }
-  let expanded = null;
-  state.spreads.forEach((spread, spreadIndex) => {
-    const card = el("article", "spread-card");
-    const toggle = el("button", "spread-toggle");
-    toggle.type = "button";
-    toggle.setAttribute("aria-expanded", "false");
 
-    const body = el("div", "spread-body");
-    const bodyId = `spread-body-${spreadIndex}`;
-    body.id = bodyId;
-    body.setAttribute("aria-hidden", "true");
-    toggle.setAttribute("aria-controls", bodyId);
-    toggle.append(el("span", "spread-name", spread.name));
-    toggle.append(el("span", "spread-count", `${spread.positions.length}张`));
+  const spreads = state.spreads.map((spread) => ({
+    ...spread,
+    positions: Array.isArray(spread.positions) ? spread.positions : [],
+  }));
+  if (!spreads.length) return;
 
-    if (spread.scenario) body.append(el("p", "spread-scenario", spread.scenario));
-    const layout = el("div", "spread-layout");
-    spread.positions.forEach((position, index) => {
-      const slot = el("div", "spread-slot");
-      slot.append(el("span", "spread-num", String(index + 1)));
-      slot.append(el("strong", "spread-pos", position.name));
-      if (position.meaning) slot.append(el("span", "spread-mean", position.meaning));
-      layout.append(slot);
+  const explorer = el("div", "spread-explorer");
+  const selector = el("div", "spread-selector");
+  selector.setAttribute("role", "group");
+  selector.setAttribute("aria-label", "选择要查看的牌阵");
+  const detail = el("section", "spread-detail");
+  detail.id = "spread-detail-view";
+  detail.setAttribute("aria-live", "polite");
+  detail.setAttribute("aria-atomic", "true");
+  let activeIndex = 0;
+
+  const renderDetail = (index, animate = true) => {
+    const spread = spreads[index];
+    const positions = spread.positions;
+    const kind = spreadKind(spread.name, positions.length);
+    const panel = el("div", `spread-detail-content spread-detail-${kind}`);
+    if (animate) panel.classList.add("is-entering");
+
+    const intro = el("header", "spread-detail-heading");
+    const titleGroup = el("div", "spread-detail-title-group");
+    titleGroup.append(el("span", "spread-detail-kicker", `PATTERN 0${index + 1} · THE STAR MAP`));
+    titleGroup.append(el("h3", "spread-detail-title", spread.name));
+    titleGroup.append(el("p", "spread-detail-description", spread.scenario || "以不同位置观察问题的脉络与可能性。"));
+    const count = el("span", "spread-detail-count");
+    count.append(el("strong", "", String(positions.length).padStart(2, "0")));
+    count.append(el("small", "", "CARDS"));
+    intro.append(titleGroup, count);
+
+    const workspace = el("div", "spread-detail-workspace");
+    const mapPanel = el("section", "spread-map-panel");
+    mapPanel.append(el("div", "spread-map-label", "POSITION MAP"));
+    const stage = el("div", `spread-stage is-${kind}`);
+    stage.setAttribute("role", "img");
+    stage.setAttribute("aria-label", `${spread.name}：${positions.map((position, i) => `${i + 1}，${position.name}`).join("；")}`);
+    stage.append(makeSpreadNodes(positions, false));
+    mapPanel.append(stage);
+    mapPanel.append(el("p", "spread-map-hint", "星位表示牌面在牌阵中的相对位置；阅读时请结合每个位置的含义。"));
+
+    const notesPanel = el("section", "spread-notes-panel");
+    const notesHeading = el("div", "spread-notes-heading");
+    notesHeading.append(el("span", "spread-map-label", "POSITION GUIDE"));
+    notesHeading.append(el("span", "spread-notes-total", `${positions.length} 个位置`));
+    notesPanel.append(notesHeading);
+    const notes = el("div", "spread-position-list");
+    positions.forEach((position, positionIndex) => {
+      const item = el("article", "spread-position-item");
+      item.style.setProperty("--position-delay", `${positionIndex * 65}ms`);
+      item.append(el("span", "spread-position-index", String(positionIndex + 1).padStart(2, "0")));
+      const copy = el("div", "spread-position-copy");
+      copy.append(el("strong", "", position.name));
+      if (position.meaning) copy.append(el("p", "", position.meaning));
+      item.append(copy);
+      notes.append(item);
     });
-    body.append(layout);
+    notesPanel.append(notes);
+    workspace.append(mapPanel, notesPanel);
 
-    toggle.addEventListener("click", () => {
-      const open = !card.classList.contains("expanded");
-      if (expanded && expanded !== card) {
-        expanded.classList.remove("expanded");
-        expanded.querySelector(".spread-toggle").setAttribute("aria-expanded", "false");
-        expanded.querySelector(".spread-body").setAttribute("aria-hidden", "true");
-      }
-      card.classList.toggle("expanded", open);
-      toggle.setAttribute("aria-expanded", String(open));
-      body.setAttribute("aria-hidden", String(!open));
-      expanded = open ? card : null;
+    panel.append(intro, workspace);
+    detail.replaceChildren(panel);
+    if (animate) requestAnimationFrame(() => panel.classList.add("is-visible"));
+  };
+
+  spreads.forEach((spread, index) => {
+    const choice = el("button", "spread-choice");
+    choice.type = "button";
+    choice.setAttribute("aria-pressed", String(index === activeIndex));
+    choice.setAttribute("aria-controls", detail.id);
+    choice.dataset.index = String(index);
+    const top = el("span", "spread-choice-top");
+    top.append(el("span", "spread-choice-index", `0${index + 1}`));
+    top.append(el("span", "spread-choice-count", `${spread.positions.length} 张`));
+    const name = el("strong", "spread-choice-name", spread.name);
+    const scenario = el("span", "spread-choice-scenario", spread.scenario || "探索问题的不同侧面");
+    const mini = makeSpreadNodes(spread.positions, true);
+    choice.append(top, name, scenario, mini);
+    choice.addEventListener("click", () => {
+      if (activeIndex === index) return;
+      activeIndex = index;
+      selector.querySelectorAll(".spread-choice").forEach((button, buttonIndex) => {
+        const selected = buttonIndex === index;
+        button.setAttribute("aria-pressed", String(selected));
+        button.classList.toggle("is-active", selected);
+      });
+      renderDetail(index, true);
     });
-
-    card.append(toggle, body);
-    box.append(card);
+    if (index === activeIndex) choice.classList.add("is-active");
+    selector.append(choice);
   });
+
+  explorer.append(selector, detail);
+  box.append(explorer);
+  renderDetail(activeIndex, false);
 }
 
 let lightboxSeq = 0;
@@ -1468,6 +1657,20 @@ async function boot() {
     state.reversed = event.target.checked;
     renderCards();
   });
+  $("card-search").addEventListener("input", (event) => {
+    state.cardSearch = event.target.value || "";
+    renderCards();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable
+        || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+    if (currentTab !== "cards" || !$('card-search')
+        || !$('card-modal').classList.contains("hidden")) return;
+    event.preventDefault();
+    $("card-search").focus();
+  });
   $("lightbox").addEventListener("click", closeLightbox);
   $("lightbox-close").addEventListener("click", (event) => {
     event.stopPropagation();
@@ -1490,8 +1693,15 @@ async function boot() {
   });
   for (const button of $("card-orient").querySelectorAll("button")) {
     button.addEventListener("click", () => {
-      state.detailUpright = button.dataset.upright === "1";
+      const nextUpright = button.dataset.upright === "1";
+      if (nextUpright === state.detailUpright) return;
+      state.detailUpright = nextUpright;
+      const panel = $("card-modal").querySelector(".modal-panel");
+      panel.classList.remove("orientation-shift");
+      void panel.offsetWidth;
+      panel.classList.add("orientation-shift");
       renderCardDetail();
+      window.setTimeout(() => panel.classList.remove("orientation-shift"), 620);
     });
   }
   $("connection-retry").addEventListener("click", retryConnection);

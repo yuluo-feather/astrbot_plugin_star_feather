@@ -143,7 +143,7 @@ def main():
             page.wait_for_selector(".card-cell", timeout=5000)
             check("click.cards_url", tab_state(page)["urlTab"] == "cards")
             page.click('#tab-spreads')
-            page.wait_for_selector(".spread-card", timeout=5000)
+            page.wait_for_selector(".spread-choice", timeout=5000)
             check("click.spreads_url", tab_state(page)["urlTab"] == "spreads")
 
             page.go_back()
@@ -154,14 +154,14 @@ def main():
             check("back.url", state["urlTab"] == "cards", state)
 
             page.go_forward()
-            page.wait_for_selector(".spread-card", timeout=5000)
+            page.wait_for_selector(".spread-choice", timeout=5000)
             state = tab_state(page)
             check("forward.spreads", state["active"] == ["spreads"], state)
             check("forward.focus", state["focusId"] == "tab-spreads", state)
             check("forward.url", state["urlTab"] == "spreads", state)
 
             page.reload(wait_until="load")
-            page.wait_for_selector(".spread-card", timeout=5000)
+            page.wait_for_selector(".spread-choice", timeout=5000)
             state = tab_state(page)
             check("reload.spreads", state["active"] == ["spreads"], state)
             check("reload.url", state["urlTab"] == "spreads", state)

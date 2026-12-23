@@ -50,6 +50,14 @@ FAKE_BRIDGE = r"""
       id: "major_00", cn: "愚者", en: "The Fool", suit: "major", num: "0",
       up: { keywords: ["开始"], what: "测试", how: "测试" },
       down: { keywords: ["冲动"], what: "测试", turn: "测试", energy: "测试" },
+      knowledge: {
+        arcana_type: "major", suit: null, card_number: "0",
+        theme: "未知、启程与信任", imagery: ["悬崖", "白玫瑰", "小狗", "行囊"],
+        up: { core: "带着赤子之心迈入未知，信任直觉也保持基本警觉",
+          facets: { "感情": "测试", "事业": "测试", "成长": "测试" } },
+        down: { core: "准备不足、冲动冒险，或用自由逃避现实与责任", energy: "过度",
+          facets: { "成长": "测试" } },
+      },
     },
     "spreads": {
       items: [
@@ -137,7 +145,7 @@ def main():
             )
 
             page.wait_for_function(
-                "document.querySelectorAll('#card-modal-body .meaning').length > 0",
+                "document.querySelectorAll('#card-modal-body .knowledge-core-text').length > 0",
                 timeout=3000,
             )
             check(
@@ -230,33 +238,30 @@ def main():
             )
 
             page.click("#tab-spreads")
-            page.wait_for_selector(".spread-card", timeout=5000)
-            first = page.locator(".spread-card").nth(0)
-            second = page.locator(".spread-card").nth(1)
-            first.locator(".spread-toggle").click()
+            page.wait_for_selector(".spread-choice", timeout=5000)
+            first = page.locator(".spread-choice").nth(0)
+            second = page.locator(".spread-choice").nth(1)
             check(
-                "spread.open",
-                first.locator(".spread-toggle").get_attribute("aria-expanded") == "true"
-                and first.locator(".spread-body").get_attribute("aria-hidden") == "false",
+                "spread.initial_selection",
+                first.get_attribute("aria-pressed") == "true"
+                and page.locator(".spread-detail-title").inner_text() == "羽签",
             )
-            body_id = first.locator(".spread-body").get_attribute("id")
-            check("spread.body_id", bool(body_id), body_id)
+            second.click()
+            page.wait_for_function(
+                "document.querySelector('.spread-detail-title')?.textContent === '羽时三刻'",
+                timeout=2000,
+            )
             check(
-                "spread.controls",
-                body_id is not None
-                and first.locator(".spread-toggle").get_attribute("aria-controls")
-                == body_id,
+                "spread.selection_switch",
+                second.get_attribute("aria-pressed") == "true"
+                and first.get_attribute("aria-pressed") == "false",
             )
-            second.locator(".spread-toggle").click()
-            check(
-                "spread.previous_closed",
-                first.locator(".spread-toggle").get_attribute("aria-expanded") == "false"
-                and first.locator(".spread-body").get_attribute("aria-hidden") == "true",
-            )
+            check("spread.map_visible", page.locator(".spread-stage-nodes .spread-node").count() == 1)
+            check("spread.position_guide", page.locator(".spread-position-item").count() == 1)
             check(
                 "spread.second_open",
-                second.locator(".spread-toggle").get_attribute("aria-expanded") == "true"
-                and second.locator(".spread-body").get_attribute("aria-hidden") == "false",
+                second.get_attribute("aria-pressed") == "true"
+                and page.locator(".spread-detail-title").inner_text() == "羽时三刻",
             )
             page.close()
             browser.close()

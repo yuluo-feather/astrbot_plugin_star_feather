@@ -23,7 +23,13 @@ from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
 from ..core.settings import STRUCTURE_CHECK_STRICT
 from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT, SPREAD_SCENARIOS
-from ..core.tarot_data import TAROT_CARDS
+from ..core.tarot_data import SUIT_CN, TAROT_CARDS
+from ..core.tarot_knowledge import (
+    CARD_KNOWLEDGE,
+    COURT_INFO,
+    NUMBER_INFO,
+    SUIT_INFO,
+)
 from ..render.assets import asset_path_by_id, card_back_path
 from ..services.singleflight import SingleFlight
 
@@ -206,25 +212,52 @@ class WebUI:
         return False
 
     def cards(self) -> list[dict]:
-        return [
-            {"id": c["id"], "cn": c["cn"], "en": c.get("en", ""),
-             "suit": c.get("suit", ""), "num": str(c.get("num", ""))}
-            for c in TAROT_CARDS
-        ]
+        """牌典索引：列表摘要也直接取自 AI 共用的知识层。"""
+        result = []
+        for card in TAROT_CARDS:
+            knowledge = CARD_KNOWLEDGE.get(card["id"], {})
+            up = card.get("up", {})
+            down = card.get("down", {})
+            result.append({
+                "id": card["id"], "cn": card["cn"], "en": card.get("en", ""),
+                "suit": card.get("suit", ""), "num": str(card.get("num", "")),
+                "theme": knowledge.get("theme", ""),
+                "up_core": knowledge.get("up", {}).get("core", ""),
+                "down_core": knowledge.get("down", {}).get("core", ""),
+                "up_keywords": list(up.get("keywords", ())),
+                "down_keywords": list(down.get("keywords", ())),
+            })
+        return result
 
     def card_detail(self, card_id: str) -> dict:
-        """单张牌的完整牌义（图鉴详情用）。"""
+        """单张牌详情：旧字段保留兼容，牌典主释义来自 AI 共用知识层。"""
         card = _CARDS_BY_ID.get(card_id)
         if card is None:
             raise FileNotFoundError(f"没有这张牌: {card_id!r}")
+        knowledge = CARD_KNOWLEDGE.get(card_id)
+        if knowledge is None:
+            raise FileNotFoundError(f"这张牌尚无知识条目: {card_id!r}")
+        suit = card.get("suit", "")
+        number = str(card.get("num", ""))
+        suit_info = SUIT_INFO.get(suit, {})
+        court = COURT_INFO.get(number)
         return {
             "id": card["id"],
             "cn": card["cn"],
             "en": card.get("en", ""),
-            "suit": card.get("suit", ""),
-            "num": str(card.get("num", "")),
+            "suit": suit,
+            "num": number,
             "up": card.get("up", {}),
             "down": card.get("down", {}),
+            "knowledge": {
+                **knowledge,
+                "theme": knowledge.get("theme", ""),
+                "suit_name": SUIT_CN.get(suit, suit),
+                "element": suit_info.get("element", ""),
+                "suit_domain": suit_info.get("domain", ""),
+                "number_stage": NUMBER_INFO.get(number, "") if suit != "major" else "",
+                "court": court or {},
+            },
         }
 
     def spreads(self) -> list[dict]:
