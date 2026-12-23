@@ -4,11 +4,37 @@
 """
 import functools
 import http.server
+import re
 import sys
 import threading
 from pathlib import Path
 
 DEFAULT_VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
+
+INTRO_RECORDER = r"""
+(() => {
+  window.__introAnims = [];
+  const original = Element.prototype.animate;
+  Element.prototype.animate = function (frames, options) {
+    const classList = this.classList;
+    const isCover = classList && classList.contains("book-cover");
+    const isLeaf = classList && classList.contains("book-leaf");
+    if (!isCover && !isLeaf) return original.apply(this, arguments);
+    const list = Array.isArray(frames) ? frames : [frames];
+    const record = {
+      kind: isCover ? "cover" : "leaf",
+      index: isLeaf ? [...document.querySelectorAll(".book-leaf")].indexOf(this) : -1,
+      start: performance.now(),
+      transforms: list.map((frame) => (frame && frame.transform) || ""),
+      duration: options && options.duration,
+    };
+    window.__introAnims.push(record);
+    const animation = original.apply(this, arguments);
+    animation.finished.then(() => { record.end = performance.now(); }, () => {});
+    return animation;
+  };
+})();
+"""
 
 
 def main():
@@ -67,6 +93,8 @@ def main():
                 leftCardPosition: parseFloat(getComputedStyle(document.querySelector('.intro-card-left')).left),
                 rightCardPosition: parseFloat(getComputedStyle(document.querySelector('.intro-card-right')).right),
                 crystalPosition: parseFloat(getComputedStyle(document.querySelector('.intro-crystal')).right),
+                leafBackface: getComputedStyle(leaf).backfaceVisibility,
+                coverBackface: getComputedStyle(cover).backfaceVisibility,
               };
             }""")
             check("intro.cover_hinges_at_spine", book_geometry["coverSpineOffset"] <= 8, str(book_geometry))
@@ -78,6 +106,8 @@ def main():
             check("intro.left_page_hidden_until_open", book_geometry["leftPageHiddenBeforeOpen"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
             check("intro.cards_restored_to_original_positions", abs(book_geometry["leftCardPosition"] / book_geometry["stageWidth"] - .09) < .02 and abs(book_geometry["rightCardPosition"] / book_geometry["stageWidth"] - .08) < .02 and abs(book_geometry["crystalPosition"] / book_geometry["stageWidth"] - .17) < .02, str(book_geometry))
             check("intro.three_real_leaves", book_geometry["leaves"] == 3, str(book_geometry))
+            check("intro.backfaces_visible", book_geometry["leafBackface"] == "visible"
+                  and book_geometry["coverBackface"] == "visible", str(book_geometry))
             page.keyboard.press("Tab")
             check("intro.tab_order", page.evaluate("document.activeElement.id") == "intro-skip")
             page.keyboard.press("Tab")
@@ -92,6 +122,7 @@ def main():
 
             animation = browser.new_page(viewport={"width": 1180, "height": 900})
             animation.add_init_script(FAKE_BRIDGE)
+            animation.add_init_script(INTRO_RECORDER)
             animation.goto(base + "/", wait_until="load")
             animation.click("#intro-open")
             animation.wait_for_function(
@@ -107,11 +138,48 @@ def main():
               leftPageOpacity: getComputedStyle(document.querySelector('.spread-page-left')).opacity,
               introStillOpen: document.querySelector('#grimoire-intro').open,
             })""")
+            intro_anims = animation.evaluate("window.__introAnims || []")
+            cover_anim = next((item for item in intro_anims if item["kind"] == "cover"), None)
+            cover_rotations = [float(value) for value in re.findall(
+                r"rotateY\((-?[\d.]+)deg\)", " ".join(cover_anim["transforms"]) if cover_anim else "")]
+            leaf_anims = sorted(
+                [item for item in intro_anims if item["kind"] == "leaf"],
+                key=lambda item: item["index"])
+            leaf_rotations = [
+                [float(value) for value in re.findall(
+                    r"rotateY\((-?[\d.]+)deg\)", " ".join(item["transforms"]))]
+                for item in leaf_anims
+            ]
+            leaves_ok = (
+                len(leaf_anims) == 3
+                and [item["index"] for item in leaf_anims] == [0, 1, 2]
+                and all(values and min(values) <= -179 for values in leaf_rotations)
+                and all(leaf_anims[i]["start"] > leaf_anims[i - 1]["start"] + 300
+                        for i in range(1, 3))
+            )
             check("intro.opening_centers_two_page_spread", motion_state["book"] != "none", str(motion_state))
-            check("intro.cover_opens_on_hinge", motion_state["cover"] != "none", str(motion_state))
-            check("intro.pages_turn_in_sequence", len(motion_state["leaves"]) == 3 and all(value != "none" for value in motion_state["leaves"]), str(motion_state))
+            check("intro.cover_opens_on_hinge", motion_state["cover"] != "none"
+                  and cover_anim is not None
+                  and cover_anim["duration"] == 900
+                  and bool(cover_rotations) and min(cover_rotations) <= -170,
+                  str({"motion": motion_state["cover"], "anim": cover_anim}))
+            check("intro.pages_turn_in_sequence", len(motion_state["leaves"]) == 3
+                  and all(value != "none" for value in motion_state["leaves"])
+                  and leaves_ok, str(leaf_anims))
             check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["leftPageOpacity"]) > 0.9, str(motion_state))
             animation.close()
+
+            opening_escape = browser.new_page(viewport={"width": 1180, "height": 900})
+            opening_escape.add_init_script(FAKE_BRIDGE)
+            opening_escape.goto(base + "/", wait_until="load")
+            opening_escape.click("#intro-open")
+            opening_escape.wait_for_timeout(120)
+            opening_escape.keyboard.press("Escape")
+            opening_escape.wait_for_function(
+                "!document.querySelector('#grimoire-intro').open", timeout=1000)
+            check("intro.escape_during_opening",
+                  opening_escape.evaluate("!document.querySelector('#grimoire-intro').open"))
+            opening_escape.close()
 
             deep = browser.new_page(viewport={"width": 1180, "height": 900})
             deep.add_init_script(FAKE_BRIDGE)

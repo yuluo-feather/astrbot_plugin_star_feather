@@ -2057,7 +2057,7 @@ body.intro-active { overflow: hidden; }
 .spread-lines { width:54%; height:34px; opacity:.35; background:repeating-linear-gradient(to bottom,transparent 0 6px,rgba(121,99,67,.35) 6px 7px); }
 .spread-folio { position:absolute; bottom:15px; color:#9d8965; font:8px Georgia,serif; letter-spacing:.2em; }
 /* Leaves are half-spread sheets, stacked on the right and hinged exactly on the spine. */
-.book-leaf { position:absolute; z-index:3; left:50%; top:0; width:50%; height:100%; display:block; transform-origin:left center; transform-style:preserve-3d; backface-visibility:hidden; border-radius:0 8px 8px 0; }
+.book-leaf { position:absolute; z-index:3; left:50%; top:0; width:50%; height:100%; display:block; transform-origin:left center; transform-style:preserve-3d; border-radius:0 8px 8px 0; }
 .leaf-front,.leaf-back { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; overflow:hidden; border:1px solid rgba(108,91,66,.24); color:#806b4b; background:linear-gradient(90deg,#e2d5bc,#f3e9d5 15%,#e9ddc5); box-shadow:inset 0 0 12px rgba(112,92,61,.12); backface-visibility:hidden; }
 .leaf-front { border-radius:0 8px 8px 0; }
 .leaf-back { transform:rotateY(180deg); border-radius:8px 0 0 8px; background:linear-gradient(90deg,#e8dcc5,#f4ead7 85%,#ddd0b7); }
@@ -2069,7 +2069,7 @@ body.intro-active { overflow: hidden; }
 .book-leaf:nth-of-type(3) { z-index:2; }
 .book-leaf:nth-of-type(4) { z-index:1; }
 /* Closed cover occupies only the right half; its hinge is the central book spine. */
-.book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; backface-visibility:hidden; }
+.book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; }
 .book-cover-front,.book-cover-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; overflow:hidden; border:1px solid rgba(224,197,143,.78); border-radius:4px 13px 13px 4px; backface-visibility:hidden; }
 .book-cover-front { background:radial-gradient(ellipse at 50% 38%,rgba(112,104,143,.4),transparent 54%),linear-gradient(135deg,#20243b,#11182e 56%,#292238); box-shadow:inset 0 0 0 5px rgba(210,183,130,.08),inset 0 0 38px rgba(0,0,0,.5),inset 7px 0 12px rgba(0,0,0,.32); }
 .book-cover-front::before { content:""; position:absolute; inset:13px; border:1px solid rgba(219,192,139,.4); border-radius:2px 8px 8px 2px; }

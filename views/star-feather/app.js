@@ -569,7 +569,6 @@ async function loadSpreads({ force = false } = {}) {
 let previewBusy = false;
 let previewAiSeq = 0;
 let previewSeq = 0;
-let ritualPhaseTimer = 0;
 
 async function loadPreviewForm({ force = false } = {}) {
   const select = $("preview-spread");
@@ -646,7 +645,10 @@ async function drawPreview() {
       ai: null,
       aiError: "",
     };
-    renderPreview({ animate: true });
+    renderPreview({
+      animate: true,
+      onRevealed: () => { if (seq === previewSeq) setRitualPhase("revealed"); },
+    });
     setRitualPhase("dealing");
   } catch (error) {
     if (seq === previewSeq) {
@@ -658,11 +660,6 @@ async function drawPreview() {
       previewBusy = false;
       $("preview-draw").disabled = false;
       updatePreviewAIButton();
-      if (state.preview && state.preview.picks.length) {
-        window.clearTimeout(ritualPhaseTimer);
-        const revealDuration = 1120 + Math.max(0, state.preview.picks.length - 1) * 310;
-        ritualPhaseTimer = window.setTimeout(() => setRitualPhase("revealed"), revealDuration);
-      }
     }
   }
 }
@@ -684,7 +681,6 @@ function setRitualPhase(phase, message = "", title = "") {
 }
 
 function resetPreview() {
-  window.clearTimeout(ritualPhaseTimer);
   previewSeq += 1;
   previewAiSeq += 1;
   previewBusy = false;
@@ -740,7 +736,7 @@ function updatePreviewAIButton() {
     : "AI 已关闭，预览只显示内置牌义；不消耗次数、不写入缓存、不会发送到聊天";
 }
 
-function renderPreview({ animate = false } = {}) {
+function renderPreview({ animate = false, onRevealed = null } = {}) {
   const box = $("preview-result");
   box.replaceChildren();
   const preview = state.preview;
@@ -810,10 +806,18 @@ function renderPreview({ animate = false } = {}) {
         if (reduced) {
           grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
           box.classList.add("ritual-result-ready");
+          onRevealed?.();
           return;
         }
         grid.classList.add("flips-ready");
         const cards = [...grid.querySelectorAll(".pick-card")];
+        let flipped = 0;
+        const settle = () => {
+          flipped += 1;
+          if (!box.isConnected || flipped < cards.length) return;
+          box.classList.add("ritual-result-ready");
+          onRevealed?.();
+        };
         cards.forEach((node, index) => {
           const flipNode = node.querySelector(".pick-flip");
           const delay = index * 310;
@@ -827,17 +831,20 @@ function renderPreview({ animate = false } = {}) {
               if (!node.isConnected) return;
               node.classList.add("card-flipped");
               animation.cancel();
-            }).catch(() => {});
+              settle();
+            }).catch(() => {
+              if (!node.isConnected) return;
+              node.classList.add("card-flipped");
+              settle();
+            });
           }, delay);
         });
-        const total = 920 + Math.max(0, cards.length - 1) * 310;
-        window.setTimeout(() => {
-          if (box.isConnected) box.classList.add("ritual-result-ready");
-        }, total + 100);
       })
       .catch(() => {
+        if (!box.isConnected) return;
         grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
         box.classList.add("ritual-result-ready");
+        onRevealed?.();
       });
   }
 
@@ -1051,33 +1058,41 @@ function markIntroSeen() {
   catch (_) { /* 宿主禁用存储时仍可正常使用页面 */ }
 }
 
+function finishGrimoireIntro(intro) {
+  if (intro.classList.contains("is-closed")) return;
+  markIntroSeen();
+  intro.classList.add("is-closed");
+  if (intro.open && typeof intro.close === "function") intro.close();
+  else intro.removeAttribute("open");
+  if (typeof intro.showModal !== "function") {
+    for (const sibling of document.body.children) {
+      if (sibling !== intro) sibling.inert = false;
+    }
+  }
+  intro.inert = true;
+  document.body.classList.remove("intro-active");
+  const firstTab = document.querySelector(".tab.active");
+  if (firstTab) firstTab.focus({ preventScroll: true });
+}
+
 function closeGrimoireIntro({ skip = false } = {}) {
   const intro = $("grimoire-intro");
-  if (!intro || !intro.open || intro.classList.contains("is-opening")) return;
+  if (!intro || !intro.open) return;
+  const opening = intro.classList.contains("is-opening");
+  if (opening && !skip) return;
   const book = intro.querySelector(".intro-book");
   const cover = intro.querySelector(".book-cover");
   const openButton = $("intro-open");
-  intro.classList.add("is-opening");
-  if (openButton) openButton.disabled = true;
-
-  const finish = () => {
-    markIntroSeen();
-    intro.classList.add("is-closed");
-    if (intro.open && typeof intro.close === "function") intro.close();
-    else intro.removeAttribute("open");
-    if (typeof intro.showModal !== "function") {
-      for (const sibling of document.body.children) {
-        if (sibling !== intro) sibling.inert = false;
-      }
-    }
-    intro.inert = true;
-    document.body.classList.remove("intro-active");
-    const firstTab = document.querySelector(".tab.active");
-    if (firstTab) firstTab.focus({ preventScroll: true });
-  };
+  if (!opening) {
+    intro.classList.add("is-opening");
+    if (openButton) openButton.disabled = true;
+  }
 
   if (skip || motionIsReduced() || !book || !cover || typeof book.animate !== "function") {
-    finish();
+    if (opening && typeof intro.getAnimations === "function") {
+      intro.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
+    }
+    finishGrimoireIntro(intro);
     return;
   }
 
@@ -1135,10 +1150,11 @@ function closeGrimoireIntro({ skip = false } = {}) {
       { opacity: .96, offset: .48 },
       { opacity: 0, clipPath: "inset(8% 4% 8% 4% round 48px)" },
     ], { duration: 680, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" }).finished;
-    finish();
+    finishGrimoireIntro(intro);
   };
 
-  play().catch(finish);
+
+  play().catch(() => finishGrimoireIntro(intro));
 }
 
 function initGrimoireIntro() {

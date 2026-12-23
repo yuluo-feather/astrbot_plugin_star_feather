@@ -3,11 +3,13 @@
 运行：
     python tests/frontend/preview_async_smoke.py [view_dir]
 
-四个场景（假 bridge 注入，不依赖 AstrBot）：
+六个场景（假 bridge 注入，不依赖 AstrBot）：
 - drawStale：旧抽牌响应晚归，不能覆盖刷新后重新抽出的结果。
 - aiStale：AI 解读在途时刷新并重新抽牌，旧解读不能落到新结果的界面上。
-- flip：验证普通模式下每张牌完成真实 3D 翻转。
+- flip：验证普通模式下每张牌确实执行了预期的 3D 翻转动画。
 - reduced：prefers-reduced-motion 下直接展示牌面，不执行翻转动画。
+- slowImages：图片加载慢于揭晓延迟时，「牌已揭晓」必须等翻牌真正完成。
+- failedRedraw：抽牌失败后停在失败提示，不能被上一次抽牌的计时器改写。
 需要本机安装 Playwright 与 Edge；缺少依赖时返回非零，不静默通过。
 """
 import functools
@@ -65,7 +67,10 @@ BRIDGE = r"""
                                        { name: "现在", meaning: "" },
                                        { name: "未来", meaning: "" }] }] };
       }
-      if (endpoint === "card-image") return { mime: "image/png", base64: px };
+      if (endpoint === "card-image") {
+        if (scenario === "slowImages") await new Promise((resolve) => setTimeout(resolve, 1600));
+        return { mime: "image/png", base64: px };
+      }
       throw new Error("unexpected endpoint: " + endpoint);
     },
     apiPost: async (endpoint) => {
@@ -75,6 +80,10 @@ BRIDGE = r"""
         if (scenario === "drawStale" && drawCalls === 1) {
           await drawGate;
           return draw("old");
+        }
+        if (scenario === "failedRedraw" && drawCalls === 2) {
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          throw new Error("模拟失败");
         }
         await new Promise((resolve) => setTimeout(resolve, 80));
         return draw("new");
@@ -102,6 +111,45 @@ FLIPPED_ALL = """(() => {
     && document.querySelectorAll("#preview-result .pick-card.card-flipped").length === cards.length;
 })()"""
 
+FLIP_RECORDER = r"""
+(() => {
+  window.__flipAnims = [];
+  const original = Element.prototype.animate;
+  Element.prototype.animate = function (frames, options) {
+    if (this.classList && this.classList.contains("pick-flip")) {
+      const list = Array.isArray(frames) ? frames : [frames];
+      window.__flipAnims.push({
+        from: (list[0] && list[0].transform) || "",
+        to: (list[list.length - 1] && list[list.length - 1].transform) || "",
+        duration: options && options.duration,
+      });
+    }
+    return original.apply(this, arguments);
+  };
+})();
+"""
+
+PHASE_RECORDER = r"""
+(() => {
+  window.__phaseLog = [];
+  document.addEventListener("DOMContentLoaded", () => {
+    const stage = document.getElementById("preview-ritual");
+    if (!stage) return;
+    const record = () => {
+      if (stage.dataset.phase !== "revealed") return;
+      const cards = [...document.querySelectorAll("#preview-result .pick-card")];
+      window.__phaseLog.push({
+        flipped: cards.filter((node) => node.classList.contains("card-flipped")).length,
+        total: cards.length,
+      });
+    };
+    new MutationObserver(record).observe(stage, {
+      attributes: true, attributeFilter: ["data-phase"],
+    });
+  });
+})();
+"""
+
 
 def open_preview(page):
     page.click('[data-tab="preview"]')
@@ -125,6 +173,8 @@ def run_scenario(browser, base_url, scenario):
         if scenario == "reduced":
             page.emulate_media(reduced_motion="reduce")
         page.add_init_script(BRIDGE)
+        page.add_init_script(FLIP_RECORDER)
+        page.add_init_script(PHASE_RECORDER)
         page.goto(with_intro_skipped(f"{base_url}/index.html?scenario={scenario}"), wait_until="networkidle")
         open_preview(page)
         if scenario == "drawStale":
@@ -154,11 +204,43 @@ def run_scenario(browser, base_url, scenario):
             return {"scenario": scenario,
                     "text": page.inner_text("#preview-result"),
                     "titles": page.evaluate(CARD_TITLES)}
+        if scenario == "slowImages":
+            draw_once(page)
+            page.wait_for_function(
+                "document.querySelector('#preview-ritual')?.dataset.phase === 'revealed'",
+                timeout=8000)
+            return {"scenario": scenario,
+                    "phases": page.evaluate("window.__phaseLog || []")}
+        if scenario == "failedRedraw":
+            draw_once(page)
+            page.wait_for_function(
+                "document.querySelector('#preview-ritual')?.dataset.phase === 'revealed'",
+                timeout=6500)
+            page.click("#preview-draw")  # 第二次抽牌会失败
+            page.wait_for_function(
+                "document.querySelector('#ritual-status')?.textContent"
+                ".includes('这次没有成功抽取')",
+                timeout=5000)
+            page.wait_for_timeout(2000)
+            return {"scenario": scenario,
+                    "phase": page.get_attribute("#preview-ritual", "data-phase"),
+                    "status": page.inner_text("#ritual-status")}
         draw_once(page)
         page.wait_for_function(FLIPPED_ALL, timeout=6500)
         page.wait_for_function(
             "document.querySelector('#preview-ritual')?.dataset.phase === 'revealed'",
             timeout=5000)
+        anims = page.evaluate("window.__flipAnims || []")
+        phases = page.evaluate("window.__phaseLog || []")
+        if scenario == "flip":
+            assert len(anims) == 3, anims
+            assert all(item["from"] == "rotateY(0deg)"
+                       and item["to"] == "rotateY(180deg)"
+                       and item["duration"] == 920 for item in anims), anims
+            assert phases and phases[-1]["flipped"] == phases[-1]["total"] == 3, phases
+        if scenario == "reduced":
+            assert not anims, anims
+            assert phases and phases[-1]["flipped"] == phases[-1]["total"] == 3, phases
         return {"scenario": scenario, "flipped": True,
                 "ritualStatus": page.inner_text("#ritual-status")}
     except Exception as error:  # 超时也算失败，交给 check() 判定
@@ -177,6 +259,12 @@ def check(result):
         text = result["text"]
         return (set(result["titles"]) == {"魔术师"}
                 and "旧解读" not in text and "点上方" in text)
+    if result["scenario"] == "slowImages":
+        phases = result.get("phases") or []
+        return bool(phases) and phases[-1]["flipped"] == phases[-1]["total"] == 3
+    if result["scenario"] == "failedRedraw":
+        return (result.get("phase") == "idle"
+                and "这次没有成功抽取" in result.get("status", ""))
     return result.get("flipped") is True
 
 
@@ -200,7 +288,8 @@ def main():
     try:
         with sync_playwright() as p:
             browser = launch(p)
-            for scenario in ("drawStale", "aiStale", "flip", "reduced"):
+            for scenario in ("drawStale", "aiStale", "flip", "reduced",
+                             "slowImages", "failedRedraw"):
                 results.append(run_scenario(browser, base_url, scenario))
             browser.close()
     finally:
