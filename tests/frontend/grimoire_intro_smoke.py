@@ -86,6 +86,8 @@ def main():
                 leafPageWidthDelta: Math.abs(l.width - p.width / 2),
                 leftPageHiddenBeforeOpen: getComputedStyle(pages.querySelector('.spread-page-left')).opacity === '0',
                 leaves: book.querySelectorAll('.book-leaf').length,
+                leafPageTexts: [...book.querySelectorAll('.book-leaf .leaf-front, .book-leaf .leaf-back')]
+                  .map(el => el.textContent.replace(/\s+/g, ' ').trim()),
                 hasInnerCover: Boolean(cover.querySelector('.book-cover-inner')),
                 hasOpenSpread: Boolean(pages.querySelector('.book-spread .spread-page')),
                 spreadPages: pages.querySelectorAll('.book-spread .spread-page').length,
@@ -107,6 +109,11 @@ def main():
             check("intro.left_page_hidden_until_open", book_geometry["leftPageHiddenBeforeOpen"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
             check("intro.cards_restored_to_original_positions", abs(book_geometry["leftCardPosition"] / book_geometry["stageWidth"] - .09) < .02 and abs(book_geometry["rightCardPosition"] / book_geometry["stageWidth"] - .08) < .02 and abs(book_geometry["crystalPosition"] / book_geometry["stageWidth"] - .17) < .02, str(book_geometry))
             check("intro.seven_real_leaves", book_geometry["leaves"] == 7, str(book_geometry))
+            check("intro.every_leaf_face_has_unique_text",
+                  len(book_geometry["leafPageTexts"]) == 14
+                  and len(set(book_geometry["leafPageTexts"])) == 14
+                  and all(book_geometry["leafPageTexts"]),
+                  str(book_geometry["leafPageTexts"]))
             check("intro.backfaces_visible", book_geometry["leafBackface"] == "visible"
                   and book_geometry["coverBackface"] == "visible", str(book_geometry))
             page.keyboard.press("Tab")
