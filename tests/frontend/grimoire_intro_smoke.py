@@ -27,6 +27,7 @@ INTRO_RECORDER = r"""
       start: performance.now(),
       transforms: list.map((frame) => (frame && frame.transform) || ""),
       duration: options && options.duration,
+      delay: (options && options.delay) || 0,
     };
     window.__introAnims.push(record);
     const animation = original.apply(this, arguments);
@@ -105,7 +106,7 @@ def main():
             check("intro.two_page_spread", book_geometry["spreadPages"] == 2, str(book_geometry))
             check("intro.left_page_hidden_until_open", book_geometry["leftPageHiddenBeforeOpen"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
             check("intro.cards_restored_to_original_positions", abs(book_geometry["leftCardPosition"] / book_geometry["stageWidth"] - .09) < .02 and abs(book_geometry["rightCardPosition"] / book_geometry["stageWidth"] - .08) < .02 and abs(book_geometry["crystalPosition"] / book_geometry["stageWidth"] - .17) < .02, str(book_geometry))
-            check("intro.three_real_leaves", book_geometry["leaves"] == 3, str(book_geometry))
+            check("intro.seven_real_leaves", book_geometry["leaves"] == 7, str(book_geometry))
             check("intro.backfaces_visible", book_geometry["leafBackface"] == "visible"
                   and book_geometry["coverBackface"] == "visible", str(book_geometry))
             page.keyboard.press("Tab")
@@ -137,6 +138,9 @@ def main():
               spreadTransform: getComputedStyle(document.querySelector('.book-spread')).transform,
               leftPageOpacity: getComputedStyle(document.querySelector('.spread-page-left')).opacity,
               introStillOpen: document.querySelector('#grimoire-intro').open,
+              coverZIndex: getComputedStyle(document.querySelector('.book-cover')).zIndex,
+              pagesZIndex: getComputedStyle(document.querySelector('.book-pages')).zIndex,
+              leafGlazes: document.querySelectorAll('.book-leaf .leaf-glaze').length,
             })""")
             intro_anims = animation.evaluate("window.__introAnims || []")
             cover_anim = next((item for item in intro_anims if item["kind"] == "cover"), None)
@@ -150,22 +154,28 @@ def main():
                     r"rotateY\((-?[\d.]+)deg\)", " ".join(item["transforms"]))]
                 for item in leaf_anims
             ]
+            leaf_delays = [item.get("delay", 0) for item in leaf_anims]
+            leaf_duration = leaf_anims[0]["duration"] if leaf_anims else 0
             leaves_ok = (
-                len(leaf_anims) == 3
-                and [item["index"] for item in leaf_anims] == [0, 1, 2]
+                len(leaf_anims) == 7
+                and [item["index"] for item in leaf_anims] == list(range(7))
                 and all(values and min(values) <= -179 for values in leaf_rotations)
-                and all(leaf_anims[i]["start"] > leaf_anims[i - 1]["start"] + 300
-                        for i in range(1, 3))
+                and all(leaf_delays[i] > leaf_delays[i - 1] for i in range(1, len(leaf_delays)))
+                and all(leaf_delays[i] < leaf_delays[i - 1] + leaf_duration
+                        for i in range(1, len(leaf_delays)))
             )
             check("intro.opening_centers_two_page_spread", motion_state["book"] != "none", str(motion_state))
             check("intro.cover_opens_on_hinge", motion_state["cover"] != "none"
                   and cover_anim is not None
-                  and cover_anim["duration"] == 900
+                  and cover_anim["duration"] == 820
                   and bool(cover_rotations) and min(cover_rotations) <= -170,
                   str({"motion": motion_state["cover"], "anim": cover_anim}))
-            check("intro.pages_turn_in_sequence", len(motion_state["leaves"]) == 3
+            check("intro.pages_fan_in_overlap", len(motion_state["leaves"]) == 7
                   and all(value != "none" for value in motion_state["leaves"])
                   and leaves_ok, str(leaf_anims))
+            check("intro.turned_pages_above_cover",
+                  int(motion_state["coverZIndex"]) < int(motion_state["pagesZIndex"])
+                  and motion_state["leafGlazes"] == 14, str(motion_state))
             check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["leftPageOpacity"]) > 0.9, str(motion_state))
             animation.close()
 

@@ -1269,6 +1269,16 @@ function finishGrimoireIntro(intro) {
   if (firstTab) firstTab.focus({ preventScroll: true });
 }
 
+function ensureLeafGlaze(intro) {
+  for (const face of intro.querySelectorAll(".leaf-front, .leaf-back")) {
+    if (face.querySelector(".leaf-glaze")) continue;
+    const glaze = document.createElement("span");
+    glaze.className = "leaf-glaze";
+    glaze.setAttribute("aria-hidden", "true");
+    face.append(glaze);
+  }
+}
+
 function closeGrimoireIntro({ skip = false } = {}) {
   const intro = $("grimoire-intro");
   if (!intro || !intro.open) return;
@@ -1291,20 +1301,21 @@ function closeGrimoireIntro({ skip = false } = {}) {
   }
 
   const play = async () => {
+    ensureLeafGlaze(intro);
     // 第一幕：只掀封面。合上时左侧完全透明，不提前露出摊开的内页。
     const bookShift = book.animate([
       { transform: "translateX(0) rotateX(0deg)" },
-      { transform: "translateX(8%) rotateX(1.5deg)", offset: .42 },
+      { transform: "translateX(8%) rotateX(1.5deg)", offset: .4 },
       { transform: "translateX(25%) rotateX(0deg)" },
-    ], { duration: 1080, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
+    ], { duration: 1160, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
 
     await cover.animate([
       { transform: "translateZ(3px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
-      { transform: "translateZ(3px) rotateY(-92deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .56 },
-      { transform: "translateZ(3px) rotateY(-178deg)", boxShadow: "inset -22px 0 28px rgba(0,0,0,.30)" },
-    ], { duration: 900, easing: "cubic-bezier(.24,.68,.18,1)", fill: "forwards" }).finished;
+      { transform: "translateZ(3px) rotateY(-94deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .54 },
+      { transform: "translateZ(3px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
+    ], { duration: 820, easing: "cubic-bezier(.26,.66,.18,1)", fill: "forwards" }).finished;
 
-    // 封面内侧留在左边，页芯在封面完全打开后才显现。
+    // 封面降到页芯之下，摊开的内页与翻过去的纸页才不会被合页内侧挡住。
     cover.style.zIndex = "0";
     const leftPage = intro.querySelector(".spread-page-left");
     const spread = intro.querySelector(".book-spread");
@@ -1312,31 +1323,60 @@ function closeGrimoireIntro({ skip = false } = {}) {
       spread.animate([
         { transform: "translateZ(0)" },
         { transform: "translateZ(5px)" },
-      ], { duration: 420, easing: "ease-out", fill: "forwards" });
+      ], { duration: 360, easing: "ease-out", fill: "forwards" });
     }
     if (leftPage) {
       await leftPage.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 320, easing: "ease-out", fill: "forwards",
+        duration: 260, easing: "ease-out", fill: "forwards",
       }).finished;
     }
 
-    // 第二幕：三张纸页从右向左逐张翻过书脊；每张都是真正的双面纸页。
+    // 第二幕：七张双面纸页错峰连翻——后一张在前一张还悬空时起势，形成扇动感。
     const leaves = [...intro.querySelectorAll(".book-leaf")];
-    for (let index = 0; index < leaves.length; index += 1) {
-      const leaf = leaves[index];
-      const depth = 5 + index * 2;
-      await leaf.animate([
-        { transform: `translateZ(${depth}px) rotateY(0deg)`, boxShadow: "0 2px 4px rgba(0,0,0,.08)" },
-        { transform: `translateZ(${depth + 12}px) rotateY(-88deg)`, boxShadow: "0 12px 18px rgba(0,0,0,.22)", offset: .52 },
-        { transform: `translateZ(${depth + 7}px) rotateY(-180deg)`, boxShadow: "0 1px 3px rgba(0,0,0,.08)" },
+    const LEAF_DURATION = 560;
+    const LEAF_STAGGER = 120;
+    const shadow = intro.querySelector(".flip-shadow i");
+    if (shadow) {
+      shadow.animate([
+        { opacity: 0, transform: "translateX(120%)" },
+        { opacity: .85, transform: "translateX(36%)", offset: .36 },
+        { opacity: .55, transform: "translateX(-24%)", offset: .72 },
+        { opacity: 0, transform: "translateX(-104%)" },
       ], {
-        duration: 430,
-        easing: "cubic-bezier(.32,.68,.18,1)",
-        fill: "forwards",
-      }).finished;
+        duration: LEAF_DURATION + (leaves.length - 1) * LEAF_STAGGER + 120,
+        easing: "cubic-bezier(.34,.1,.3,1)",
+      });
     }
-
+    const leafTurns = leaves.map((leaf, index) => {
+      const depth = 6 + index * 1.5;
+      const timing = {
+        duration: LEAF_DURATION,
+        delay: index * LEAF_STAGGER,
+        easing: "cubic-bezier(.34,.6,.18,1)",
+        fill: "forwards",
+      };
+      const frontGlaze = leaf.querySelector(".leaf-front .leaf-glaze");
+      if (frontGlaze) {
+        frontGlaze.animate([
+          { opacity: 0 }, { opacity: .82, offset: .38 }, { opacity: .44, offset: .66 }, { opacity: 0, offset: .86 },
+        ], timing);
+      }
+      const backGlaze = leaf.querySelector(".leaf-back .leaf-glaze");
+      if (backGlaze) {
+        backGlaze.animate([
+          { opacity: 0, offset: .3 }, { opacity: .68, offset: .62 }, { opacity: .3, offset: .84 }, { opacity: 0 },
+        ], timing);
+      }
+      return leaf.animate([
+        { transform: `translateZ(${depth}px) rotateY(0deg)` },
+        { transform: `translateZ(${depth + 24}px) rotateY(-64deg)`, offset: .42 },
+        { transform: `translateZ(${depth + 16}px) rotateY(-136deg)`, offset: .78 },
+        { transform: `translateZ(${depth + 8}px) rotateY(-180deg)` },
+      ], timing).finished;
+    });
+    await Promise.all(leafTurns);
     await bookShift.finished;
+
     intro.dataset.opened = "true";
     // 第三幕：仪式结束后淡出场景，落到已经存在的首页。
     await intro.animate([
@@ -1346,7 +1386,6 @@ function closeGrimoireIntro({ skip = false } = {}) {
     ], { duration: 680, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" }).finished;
     finishGrimoireIntro(intro);
   };
-
 
   play().catch(() => finishGrimoireIntro(intro));
 }

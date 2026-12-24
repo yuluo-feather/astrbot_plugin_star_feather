@@ -2043,7 +2043,7 @@ body.intro-active { overflow: hidden; }
 @keyframes book-float { 0%,100%{transform:translate(-75%,-49%) rotate(-.45deg)} 50%{transform:translate(-75%,-52%) rotate(.45deg)} }
 .intro-book { position:absolute; inset:0; transform-style:preserve-3d; filter:drop-shadow(0 28px 32px rgba(0,0,0,.5)); }
 .book-back { position:absolute; left:50%; top:4px; right:0; bottom:0; border:1px solid rgba(218,194,145,.45); border-radius:7px 12px 12px 7px; background:linear-gradient(100deg,#342b36,#171d32 25%,#27243b); transform:translateZ(-13px); box-shadow:inset 0 0 28px rgba(0,0,0,.5); }
-.book-pages { position:absolute; inset:8px 4px 8px 0; overflow:visible; border-radius:4px 9px 9px 4px; background:transparent; transform:translateZ(-4px); transform-style:preserve-3d; }
+.book-pages { position:absolute; z-index:4; inset:8px 4px 8px 0; overflow:visible; border-radius:4px 9px 9px 4px; background:transparent; transform:translateZ(-4px); transform-style:preserve-3d; }
 .book-pages::before { content:""; position:absolute; left:50%; top:0; right:0; bottom:0; border-radius:0 8px 8px 0; background:repeating-linear-gradient(0deg,#b6a889 0 1px,#e4d8bd 1px 3px); box-shadow:5px 3px 8px rgba(0,0,0,.4); }
 .book-spread { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; overflow:visible; transform:translateZ(0); transform-style:preserve-3d; border-radius:4px 9px 9px 4px; background:transparent; box-shadow:none; }
 .spread-page { position:relative; min-width:0; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; overflow:hidden; color:#716044; background:linear-gradient(100deg,#d7c9aa,#f1e7d2 16%,#e9dec8); }
@@ -2056,8 +2056,10 @@ body.intro-active { overflow: hidden; }
 .spread-page > i { color:#a88f61; font:normal 9px Georgia,serif; }
 .spread-lines { width:54%; height:34px; opacity:.35; background:repeating-linear-gradient(to bottom,transparent 0 6px,rgba(121,99,67,.35) 6px 7px); }
 .spread-folio { position:absolute; bottom:15px; color:#9d8965; font:8px Georgia,serif; letter-spacing:.2em; }
+.flip-shadow { position:absolute; z-index:2; inset:0; overflow:hidden; pointer-events:none; border-radius:4px 9px 9px 4px; }
+.flip-shadow i { position:absolute; top:0; bottom:0; left:0; width:74%; opacity:0; background:linear-gradient(90deg,transparent,rgba(58,40,20,.16) 42%,rgba(34,22,10,.4) 60%,rgba(58,40,20,.14) 76%,transparent); transform:translateX(150%); }
 /* Leaves are half-spread sheets, stacked on the right and hinged exactly on the spine. */
-.book-leaf { position:absolute; z-index:3; left:50%; top:0; width:50%; height:100%; display:block; transform-origin:left center; transform-style:preserve-3d; border-radius:0 8px 8px 0; }
+.book-leaf { position:absolute; left:50%; top:0; width:50%; height:100%; display:block; transform-origin:left center; transform-style:preserve-3d; border-radius:0 8px 8px 0; }
 .leaf-front,.leaf-back { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; overflow:hidden; border:1px solid rgba(108,91,66,.24); color:#806b4b; background:linear-gradient(90deg,#e2d5bc,#f3e9d5 15%,#e9ddc5); box-shadow:inset 0 0 12px rgba(112,92,61,.12); backface-visibility:hidden; }
 .leaf-front { border-radius:0 8px 8px 0; }
 .leaf-back { transform:rotateY(180deg); border-radius:8px 0 0 8px; background:linear-gradient(90deg,#e8dcc5,#f4ead7 85%,#ddd0b7); }
@@ -2065,9 +2067,16 @@ body.intro-active { overflow: hidden; }
 .leaf-front b,.leaf-back b { color:#806b4b; font:500 9px Georgia,"Songti SC",serif; letter-spacing:.12em; }
 .leaf-front small,.leaf-back small { color:#a08a63; font-size:4px; letter-spacing:.12em; }
 .leaf-front em,.leaf-back em { margin-top:8px; color:#b39b6d; font:normal 18px Georgia,serif; }
-.book-leaf:nth-of-type(2) { z-index:3; }
-.book-leaf:nth-of-type(3) { z-index:2; }
-.book-leaf:nth-of-type(4) { z-index:1; }
+.leaf-glaze { position:absolute; inset:0; pointer-events:none; opacity:0; }
+.leaf-front .leaf-glaze { background:linear-gradient(90deg,rgba(255,247,230,.5),rgba(255,244,222,.08) 26%,rgba(96,68,34,.2) 68%,rgba(52,33,14,.52)); }
+.leaf-back .leaf-glaze { background:linear-gradient(270deg,rgba(255,247,230,.46),rgba(255,244,222,.08) 24%,rgba(96,68,34,.22) 66%,rgba(46,28,10,.54)); }
+.book-leaf:nth-of-type(2) { z-index:7; }
+.book-leaf:nth-of-type(3) { z-index:6; }
+.book-leaf:nth-of-type(4) { z-index:5; }
+.book-leaf:nth-of-type(5) { z-index:4; }
+.book-leaf:nth-of-type(6) { z-index:3; }
+.book-leaf:nth-of-type(7) { z-index:2; }
+.book-leaf:nth-of-type(8) { z-index:1; }
 /* Closed cover occupies only the right half; its hinge is the central book spine. */
 .book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; }
 .book-cover-front,.book-cover-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; overflow:hidden; border:1px solid rgba(224,197,143,.78); border-radius:4px 13px 13px 4px; backface-visibility:hidden; }
