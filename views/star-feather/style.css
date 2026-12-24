@@ -3074,3 +3074,176 @@ main { position: relative; }
 #panel-spreads .spread-detail-timeline { --spread-accent: rgba(153,190,204,.82); }
 #panel-spreads .spread-detail-mirror { --spread-accent: rgba(184,163,207,.84); }
 #panel-spreads .spread-detail-cross { --spread-accent: rgba(205,157,177,.86); }
+
+/* ---- Astronomical moon: sculpted surface, true phase silhouette and orbital motion ---- */
+.hero-moon {
+  isolation: isolate;
+  z-index: 1;
+  --moon-glow: 42px;
+  --moon-aura-opacity: .72;
+}
+.moon-halo {
+  border-color: rgba(216,189,134,.20);
+  box-shadow:
+    0 0 var(--moon-glow) rgba(225,207,170,.14),
+    0 0 104px rgba(167,167,206,.12),
+    inset 0 0 45px rgba(173,165,202,.055);
+  opacity: var(--moon-aura-opacity);
+  animation: halo-breathe 8.5s ease-in-out infinite;
+}
+.moon-disc {
+  z-index: 1;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 35% 34%, rgba(111,126,158,.25), transparent 46%),
+    radial-gradient(circle at 50% 50%, #202a43 0, #151e35 66%, #0b1327 100%);
+  box-shadow:
+    0 0 26px rgba(226,207,167,.12),
+    0 0 70px rgba(167,167,206,.12),
+    inset -8px -5px 18px rgba(3,8,20,.48),
+    inset 4px 3px 12px rgba(214,205,191,.07);
+  animation: moon-float 11s ease-in-out infinite;
+}
+.moon-disc::before {
+  z-index: 3;
+  opacity: .24;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 21% 38%, rgba(255,248,224,.10), transparent 22%),
+    radial-gradient(ellipse at 76% 64%, rgba(18,24,42,.11), transparent 27%),
+    radial-gradient(ellipse at 47% 22%, rgba(255,255,255,.16), transparent 42%);
+}
+.moon-disc::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 38% 31%, transparent 43%, rgba(13,19,35,.08) 72%, rgba(5,10,24,.46) 100%),
+    linear-gradient(135deg, rgba(255,248,227,.10), transparent 38%, rgba(5,10,24,.16));
+  box-shadow: inset 0 0 10px rgba(5,10,24,.24);
+}
+.moon-illumination {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px rgba(235,220,187,.20));
+}
+.moon-illumination-path { transition: opacity .7s ease; }
+.moon-surface-detail {
+  opacity: .30;
+  mix-blend-mode: multiply;
+}
+.moon-crater {
+  fill: rgba(103,99,103,.075);
+  stroke: rgba(99,94,99,.28);
+  stroke-width: .8;
+}
+.crater-one { stroke-width: 1; }
+.crater-two, .crater-four, .crater-five { stroke-width: .6; }
+.crater-three { stroke-width: 1.1; }
+.moon-mare {
+  fill: rgba(105,100,105,.10);
+  stroke: none;
+  filter: blur(1.5px);
+}
+.moon-rim-path {
+  fill: none;
+  stroke: rgba(255,244,218,.28);
+  stroke-width: .72;
+  vector-effect: non-scaling-stroke;
+  opacity: .64;
+  filter: drop-shadow(0 0 2px rgba(238,220,183,.32));
+}
+.hero-moon[data-waxing="true"] .moon-illumination {
+  filter: drop-shadow(1px 0 7px rgba(235,220,187,.24));
+}
+.hero-moon[data-waxing="false"] .moon-illumination {
+  filter: drop-shadow(-1px 0 7px rgba(235,220,187,.24));
+}
+.moon-phase-caption {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: -4px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 250px;
+  color: #d9c99f;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(5,10,24,.8);
+  transform: translateX(-50%);
+  animation: moon-caption-arrive .8s .18s both;
+}
+.moon-phase-caption strong {
+  font: 500 12px/1.3 Georgia, "Songti SC", serif;
+  letter-spacing: .16em;
+}
+.moon-phase-caption span {
+  color: rgba(222,214,197,.82);
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+.moon-phase-caption small {
+  color: rgba(164,174,194,.68);
+  font: 8px/1.4 Georgia, "Songti SC", serif;
+  letter-spacing: .1em;
+}
+.moon-orbit {
+  transform: none;
+  animation: moon-orbit-drift 96s linear infinite;
+}
+.moon-orbit::before,
+.moon-orbit::after {
+  content: "";
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.moon-orbit::before {
+  top: 11%;
+  left: 14%;
+  width: 5px;
+  height: 5px;
+  background: #e8d4a7;
+  box-shadow: 0 0 7px 2px rgba(232,212,167,.42), 0 0 18px rgba(232,212,167,.24);
+}
+.moon-orbit::after {
+  right: 9%;
+  bottom: 18%;
+  width: 2px;
+  height: 2px;
+  background: rgba(202,211,230,.92);
+  box-shadow: 0 0 8px 2px rgba(202,211,230,.36);
+}
+@keyframes moon-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
+@keyframes moon-caption-arrive {
+  from { opacity: 0; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes moon-orbit-drift {
+  from { rotate: -27deg; }
+  to { rotate: 333deg; }
+}
+@media (max-width: 700px) {
+  .moon-phase-caption { bottom: -10px; width: 220px; gap: 2px; }
+  .moon-phase-caption strong { font-size: 10px; }
+  .moon-phase-caption span { font-size: 8px; }
+  .moon-phase-caption small { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moon-disc, .moon-orbit, .moon-phase-caption { animation: none !important; transition: none !important; }
+}

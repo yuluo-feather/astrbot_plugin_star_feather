@@ -171,7 +171,42 @@
           <p>每一张牌，都是一面映照内心的星镜。愿你在此找到值得带走的启示。</p>
           <button id="hero-start" class="hero-cta" type="button"><span>✧</span> 开始一次占卜 <b>↗</b></button>
         </div>
-        <div class="hero-moon" aria-hidden="true"><span class="moon-halo"></span><span class="moon-disc"></span><span class="moon-star star-a">✧</span><span class="moon-star star-b">✦</span><span class="moon-orbit"></span></div>
+        <div class="hero-moon" role="img" aria-label="今日月相">
+          <span class="moon-halo"></span>
+          <span class="moon-disc">
+            <svg class="moon-illumination" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+              <defs>
+                <radialGradient id="moon-surface-light" cx="34%" cy="27%" r="82%">
+                  <stop offset="0" stop-color="#fff9e9"/>
+                  <stop offset=".34" stop-color="#eee2c9"/>
+                  <stop offset=".68" stop-color="#c9c0b5"/>
+                  <stop offset="1" stop-color="#8c8b9b"/>
+                </radialGradient>
+                <clipPath id="moon-lit-clip">
+                  <path class="moon-lit-clip-path" d="M 50 0 A 50 50 0 0 1 50 100 A 0 50 0 0 0 50 0 Z"/>
+                </clipPath>
+              </defs>
+              <path class="moon-illumination-path" d="M 50 0 A 50 50 0 0 1 50 100 A 0 50 0 0 0 50 0 Z" fill="url(#moon-surface-light)"/>
+              <g class="moon-surface-detail" clip-path="url(#moon-lit-clip)" aria-hidden="true">
+                <circle class="moon-crater crater-one" cx="25" cy="54" r="7.5"/>
+                <circle class="moon-crater crater-two" cx="70" cy="33" r="4.5"/>
+                <circle class="moon-crater crater-three" cx="60" cy="76" r="8"/>
+                <circle class="moon-crater crater-four" cx="42" cy="24" r="2.8"/>
+                <circle class="moon-crater crater-five" cx="78" cy="54" r="2.4"/>
+                <path class="moon-mare" d="M18 42c5-6 12-8 18-4 4 3 4 8 0 11-5 4-13 3-18-1zM45 48c7-5 16-5 21 0 3 4 1 9-4 11-8 3-16-2-17-11zM31 83c4-4 10-5 14-2 3 3 1 7-3 8-5 2-10-1-11-6z"/>
+              </g>
+              <path class="moon-rim-path" d="M 50 0 A 50 50 0 0 1 50 100 A 0 50 0 0 0 50 0 Z"/>
+            </svg>
+          </span>
+          <span class="moon-star star-a">✧</span>
+          <span class="moon-star star-b">✦</span>
+          <span class="moon-orbit"></span>
+          <span class="moon-phase-caption">
+            <strong id="moon-phase-name">月相计算中</strong>
+            <span id="moon-illumination">照明率 —</span>
+            <small id="moon-phase-date">本地日期</small>
+          </span>
+        </div>
         <div class="hero-foot"><span>XVII · THE STAR</span><span>GUIDANCE THROUGH THE UNKNOWN</span></div>
       </div>
       <div class="section-heading"><div><span class="eyebrow">TODAY'S READING</span><h2>今日观星记录</h2><p>今日已留下的牌面与解读</p></div><span class="section-ornament">✧　☾　✧</span></div>

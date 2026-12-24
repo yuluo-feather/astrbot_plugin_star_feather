@@ -6,6 +6,7 @@ import {
   onConnectionChange,
 } from "./feathers/api.js";
 import { init as initBackground, start as startBackground } from "./feathers/background/index.js";
+import { calculateMoonPhase } from "./feathers/moon-phase.mjs";
 import { trap } from "./feathers/focus.js";
 import {
   thumbURL, ensureCardBack, getCardBackURL, loadThumb, makeThumb,
@@ -88,6 +89,43 @@ function delayedPlaceholder(box, build, isCurrent = () => true, ms = 150) {
     if (isCurrent()) box.replaceChildren(build());
   }, ms);
   return () => clearTimeout(timer);
+}
+
+// ---- 今日月相：按太阳与月球视黄经差计算，按访问者本地日期展示 ----
+let moonMidnightTimer = 0;
+
+function renderMoonPhase() {
+  const moon = document.querySelector(".hero-moon");
+  const paths = document.querySelectorAll(
+    ".moon-illumination-path, .moon-lit-clip-path, .moon-rim-path",
+  );
+  const phaseName = $("moon-phase-name");
+  const illumination = $("moon-illumination");
+  const dateLabel = $("moon-phase-date");
+  if (!moon || !paths.length || !phaseName || !illumination || !dateLabel) return;
+
+  const now = new Date();
+  const phase = calculateMoonPhase(now);
+  const percent = phase.illuminationPercent;
+  for (const path of paths) path.setAttribute("d", phase.path);
+  moon.style.setProperty("--moon-glow", `${(18 + phase.illumination * 42).toFixed(2)}px`);
+  moon.style.setProperty("--moon-aura-opacity", (0.34 + phase.illumination * 0.54).toFixed(2));
+  moon.dataset.phase = phase.key;
+  moon.dataset.waxing = String(phase.waxing);
+  moon.setAttribute(
+    "aria-label",
+    `今日月相：${phase.name}，月面照明约 ${percent.toFixed(1)}%`,
+  );
+  moon.title = "按本地当前时间计算；月相由日月视黄经差判定，照明率为几何估算；月面方向采用北半球视角。";
+  phaseName.textContent = phase.name;
+  illumination.textContent = `照明约 ${percent.toFixed(1)}%`;
+  dateLabel.textContent = `本地日期 · ${new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric", month: "long", day: "numeric",
+  }).format(now)}`;
+
+  window.clearTimeout(moonMidnightTimer);
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 3);
+  moonMidnightTimer = window.setTimeout(renderMoonPhase, Math.max(1000, nextMidnight - now));
 }
 
 // ---- 概览 ----
@@ -1661,6 +1699,10 @@ async function retryConnection() {
 async function boot() {
   $("version").textContent = "";
   initGrimoireIntro();
+  renderMoonPhase();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) renderMoonPhase();
+  });
   renderFreshness();
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   initBackground();
