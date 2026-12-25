@@ -135,7 +135,7 @@ def main():
                   book_geometry["leafOrigin"].startswith("0px")
                   and book_geometry["coverOrigin"].startswith("0px")
                   and book_geometry["leftSideLeafOrigin"].split(" ")[0] not in ("0px", "0%")
-                  and book_geometry["leafSides"] == ["right"] * 7,
+                  and book_geometry["leafSides"] == ["right"] * 9,
                   str(book_geometry))
             check("intro.leaves_share_spine", book_geometry["leafStartsAtSpine"] <= 2, str(book_geometry))
             check("intro.leaves_match_page_width", book_geometry["leafPageWidthDelta"] <= 2, str(book_geometry))
@@ -143,10 +143,10 @@ def main():
             check("intro.base_right_page", book_geometry["spreadPages"] == 1, str(book_geometry))
             check("intro.base_right_page_below_leaves", book_geometry["hasBaseRightPage"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
             check("intro.cards_restored_to_original_positions", abs(book_geometry["leftCardPosition"] / book_geometry["stageWidth"] - .09) < .02 and abs(book_geometry["rightCardPosition"] / book_geometry["stageWidth"] - .08) < .02 and abs(book_geometry["crystalPosition"] / book_geometry["stageWidth"] - .17) < .02, str(book_geometry))
-            check("intro.seven_real_leaves", book_geometry["leaves"] == 7, str(book_geometry))
+            check("intro.nine_real_leaves", book_geometry["leaves"] == 9, str(book_geometry))
             check("intro.every_leaf_face_has_unique_text",
-                  len(book_geometry["leafPageTexts"]) == 14
-                  and len(set(book_geometry["leafPageTexts"])) == 14
+                  len(book_geometry["leafPageTexts"]) == 18
+                  and len(set(book_geometry["leafPageTexts"])) == 18
                   and all(book_geometry["leafPageTexts"]),
                   str(book_geometry["leafPageTexts"]))
             check("intro.backfaces_visible", book_geometry["leafBackface"] == "visible"
@@ -211,8 +211,8 @@ def main():
             leaf_delays = [item.get("delay", 0) for item in leaf_anims]
             leaf_duration = leaf_anims[0]["duration"] if leaf_anims else 0
             leaves_ok = (
-                len(leaf_anims) == 7
-                and [item["index"] for item in leaf_anims] == list(range(7))
+                len(leaf_anims) == 9
+                and [item["index"] for item in leaf_anims] == list(range(9))
                 and all(values and min(values) <= -179 for values in leaf_rotations)
                 and all(leaf_delays[i] > leaf_delays[i - 1] for i in range(1, len(leaf_delays)))
                 and all(leaf_delays[i] < leaf_delays[i - 1] + leaf_duration
@@ -224,25 +224,25 @@ def main():
                   and cover_anim["duration"] == 980
                   and bool(cover_rotations) and min(cover_rotations) <= -170,
                   str({"motion": motion_state["cover"], "anim": cover_anim}))
-            check("intro.pages_fan_in_overlap", len(motion_state["leaves"]) == 7
+            check("intro.pages_fan_in_overlap", len(motion_state["leaves"]) == 9
                   and all(value != "none" for value in motion_state["leaves"])
                   and leaves_ok, str(leaf_anims))
             check("intro.turned_pages_above_cover",
                   int(motion_state["coverZIndex"]) < int(motion_state["pagesZIndex"])
-                  and motion_state["leafGlazes"] == 14, str(motion_state))
+                  and motion_state["leafGlazes"] == 18, str(motion_state))
             check("intro.spine_recedes_after_opening",
                   float(motion_state["spineOpacity"]) < 0.02
                   and motion_state["spineZIndex"] < motion_state["pagesZIndex"],
                   str(motion_state))
             check("intro.dynamic_thickness_follows_pages",
-                  abs(motion_state["turned"] - 7) < 0.05
+                  abs(motion_state["turned"] - 9) < 0.05
                   and motion_state["leftStackOpacity"] > 0.9
                   and motion_state["rightStackOpacity"] < 0.6,
                   str(motion_state))
             check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["rightPageOpacity"]) > 0.9, str(motion_state))
             landed = motion_state["leafLandedZ"]
             check("intro.landed_pages_stack_in_order",
-                  len(landed) == 7 and all(landed[i] > landed[i - 1] for i in range(1, 7)),
+                  len(landed) == 9 and all(landed[i] > landed[i - 1] for i in range(1, 9)),
                   str(landed))
             animation.close()
 

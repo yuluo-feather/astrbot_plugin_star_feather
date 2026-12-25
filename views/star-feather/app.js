@@ -1452,7 +1452,7 @@ function closeGrimoireIntro({ skip = false } = {}) {
         easing: "cubic-bezier(.34,.1,.3,1)",
       });
     }
-    // 动态厚度：按翻页进度把 0→7 张已翻页数写进 --turned，驱动左右页茬与阴影变化
+    // 动态厚度：按翻页进度把 0→9 张已翻页数写进 --turned，驱动左右页茬与阴影变化
     const cascadeStart = performance.now();
     const cascadeDuration = LEAF_DURATION + (leaves.length - 1) * LEAF_STAGGER;
     const tickThickness = (now) => {

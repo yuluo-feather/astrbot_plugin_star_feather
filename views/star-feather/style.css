@@ -2085,13 +2085,15 @@ body.intro-active { overflow: hidden; }
 .leaf-glaze { position:absolute; inset:0; pointer-events:none; opacity:0; }
 .leaf-front .leaf-glaze { background:linear-gradient(90deg,rgba(255,247,230,.5),rgba(255,244,222,.08) 26%,rgba(96,68,34,.2) 68%,rgba(52,33,14,.52)); }
 .leaf-back .leaf-glaze { background:linear-gradient(270deg,rgba(255,247,230,.46),rgba(255,244,222,.08) 24%,rgba(96,68,34,.22) 66%,rgba(46,28,10,.54)); }
-.book-leaf:nth-of-type(2) { z-index:7; }
-.book-leaf:nth-of-type(3) { z-index:6; }
-.book-leaf:nth-of-type(4) { z-index:5; }
-.book-leaf:nth-of-type(5) { z-index:4; }
-.book-leaf:nth-of-type(6) { z-index:3; }
-.book-leaf:nth-of-type(7) { z-index:2; }
-.book-leaf:nth-of-type(8) { z-index:1; }
+.book-leaf:nth-of-type(2) { z-index:9; }
+.book-leaf:nth-of-type(3) { z-index:8; }
+.book-leaf:nth-of-type(4) { z-index:7; }
+.book-leaf:nth-of-type(5) { z-index:6; }
+.book-leaf:nth-of-type(6) { z-index:5; }
+.book-leaf:nth-of-type(7) { z-index:4; }
+.book-leaf:nth-of-type(8) { z-index:3; }
+.book-leaf:nth-of-type(9) { z-index:2; }
+.book-leaf:nth-of-type(10) { z-index:1; }
 /* Closed cover occupies only the right half; its hinge is the central book spine. */
 .book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; }
 .book-cover-front,.book-cover-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; overflow:hidden; border:1px solid rgba(224,197,143,.78); border-radius:4px 13px 13px 4px; backface-visibility:hidden; }
@@ -3599,16 +3601,16 @@ option { color: #e9e1d2; background: #111a30; }
     inset -14px 0 18px -10px rgba(84,60,34,.30),
     inset -2px 0 3px rgba(56,38,18,.20);
 }
-/* 动态厚度：--turned 由 JS 按翻页进度 0→7 写入，左右页茬与阴影随页数变化 */
+/* 动态厚度：--turned 由 JS 按翻页进度 0→9 写入，左右页茬与阴影随页数变化 */
 .intro-book { --turned: 0; }
 .book-pages::after {
   content:""; position:absolute; left:-.6%; top:1.1%; bottom:1.1%; width:1.2%;
   border-radius:2px 0 0 2px; pointer-events:none;
   background: repeating-linear-gradient(0deg,#b3a486 0 1px,#e9dfc9 1px 2.6px);
   box-shadow: -4px 3px 8px rgba(0,0,0,.28), inset 1px 0 3px rgba(103,78,46,.2);
-  opacity: calc(var(--turned, 0) / 7);
+  opacity: calc(var(--turned, 0) / 9);
 }
-.book-pages::before { opacity: calc(1 - var(--turned, 0) / 7 * .58); }
+.book-pages::before { opacity: calc(1 - var(--turned, 0) / 9 * .58); }
 /* 摊开后左半边的封底衬板（只在打开后显现，闭合时隐藏） */
 .book-back::after {
   content:""; position:absolute; top:.2%; bottom:.2%; right:99.6%; width:101%;
