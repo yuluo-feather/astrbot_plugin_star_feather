@@ -2048,7 +2048,7 @@ body.intro-active { overflow: hidden; }
 .book-spread { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; overflow:visible; transform:translateZ(0); transform-style:preserve-3d; border-radius:4px 9px 9px 4px; background:transparent; box-shadow:none; }
 .spread-page { position:relative; min-width:0; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; overflow:hidden; color:#716044; background:linear-gradient(100deg,#d7c9aa,#f1e7d2 16%,#e9dec8); }
 .spread-page-left { opacity:0; border-right:1px solid rgba(107,84,53,.2); box-shadow:inset -8px 0 13px rgba(93,71,46,.10); }
-.spread-page-right { background:linear-gradient(90deg,#e0d3b8,#f0e5cf 14%,#e7dac1); box-shadow:inset 8px 0 13px rgba(93,71,46,.08); }
+.spread-page-right { grid-column:2; background:linear-gradient(90deg,#e0d3b8,#f0e5cf 14%,#e7dac1); box-shadow:inset 8px 0 13px rgba(93,71,46,.08); }
 .spread-rule { position:absolute; inset:9px; border:1px solid rgba(135,105,66,.28); }
 .spread-moon,.spread-star { color:#a48b5f; font:34px Georgia,serif; text-shadow:0 2px 7px rgba(129,101,60,.18); }
 .spread-page strong { color:#766143; font:500 11px Georgia,"Songti SC",serif; letter-spacing:.24em; }
@@ -2142,8 +2142,6 @@ body.intro-active { overflow: hidden; }
 @keyframes book-page-glint { 0%{opacity:0;transform:translateX(-2%)} 32%{opacity:.9} 100%{opacity:0;transform:translateX(1%)} }
 .grimoire-intro.is-opening .intro-book-wrap { animation:none; }
 .grimoire-intro.is-opening .book-spread { box-shadow:inset 0 0 28px rgba(91,72,45,.2); }
-/* 纸页翻完前隐藏底层摊开页，避免静态右页「聆听内在」先盖住每张翻页的正面文案 */
-.grimoire-intro.is-turning .spread-page { opacity: 0 !important; }
 .intro-open:focus-visible, .intro-skip:focus-visible { outline:2px solid #e6c47a; outline-offset:5px; }
 
 .tab { position:relative; overflow:hidden; }

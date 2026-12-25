@@ -1362,7 +1362,6 @@ function markIntroSeen() {
 
 function finishGrimoireIntro(intro) {
   if (intro.classList.contains("is-closed")) return;
-  intro.classList.remove("is-turning");
   markIntroSeen();
   intro.classList.add("is-closed");
   if (intro.open && typeof intro.close === "function") intro.close();
@@ -1411,7 +1410,6 @@ function closeGrimoireIntro({ skip = false } = {}) {
 
   const play = async () => {
     ensureLeafGlaze(intro);
-    intro.classList.add("is-turning");
     // 第一幕：只掀封面。合上时左侧完全透明，不提前露出摊开的内页。
     const bookShift = book.animate([
       { transform: "rotateX(0deg) translateZ(0)" },
@@ -1434,22 +1432,9 @@ function closeGrimoireIntro({ skip = false } = {}) {
       { transform: "translateZ(3px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
     ], { duration: 980, easing: "cubic-bezier(.22,.72,.16,1)", fill: "forwards" }).finished;
 
-    // 封面降到页芯之下，书脊随之沉入书芯，摊开的内页与翻过去的纸页才不会被合页内侧挡住。
+    // 封面降到页芯之下，书脊随之沉入书芯；底层右页（聆听内在）始终压在所有纸页下面。
     cover.style.zIndex = "0";
     if (spine) spine.style.zIndex = "0";
-    const leftPage = intro.querySelector(".spread-page-left");
-    const spread = intro.querySelector(".book-spread");
-    if (spread) {
-      spread.animate([
-        { transform: "translateZ(0)" },
-        { transform: "translateZ(5px)" },
-      ], { duration: 360, easing: "ease-out", fill: "forwards" });
-    }
-    if (leftPage) {
-      await leftPage.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 260, easing: "ease-out", fill: "forwards",
-      }).finished;
-    }
 
     // 第二幕：七张双面纸页错峰连翻——后一张在前一张还悬空时起势，形成扇动感。
     const leaves = [...intro.querySelectorAll(".book-leaf")];
@@ -1470,13 +1455,10 @@ function closeGrimoireIntro({ skip = false } = {}) {
     // 动态厚度：按翻页进度把 0→7 张已翻页数写进 --turned，驱动左右页茬与阴影变化
     const cascadeStart = performance.now();
     const cascadeDuration = LEAF_DURATION + (leaves.length - 1) * LEAF_STAGGER;
-    // 最后一张纸页起翻时露出底层静态右页，落页自然衔接到「聆听内在」；之前保持隐藏，避免盖住翻页正面
-    const revealStaticAt = ((leaves.length - 1) * LEAF_STAGGER) / cascadeDuration;
     const tickThickness = (now) => {
       if (!intro.open) return;
       const progress = Math.min(1, Math.max(0, (now - cascadeStart) / cascadeDuration));
       book.style.setProperty("--turned", (progress * leaves.length).toFixed(2));
-      if (progress >= revealStaticAt) intro.classList.remove("is-turning");
       if (progress < 1) requestAnimationFrame(tickThickness);
     };
     requestAnimationFrame(tickThickness);
@@ -1510,7 +1492,6 @@ function closeGrimoireIntro({ skip = false } = {}) {
     });
     await Promise.all(leafTurns);
     book.style.setProperty("--turned", String(leaves.length));
-    intro.classList.remove("is-turning");
     await bookShift.finished;
 
     intro.dataset.opened = "true";

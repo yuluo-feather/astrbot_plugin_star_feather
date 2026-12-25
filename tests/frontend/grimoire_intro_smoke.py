@@ -102,7 +102,7 @@ def main():
                 coverPageWidthDelta: Math.abs(c.width - p.width / 2),
                 leafStartsAtSpine: Math.abs(l.left - (p.left + p.width / 2)),
                 leafPageWidthDelta: Math.abs(l.width - p.width / 2),
-                leftPageHiddenBeforeOpen: getComputedStyle(pages.querySelector('.spread-page-left')).opacity === '0',
+                hasBaseRightPage: Boolean(pages.querySelector('.spread-page-right')),
                 leaves: book.querySelectorAll('.book-leaf').length,
                 leafPageTexts: [...book.querySelectorAll('.book-leaf .leaf-front, .book-leaf .leaf-back')]
                   .map(el => el.textContent.replace(/\s+/g, ' ').trim()),
@@ -140,8 +140,8 @@ def main():
             check("intro.leaves_share_spine", book_geometry["leafStartsAtSpine"] <= 2, str(book_geometry))
             check("intro.leaves_match_page_width", book_geometry["leafPageWidthDelta"] <= 2, str(book_geometry))
             check("intro.inner_cover_and_spread_exist", book_geometry["hasInnerCover"] and book_geometry["hasOpenSpread"], str(book_geometry))
-            check("intro.two_page_spread", book_geometry["spreadPages"] == 2, str(book_geometry))
-            check("intro.left_page_hidden_until_open", book_geometry["leftPageHiddenBeforeOpen"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
+            check("intro.base_right_page", book_geometry["spreadPages"] == 1, str(book_geometry))
+            check("intro.base_right_page_below_leaves", book_geometry["hasBaseRightPage"] and book_geometry["spreadBackground"] in ("rgba(0, 0, 0, 0)", "transparent"), str(book_geometry))
             check("intro.cards_restored_to_original_positions", abs(book_geometry["leftCardPosition"] / book_geometry["stageWidth"] - .09) < .02 and abs(book_geometry["rightCardPosition"] / book_geometry["stageWidth"] - .08) < .02 and abs(book_geometry["crystalPosition"] / book_geometry["stageWidth"] - .17) < .02, str(book_geometry))
             check("intro.seven_real_leaves", book_geometry["leaves"] == 7, str(book_geometry))
             check("intro.every_leaf_face_has_unique_text",
@@ -169,22 +169,14 @@ def main():
             animation.goto(base + "/", wait_until="load")
             animation.click("#intro-open")
             animation.wait_for_timeout(500)
-            turning_hidden = animation.evaluate("""() => {
-              const intro = document.querySelector('#grimoire-intro');
-              return intro.classList.contains('is-turning')
-                && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) === 0
-                && parseFloat(getComputedStyle(document.querySelector('.spread-page')).opacity) === 0;
-            }""")
-            check("intro.static_spread_hidden_while_turning", turning_hidden)
+            check("intro.base_right_page_always_visible", animation.evaluate("""() => {
+              return !document.querySelector('.spread-page-left')
+                && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) > 0.9;
+            }"""))
             animation.wait_for_function(
                 "document.querySelector('#grimoire-intro').dataset.opened === 'true'",
                 timeout=6500,
             )
-            check("intro.static_spread_visible_after_turning", animation.evaluate("""() => {
-              const intro = document.querySelector('#grimoire-intro');
-              return !intro.classList.contains('is-turning')
-                && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) > 0.9;
-            }"""))
             motion_state = animation.evaluate("""() => ({
               book: getComputedStyle(document.querySelector('.intro-book')).transform,
               cover: getComputedStyle(document.querySelector('.book-cover')).transform,
@@ -193,7 +185,7 @@ def main():
                 el => Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m43 * 100) / 100),
               innerCoverOpacity: getComputedStyle(document.querySelector('.book-cover-inner')).opacity,
               spreadTransform: getComputedStyle(document.querySelector('.book-spread')).transform,
-              leftPageOpacity: getComputedStyle(document.querySelector('.spread-page-left')).opacity,
+              rightPageOpacity: getComputedStyle(document.querySelector('.spread-page-right')).opacity,
               introStillOpen: document.querySelector('#grimoire-intro').open,
               coverZIndex: getComputedStyle(document.querySelector('.book-cover')).zIndex,
               leafGlazes: document.querySelectorAll('.book-leaf .leaf-glaze').length,
@@ -247,7 +239,7 @@ def main():
                   and motion_state["leftStackOpacity"] > 0.9
                   and motion_state["rightStackOpacity"] < 0.6,
                   str(motion_state))
-            check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["leftPageOpacity"]) > 0.9, str(motion_state))
+            check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["rightPageOpacity"]) > 0.9, str(motion_state))
             landed = motion_state["leafLandedZ"]
             check("intro.landed_pages_stack_in_order",
                   len(landed) == 7 and all(landed[i] > landed[i - 1] for i in range(1, 7)),
