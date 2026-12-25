@@ -1401,16 +1401,16 @@ function closeGrimoireIntro({ skip = false } = {}) {
     ensureLeafGlaze(intro);
     // 第一幕：只掀封面。合上时左侧完全透明，不提前露出摊开的内页。
     const bookShift = book.animate([
-      { transform: "translateX(0) rotateX(0deg)" },
-      { transform: "translateX(8%) rotateX(1.5deg)", offset: .4 },
-      { transform: "translateX(25%) rotateX(0deg)" },
-    ], { duration: 1160, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
+      { transform: "rotateX(0deg) translateZ(0)" },
+      { transform: "rotateX(3.5deg) translateZ(10px)", offset: .42 },
+      { transform: "rotateX(0deg) translateZ(0)" },
+    ], { duration: 1280, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
 
     await cover.animate([
       { transform: "translateZ(3px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
       { transform: "translateZ(3px) rotateY(-94deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .54 },
       { transform: "translateZ(3px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
-    ], { duration: 820, easing: "cubic-bezier(.26,.66,.18,1)", fill: "forwards" }).finished;
+    ], { duration: 980, easing: "cubic-bezier(.22,.72,.16,1)", fill: "forwards" }).finished;
 
     // 封面降到页芯之下，摊开的内页与翻过去的纸页才不会被合页内侧挡住。
     cover.style.zIndex = "0";
@@ -1430,8 +1430,8 @@ function closeGrimoireIntro({ skip = false } = {}) {
 
     // 第二幕：七张双面纸页错峰连翻——后一张在前一张还悬空时起势，形成扇动感。
     const leaves = [...intro.querySelectorAll(".book-leaf")];
-    const LEAF_DURATION = 560;
-    const LEAF_STAGGER = 120;
+    const LEAF_DURATION = 640;
+    const LEAF_STAGGER = 148;
     const shadow = intro.querySelector(".flip-shadow i");
     if (shadow) {
       shadow.animate([
@@ -1466,8 +1466,8 @@ function closeGrimoireIntro({ skip = false } = {}) {
       }
       return leaf.animate([
         { transform: `translateZ(${depth}px) rotateY(0deg)` },
-        { transform: `translateZ(${depth + 24}px) rotateY(-64deg)`, offset: .42 },
-        { transform: `translateZ(${depth + 16}px) rotateY(-136deg)`, offset: .78 },
+        { transform: `translateZ(${depth + 30}px) rotateY(-58deg)`, offset: .38 },
+        { transform: `translateZ(${depth + 22}px) rotateY(-132deg)`, offset: .76 },
         { transform: `translateZ(${depth + 8}px) rotateY(-180deg)` },
       ], timing).finished;
     });

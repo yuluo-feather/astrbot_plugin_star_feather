@@ -3350,3 +3350,175 @@ option { color: #e9e1d2; background: #111a30; }
 @media (prefers-reduced-motion: reduce) {
   .pick-card[role="button"] { transition: none; }
 }
+
+/* ── 书本几何与序幕镜头重构：单页 1:φ，展开总宽 2:φ ── */
+.grimoire-intro {
+  --book-gold: rgba(220, 194, 143, .72);
+  --book-paper: #eadfc9;
+  --book-page-ratio: 0.61803398875;
+  --book-spread-ratio: 1.2360679775;
+}
+.intro-stage {
+  width: min(920px, 96vw);
+  height: min(590px, 66vh);
+  min-height: 330px;
+  margin-top: 38px;
+  perspective: 1800px;
+}
+.intro-book-wrap {
+  left: 50%;
+  top: 53%;
+  width: min(58vw, 56vh, 520px);
+  height: auto;
+  aspect-ratio: 1.2360679775;
+  transform: translate(-75%, -50%);
+  perspective: 1900px;
+  animation: book-float-centered 6.8s ease-in-out infinite;
+}
+@keyframes book-float-centered {
+  0%, 100% { transform: translate(-75%, -50%) translateY(1px) rotate(-.22deg); }
+  50% { transform: translate(-75%, -50%) translateY(-7px) rotate(.22deg); }
+}
+.intro-book {
+  inset: 0;
+  transform-origin: 50% 52%;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 34px 34px rgba(0,0,0,.48));
+  animation: book-arrive 1.15s cubic-bezier(.16,.78,.22,1) both;
+}
+@keyframes book-arrive {
+  from { opacity: 0; transform: translateY(28px) rotateX(13deg) scale(.86); }
+  to { opacity: 1; transform: translateY(0) rotateX(0) scale(1); }
+}
+.book-back {
+  left: 50%; right: 0; top: 2.2%; bottom: 1.2%;
+  border-radius: 3px 12px 12px 3px;
+  transform: translateZ(-16px);
+  box-shadow: 0 12px 22px rgba(0,0,0,.34), inset 0 0 28px rgba(0,0,0,.48);
+}
+.book-pages {
+  inset: 2.4% 1.2% 2.4% 0;
+  border-radius: 3px 9px 9px 3px;
+}
+.book-pages::before {
+  left: 50%; right: .4%; top: .7%; bottom: .7%;
+  border-radius: 0 8px 8px 0;
+  background: repeating-linear-gradient(0deg, #b9aa8b 0 1px, #eee3ce 1px 2.6px);
+  box-shadow: 7px 4px 10px rgba(0,0,0,.34), inset -3px 0 5px rgba(103,78,46,.16);
+}
+.book-spread {
+  inset: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  width: 100%; height: 100%;
+  border-radius: 3px 9px 9px 3px;
+}
+.spread-page {
+  width: 100%; height: 100%; min-width: 0; min-height: 0;
+  box-sizing: border-box;
+  aspect-ratio: .61803398875;
+  border-block: 1px solid rgba(120,94,59,.18);
+}
+.spread-page-left {
+  opacity: 0;
+  border-left: 1px solid rgba(120,94,59,.18);
+  border-right: 1px solid rgba(107,84,53,.24);
+  background: linear-gradient(270deg, #d9cbb0 0%, #f1e7d4 13%, #e9dec9 100%);
+  box-shadow: inset -13px 0 18px rgba(93,71,46,.12), inset 5px 0 8px rgba(255,255,255,.2);
+}
+.spread-page-right {
+  border-right: 1px solid rgba(120,94,59,.18);
+  background: linear-gradient(90deg, #d9cbb0 0%, #f1e7d4 13%, #e9dec9 100%);
+  box-shadow: inset 13px 0 18px rgba(93,71,46,.12), inset -5px 0 8px rgba(255,255,255,.18);
+}
+.spread-page::after {
+  content: ""; position: absolute; inset: 4.2%; pointer-events: none;
+  border: 1px solid rgba(145,116,73,.13);
+  box-shadow: inset 0 0 22px rgba(133,103,61,.045);
+}
+.spread-rule { inset: 5.5%; }
+.book-leaf {
+  left: 50%; top: 0; width: 50%; height: 100%;
+  transform-origin: 0% 50%;
+  backface-visibility: visible;
+}
+.leaf-front, .leaf-back { box-sizing: border-box; }
+.book-cover {
+  left: 50%; top: 0; width: 50%; height: 100%;
+  transform-origin: 0% 50%;
+  backface-visibility: visible;
+}
+.book-cover-front, .book-cover-inner { box-sizing: border-box; }
+.book-spine {
+  left: calc(50% - 6px); width: 12px;
+  background: linear-gradient(90deg, #090e1c 0%, #76634e 42%, #30283a 68%, #0c1222 100%);
+  box-shadow: inset 1px 0 rgba(255,255,255,.12), inset -1px 0 rgba(230,203,151,.3), 0 0 12px rgba(0,0,0,.34);
+}
+.intro-book-wrap::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 52%;
+  width: 112%; height: 118%; transform: translate(-50%,-50%);
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse, rgba(205,177,128,.14), rgba(120,132,178,.06) 42%, transparent 70%);
+  filter: blur(22px);
+}
+.grimoire-intro.is-opening .intro-book-wrap {
+  animation: book-camera-push 1.35s cubic-bezier(.2,.72,.18,1) both;
+}
+@keyframes book-camera-push {
+  0% { transform: translate(-75%,-50%) scale(1); }
+  55% { transform: translate(-58%,-50%) scale(1.055); }
+  100% { transform: translate(-50%,-50%) scale(1.035); }
+}
+.grimoire-intro.is-opening .intro-book { animation: book-opening-breath 1.2s ease-out both; }
+@keyframes book-opening-breath {
+  0% { transform: rotateX(0) translateZ(0); }
+  45% { transform: rotateX(4deg) translateZ(9px); }
+  100% { transform: rotateX(0) translateZ(0); }
+}
+.grimoire-intro.is-opening .book-cover-front { box-shadow: inset 0 0 0 5px rgba(210,183,130,.08), inset 0 0 38px rgba(0,0,0,.5), inset 7px 0 12px rgba(0,0,0,.32); }
+.grimoire-intro.is-opening .intro-copy { animation: intro-copy-recede .9s ease-in both; }
+@keyframes intro-copy-recede { to { opacity: 0; transform: translateY(-18px); filter: blur(5px); } }
+.grimoire-intro.is-opening .intro-orbit { animation: orbit-release 1.2s ease-out both; }
+@keyframes orbit-release { to { opacity: 0; transform: translate(-50%,-50%) rotate(18deg) scale(1.22); } }
+@media (max-width: 680px) {
+  .intro-stage { width: 100vw; height: 48vh; min-height: 260px; margin-top: 22px; }
+  .intro-book-wrap { width: min(88vw, 46vh); top: 53%; transform: translate(-75%, -50%); }
+  .intro-actions { bottom: max(5vh, 34px); }
+  .intro-copy { top: 5.5vh; }
+  .spread-page { gap: 5px; }
+  .spread-rule { inset: 4%; }
+  .spread-page strong { font-size: clamp(8px, 2vw, 11px); }
+}
+@media (max-width: 390px) {
+  .intro-book-wrap { width: min(90vw, 42vh); transform: translate(-75%, -50%); }
+  .intro-stage { min-height: 230px; }
+  .intro-card { opacity: .72; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-book-wrap, .intro-book { animation: none !important; }
+  .grimoire-intro.is-opening .intro-copy { animation: none !important; }
+}
+/* The paper block itself must retain the same golden geometry as the cover. */
+.book-pages { inset: 0; }
+/* The larger folio is still legible: typography scales with the new golden page. */
+.leaf-front, .leaf-back { gap: 10px; padding: 26px 20px; }
+.leaf-front i, .leaf-back i { font-size: 28px; }
+.leaf-front b, .leaf-back b { font-size: 15px; }
+.leaf-front small, .leaf-back small { font-size: 7px; }
+.leaf-front em, .leaf-back em { font-size: 19px; }
+.leaf-kicker { font-size: 7px; }
+.leaf-verse { font-size: 12px; }
+.leaf-quote { font-size: 13px; }
+.page-quote > i { font-size: 32px; }
+.leaf-moons { gap: 12px; margin: 6px 0 4px; }
+.leaf-moons span { gap: 5px; font-size: 7px; }
+.leaf-front .leaf-moons i, .leaf-back .leaf-moons i { font-size: 20px; }
+.leaf-list { gap: 5px; margin-top: 4px; }
+.leaf-list span { min-width: 74%; gap: 6px; padding-bottom: 4px; }
+.leaf-front .leaf-list em, .leaf-back .leaf-list em { font-size: 8px; }
+.leaf-front .leaf-list small, .leaf-back .leaf-list small { font-size: 6px; }
+.leaf-steps { gap: 7px; margin-top: 4px; }
+.leaf-steps span { gap: 8px; font-size: 9px; }
+.leaf-steps strong { font-size: 7px; }
+.spread-page strong { font-size: 14px; }
+.spread-page small { font-size: 7px; }

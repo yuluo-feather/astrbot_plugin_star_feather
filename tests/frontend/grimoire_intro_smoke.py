@@ -79,7 +79,11 @@ def main():
               const leaf = book.querySelector('.book-leaf');
               const rect = (node) => node.getBoundingClientRect();
               const b = rect(book), p = rect(pages), c = rect(cover), l = rect(leaf);
+              const wrap = book.closest('.intro-book-wrap');
+              const page = pages.querySelector('.spread-page');
               return {
+                bookWrapRatio: wrap.offsetWidth / wrap.offsetHeight,
+                spreadPageRatio: page.offsetWidth / page.offsetHeight,
                 coverSpineOffset: Math.abs(c.left - (b.left + b.width / 2)),
                 coverPageWidthDelta: Math.abs(c.width - p.width / 2),
                 leafStartsAtSpine: Math.abs(l.left - (p.left + p.width / 2)),
@@ -102,6 +106,10 @@ def main():
             }""")
             check("intro.cover_hinges_at_spine", book_geometry["coverSpineOffset"] <= 8, str(book_geometry))
             check("intro.cover_matches_right_page", book_geometry["coverPageWidthDelta"] <= 12, str(book_geometry))
+            check("intro.golden_ratio_geometry",
+                  abs(book_geometry["bookWrapRatio"] - 1.2360679775) < 0.02
+                  and abs(book_geometry["spreadPageRatio"] - 0.61803398875) < 0.02,
+                  str(book_geometry))
             check("intro.leaves_share_spine", book_geometry["leafStartsAtSpine"] <= 2, str(book_geometry))
             check("intro.leaves_match_page_width", book_geometry["leafPageWidthDelta"] <= 2, str(book_geometry))
             check("intro.inner_cover_and_spread_exist", book_geometry["hasInnerCover"] and book_geometry["hasOpenSpread"], str(book_geometry))
@@ -174,7 +182,7 @@ def main():
             check("intro.opening_centers_two_page_spread", motion_state["book"] != "none", str(motion_state))
             check("intro.cover_opens_on_hinge", motion_state["cover"] != "none"
                   and cover_anim is not None
-                  and cover_anim["duration"] == 820
+                  and cover_anim["duration"] == 980
                   and bool(cover_rotations) and min(cover_rotations) <= -170,
                   str({"motion": motion_state["cover"], "anim": cover_anim}))
             check("intro.pages_fan_in_overlap", len(motion_state["leaves"]) == 7
