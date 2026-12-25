@@ -168,10 +168,23 @@ def main():
             animation.add_init_script(INTRO_RECORDER)
             animation.goto(base + "/", wait_until="load")
             animation.click("#intro-open")
+            animation.wait_for_timeout(500)
+            turning_hidden = animation.evaluate("""() => {
+              const intro = document.querySelector('#grimoire-intro');
+              return intro.classList.contains('is-turning')
+                && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) === 0
+                && parseFloat(getComputedStyle(document.querySelector('.spread-page')).opacity) === 0;
+            }""")
+            check("intro.static_spread_hidden_while_turning", turning_hidden)
             animation.wait_for_function(
                 "document.querySelector('#grimoire-intro').dataset.opened === 'true'",
                 timeout=6500,
             )
+            check("intro.static_spread_visible_after_turning", animation.evaluate("""() => {
+              const intro = document.querySelector('#grimoire-intro');
+              return !intro.classList.contains('is-turning')
+                && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) > 0.9;
+            }"""))
             motion_state = animation.evaluate("""() => ({
               book: getComputedStyle(document.querySelector('.intro-book')).transform,
               cover: getComputedStyle(document.querySelector('.book-cover')).transform,

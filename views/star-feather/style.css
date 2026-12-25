@@ -2142,6 +2142,8 @@ body.intro-active { overflow: hidden; }
 @keyframes book-page-glint { 0%{opacity:0;transform:translateX(-2%)} 32%{opacity:.9} 100%{opacity:0;transform:translateX(1%)} }
 .grimoire-intro.is-opening .intro-book-wrap { animation:none; }
 .grimoire-intro.is-opening .book-spread { box-shadow:inset 0 0 28px rgba(91,72,45,.2); }
+/* 纸页翻完前隐藏底层摊开页，避免静态右页「聆听内在」先盖住每张翻页的正面文案 */
+.grimoire-intro.is-turning .spread-page { opacity: 0 !important; }
 .intro-open:focus-visible, .intro-skip:focus-visible { outline:2px solid #e6c47a; outline-offset:5px; }
 
 .tab { position:relative; overflow:hidden; }

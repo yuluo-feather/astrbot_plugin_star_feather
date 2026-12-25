@@ -1362,6 +1362,7 @@ function markIntroSeen() {
 
 function finishGrimoireIntro(intro) {
   if (intro.classList.contains("is-closed")) return;
+  intro.classList.remove("is-turning");
   markIntroSeen();
   intro.classList.add("is-closed");
   if (intro.open && typeof intro.close === "function") intro.close();
@@ -1410,6 +1411,7 @@ function closeGrimoireIntro({ skip = false } = {}) {
 
   const play = async () => {
     ensureLeafGlaze(intro);
+    intro.classList.add("is-turning");
     // 第一幕：只掀封面。合上时左侧完全透明，不提前露出摊开的内页。
     const bookShift = book.animate([
       { transform: "rotateX(0deg) translateZ(0)" },
@@ -1468,10 +1470,13 @@ function closeGrimoireIntro({ skip = false } = {}) {
     // 动态厚度：按翻页进度把 0→7 张已翻页数写进 --turned，驱动左右页茬与阴影变化
     const cascadeStart = performance.now();
     const cascadeDuration = LEAF_DURATION + (leaves.length - 1) * LEAF_STAGGER;
+    // 最后一张纸页起翻时露出底层静态右页，落页自然衔接到「聆听内在」；之前保持隐藏，避免盖住翻页正面
+    const revealStaticAt = ((leaves.length - 1) * LEAF_STAGGER) / cascadeDuration;
     const tickThickness = (now) => {
       if (!intro.open) return;
       const progress = Math.min(1, Math.max(0, (now - cascadeStart) / cascadeDuration));
       book.style.setProperty("--turned", (progress * leaves.length).toFixed(2));
+      if (progress >= revealStaticAt) intro.classList.remove("is-turning");
       if (progress < 1) requestAnimationFrame(tickThickness);
     };
     requestAnimationFrame(tickThickness);
@@ -1505,6 +1510,7 @@ function closeGrimoireIntro({ skip = false } = {}) {
     });
     await Promise.all(leafTurns);
     book.style.setProperty("--turned", String(leaves.length));
+    intro.classList.remove("is-turning");
     await bookShift.finished;
 
     intro.dataset.opened = "true";
