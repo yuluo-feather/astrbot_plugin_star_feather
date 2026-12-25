@@ -3522,3 +3522,102 @@ option { color: #e9e1d2; background: #111a30; }
 .leaf-steps strong { font-size: 7px; }
 .spread-page strong { font-size: 14px; }
 .spread-page small { font-size: 7px; }
+
+/* ── 书脊与书芯分离 / 中央装订沟 / 内缘翻页轴 / 动态厚度 ── */
+/* 翻页轴：右半页绕内缘（左边缘）旋转，左半页绕内缘（右边缘）旋转；封面只在书页闭合时绕内缘开合 */
+.book-leaf[data-side="right"] { transform-origin: 0% 50%; }
+.book-leaf[data-side="left"] { transform-origin: 100% 50%; }
+.book-cover { transform-origin: 0% 50%; }
+/* 书脊只保留为封面闭合时的装订边：圆脊 + 端头压线，打开时由 JS 下沉淡出 */
+.book-spine {
+  left: calc(50% - 6px); width: 12px;
+  border-radius: 6px 2px 2px 6px;
+  background: linear-gradient(90deg,#070c18 0%,#2b2438 26%,#6f5d4d 52%,#3a3045 76%,#0a1020 100%);
+  box-shadow: inset 1px 0 rgba(255,255,255,.12), inset -1px 0 rgba(230,203,151,.36), 0 0 10px rgba(0,0,0,.30);
+  transform-origin: 50% 50%;
+}
+.book-spine::before, .book-spine::after {
+  content:""; position:absolute; left:10%; right:10%; height:2px; border-radius:2px;
+  background: linear-gradient(90deg,rgba(230,203,151,.04),rgba(230,203,151,.48),rgba(230,203,151,.04));
+  pointer-events:none;
+}
+.book-spine::before { top: 3.5%; }
+.book-spine::after { bottom: 3.5%; }
+/* 中央装订沟：柔和的凹槽 + 两侧纸面受光，代替贯穿页面的硬轴 */
+.book-gutter {
+  position:absolute; z-index:1; left:50%; top:-.3%; bottom:-.3%; width:2.8%;
+  transform: translateX(-50%);
+  pointer-events:none;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    rgba(255,251,240,0) 0%,
+    rgba(255,251,240,.30) 22%,
+    rgba(122,92,56,.22) 42%,
+    rgba(48,31,14,.52) 50%,
+    rgba(122,92,56,.24) 58%,
+    rgba(255,251,240,.28) 78%,
+    rgba(255,251,240,0) 100%);
+  filter: blur(.35px);
+  opacity: .86;
+}
+.book-gutter::before {
+  content:""; position:absolute; inset:0 -420%;
+  background: radial-gradient(ellipse 46% 100% at 50% 50%, rgba(76,52,26,.14), transparent 72%);
+  pointer-events:none;
+}
+/* 纸页靠装订沟一侧的弧度受光与内侧阴影 */
+.spread-page-left {
+  background:
+    linear-gradient(270deg, rgba(68,46,22,.20) 0%, rgba(255,251,240,.30) 4.4%, rgba(255,251,240,0) 17%),
+    linear-gradient(270deg, #d6c6a8 0%, #f1e7d4 11%, #e9dec9 100%);
+  box-shadow:
+    inset -18px 0 24px -10px rgba(84,60,34,.32),
+    inset -4px 0 7px rgba(56,38,18,.22),
+    inset 10px 0 18px rgba(255,250,238,.14);
+}
+.spread-page-right {
+  background:
+    linear-gradient(90deg, rgba(68,46,22,.20) 0%, rgba(255,251,240,.30) 4.4%, rgba(255,251,240,0) 17%),
+    linear-gradient(90deg, #d6c6a8 0%, #f1e7d4 11%, #e9dec9 100%);
+  box-shadow:
+    inset 18px 0 24px -10px rgba(84,60,34,.32),
+    inset 4px 0 7px rgba(56,38,18,.22),
+    inset -10px 0 18px rgba(255,250,238,.12);
+}
+.spread-page { border-block-color: rgba(120,94,59,.22); }
+/* 纸页正反两面的内缘弧度阴影，翻到左侧后接缝仍然连续 */
+.leaf-front {
+  box-shadow:
+    inset 0 0 12px rgba(112,92,61,.12),
+    inset 14px 0 18px -10px rgba(84,60,34,.30),
+    inset 2px 0 3px rgba(56,38,18,.20);
+}
+.leaf-back {
+  box-shadow:
+    inset 0 0 12px rgba(112,92,61,.12),
+    inset -14px 0 18px -10px rgba(84,60,34,.30),
+    inset -2px 0 3px rgba(56,38,18,.20);
+}
+/* 动态厚度：--turned 由 JS 按翻页进度 0→7 写入，左右页茬与阴影随页数变化 */
+.intro-book { --turned: 0; }
+.book-pages::after {
+  content:""; position:absolute; left:-.6%; top:1.1%; bottom:1.1%; width:1.2%;
+  border-radius:2px 0 0 2px; pointer-events:none;
+  background: repeating-linear-gradient(0deg,#b3a486 0 1px,#e9dfc9 1px 2.6px);
+  box-shadow: -4px 3px 8px rgba(0,0,0,.28), inset 1px 0 3px rgba(103,78,46,.2);
+  opacity: calc(var(--turned, 0) / 7);
+}
+.book-pages::before { opacity: calc(1 - var(--turned, 0) / 7 * .58); }
+/* 摊开后左半边的封底衬板（只在打开后显现，闭合时隐藏） */
+.book-back::after {
+  content:""; position:absolute; top:.2%; bottom:.2%; right:99.6%; width:101%;
+  border-radius:12px 3px 3px 12px;
+  background:linear-gradient(260deg,#342b36,#171d32 25%,#27243b);
+  border:1px solid rgba(218,194,145,.32);
+  box-shadow:inset 0 0 28px rgba(0,0,0,.5);
+  opacity:0; transition: opacity .45s ease .25s; pointer-events:none;
+}
+.grimoire-intro.is-opening .book-back::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .book-back::after { transition: none; }
+}

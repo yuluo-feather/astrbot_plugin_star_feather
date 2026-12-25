@@ -1405,6 +1405,15 @@ function closeGrimoireIntro({ skip = false } = {}) {
       { transform: "rotateX(3.5deg) translateZ(10px)", offset: .42 },
       { transform: "rotateX(0deg) translateZ(0)" },
     ], { duration: 1280, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
+    book.style.setProperty("--turned", "0");
+    const spine = intro.querySelector(".book-spine");
+    if (spine) {
+      spine.animate([
+        { transform: "translateZ(5px) scaleX(1)", opacity: 1 },
+        { transform: "translateZ(2px) scaleX(.92)", opacity: .86, offset: .42 },
+        { transform: "translateZ(-12px) scaleX(.58)", opacity: 0 },
+      ], { duration: 980, easing: "cubic-bezier(.3,.62,.2,1)", fill: "forwards" });
+    }
 
     await cover.animate([
       { transform: "translateZ(3px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
@@ -1412,8 +1421,9 @@ function closeGrimoireIntro({ skip = false } = {}) {
       { transform: "translateZ(3px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
     ], { duration: 980, easing: "cubic-bezier(.22,.72,.16,1)", fill: "forwards" }).finished;
 
-    // 封面降到页芯之下，摊开的内页与翻过去的纸页才不会被合页内侧挡住。
+    // 封面降到页芯之下，书脊随之沉入书芯，摊开的内页与翻过去的纸页才不会被合页内侧挡住。
     cover.style.zIndex = "0";
+    if (spine) spine.style.zIndex = "0";
     const leftPage = intro.querySelector(".spread-page-left");
     const spread = intro.querySelector(".book-spread");
     if (spread) {
@@ -1444,8 +1454,19 @@ function closeGrimoireIntro({ skip = false } = {}) {
         easing: "cubic-bezier(.34,.1,.3,1)",
       });
     }
+    // 动态厚度：按翻页进度把 0→7 张已翻页数写进 --turned，驱动左右页茬与阴影变化
+    const cascadeStart = performance.now();
+    const cascadeDuration = LEAF_DURATION + (leaves.length - 1) * LEAF_STAGGER;
+    const tickThickness = (now) => {
+      if (!intro.open) return;
+      const progress = Math.min(1, Math.max(0, (now - cascadeStart) / cascadeDuration));
+      book.style.setProperty("--turned", (progress * leaves.length).toFixed(2));
+      if (progress < 1) requestAnimationFrame(tickThickness);
+    };
+    requestAnimationFrame(tickThickness);
     const leafTurns = leaves.map((leaf, index) => {
-      const depth = 6 + index * 1.5;
+      const depth = 6 + index * 1.2;
+      const landing = 9 + index * 2;
       const timing = {
         duration: LEAF_DURATION,
         delay: index * LEAF_STAGGER,
@@ -1468,10 +1489,11 @@ function closeGrimoireIntro({ skip = false } = {}) {
         { transform: `translateZ(${depth}px) rotateY(0deg)` },
         { transform: `translateZ(${depth + 30}px) rotateY(-58deg)`, offset: .38 },
         { transform: `translateZ(${depth + 22}px) rotateY(-132deg)`, offset: .76 },
-        { transform: `translateZ(${depth + 8}px) rotateY(-180deg)` },
+        { transform: `translateZ(${landing}px) rotateY(-180deg)` },
       ], timing).finished;
     });
     await Promise.all(leafTurns);
+    book.style.setProperty("--turned", String(leaves.length));
     await bookShift.finished;
 
     intro.dataset.opened = "true";

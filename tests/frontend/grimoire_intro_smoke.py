@@ -81,7 +81,21 @@ def main():
               const b = rect(book), p = rect(pages), c = rect(cover), l = rect(leaf);
               const wrap = book.closest('.intro-book-wrap');
               const page = pages.querySelector('.spread-page');
+              const spine = book.querySelector('.book-spine');
+              const leafSideBefore = leaf.dataset.side;
+              leaf.dataset.side = 'left';
+              const leftSideLeafOrigin = getComputedStyle(leaf).transformOrigin;
+              leaf.dataset.side = leafSideBefore;
               return {
+                leafOrigin: getComputedStyle(leaf).transformOrigin,
+                leftSideLeafOrigin,
+                coverOrigin: getComputedStyle(cover).transformOrigin,
+                leafSides: [...book.querySelectorAll('.book-leaf')].map(n => n.dataset.side),
+                gutterPresent: Boolean(pages.querySelector('.book-gutter')),
+                spineOpacity: getComputedStyle(spine).opacity,
+                spineZIndex: Number(getComputedStyle(spine).zIndex),
+                closedLeftStackOpacity: getComputedStyle(pages, '::after').opacity,
+                closedRightStackOpacity: getComputedStyle(pages, '::before').opacity,
                 bookWrapRatio: wrap.offsetWidth / wrap.offsetHeight,
                 spreadPageRatio: page.offsetWidth / page.offsetHeight,
                 coverSpineOffset: Math.abs(c.left - (b.left + b.width / 2)),
@@ -109,6 +123,19 @@ def main():
             check("intro.golden_ratio_geometry",
                   abs(book_geometry["bookWrapRatio"] - 1.2360679775) < 0.02
                   and abs(book_geometry["spreadPageRatio"] - 0.61803398875) < 0.02,
+                  str(book_geometry))
+            check("intro.gutter_and_closed_spine",
+                  book_geometry["gutterPresent"]
+                  and abs(float(book_geometry["spineOpacity"]) - 1) < 0.05
+                  and book_geometry["spineZIndex"] > 4
+                  and float(book_geometry["closedLeftStackOpacity"]) < 0.05
+                  and float(book_geometry["closedRightStackOpacity"]) > 0.95,
+                  str(book_geometry))
+            check("intro.flip_axis_at_inner_edge",
+                  book_geometry["leafOrigin"].startswith("0px")
+                  and book_geometry["coverOrigin"].startswith("0px")
+                  and book_geometry["leftSideLeafOrigin"].split(" ")[0] not in ("0px", "0%")
+                  and book_geometry["leafSides"] == ["right"] * 7,
                   str(book_geometry))
             check("intro.leaves_share_spine", book_geometry["leafStartsAtSpine"] <= 2, str(book_geometry))
             check("intro.leaves_match_page_width", book_geometry["leafPageWidthDelta"] <= 2, str(book_geometry))
@@ -156,6 +183,12 @@ def main():
               coverZIndex: getComputedStyle(document.querySelector('.book-cover')).zIndex,
               pagesZIndex: getComputedStyle(document.querySelector('.book-pages')).zIndex,
               leafGlazes: document.querySelectorAll('.book-leaf .leaf-glaze').length,
+              spineOpacity: getComputedStyle(document.querySelector('.book-spine')).opacity,
+              spineZIndex: Number(getComputedStyle(document.querySelector('.book-spine')).zIndex),
+              pagesZIndex: Number(getComputedStyle(document.querySelector('.book-pages')).zIndex),
+              turned: parseFloat(getComputedStyle(document.querySelector('.intro-book')).getPropertyValue('--turned')) || 0,
+              leftStackOpacity: parseFloat(getComputedStyle(document.querySelector('.book-pages'), '::after').opacity),
+              rightStackOpacity: parseFloat(getComputedStyle(document.querySelector('.book-pages'), '::before').opacity),
             })""")
             intro_anims = animation.evaluate("window.__introAnims || []")
             cover_anim = next((item for item in intro_anims if item["kind"] == "cover"), None)
@@ -191,6 +224,15 @@ def main():
             check("intro.turned_pages_above_cover",
                   int(motion_state["coverZIndex"]) < int(motion_state["pagesZIndex"])
                   and motion_state["leafGlazes"] == 14, str(motion_state))
+            check("intro.spine_recedes_after_opening",
+                  float(motion_state["spineOpacity"]) < 0.02
+                  and motion_state["spineZIndex"] < motion_state["pagesZIndex"],
+                  str(motion_state))
+            check("intro.dynamic_thickness_follows_pages",
+                  abs(motion_state["turned"] - 7) < 0.05
+                  and motion_state["leftStackOpacity"] > 0.9
+                  and motion_state["rightStackOpacity"] < 0.6,
+                  str(motion_state))
             check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["leftPageOpacity"]) > 0.9, str(motion_state))
             animation.close()
 
