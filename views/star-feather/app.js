@@ -440,6 +440,52 @@ let cardDetailSeq = 0;
 let cardImageSeq = 0;
 let cardOrientationTimer = 0;
 
+// ---- 星尘点击反馈：短促、轻量，不拦截原生交互 ----
+let stardustEnabled = true;
+function emitStardust(x, y, kind = "soft") {
+  if (!stardustEnabled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const burst = el("span", `stardust-burst stardust-${kind}`);
+  burst.setAttribute("aria-hidden", "true");
+  burst.style.left = `${x}px`;
+  burst.style.top = `${y}px`;
+  for (let i = 0; i < 7; i += 1) {
+    const mote = el("i", "stardust-mote");
+    mote.style.setProperty("--mote-angle", `${(360 / 7) * i + (i % 2) * 11}deg`);
+    mote.style.setProperty("--mote-distance", `${18 + (i % 3) * 9}px`);
+    burst.append(mote);
+  }
+  document.body.append(burst);
+  window.setTimeout(() => burst.remove(), 760);
+}
+
+function initStardustFeedback() {
+  document.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const target = event.target instanceof Element
+      ? event.target.closest("button, a, .card-cell, .pick-card, .spread-card, .spread-choice")
+      : null;
+    if (!target || target.matches(":disabled, [aria-disabled='true']")
+        || target.closest(".stardust-burst, input, textarea, select")) return;
+    const kind = target.id === "preview-draw" ? "ritual"
+      : target.closest(".pick-card") ? "reveal"
+      : target.closest(".card-cell") ? "card" : "soft";
+    emitStardust(event.clientX, event.clientY, kind);
+  }, { passive: true });
+}
+
+function toggleCardImmersive(force) {
+  const modal = $("card-modal");
+  const panel = modal.querySelector(".modal-panel");
+  const button = $("card-immersive");
+  const enabled = typeof force === "boolean" ? force : !panel.classList.contains("is-immersive");
+  panel.classList.toggle("is-immersive", enabled);
+  modal.classList.toggle("is-immersive", enabled);
+  button.setAttribute("aria-pressed", String(enabled));
+  button.querySelector("span").textContent = enabled ? "退出沉浸" : "沉浸阅读";
+  button.title = enabled ? "退出沉浸阅读（Esc）" : "展开为沉浸阅读";
+  if (enabled) panel.scrollTop = 0;
+}
+
 function setBackgroundInert(inert) {
   for (const node of [
     document.querySelector("header"),
@@ -476,6 +522,7 @@ function closeCardModal() {
   window.clearTimeout(cardOrientationTimer);
   cardOrientationTimer = 0;
   modal.querySelector(".modal-panel")?.classList.remove("orientation-shift");
+  toggleCardImmersive(false);
   if (!$("lightbox").classList.contains("hidden")) closeLightbox();
   modal.classList.add("hidden");
   if (modalTrap) {
@@ -1771,6 +1818,8 @@ async function boot() {
     }
   });
   $("card-modal-close").addEventListener("click", closeCardDetail);
+  $("card-immersive").addEventListener("click", () => toggleCardImmersive());
+  initStardustFeedback();
   $("card-modal").addEventListener("click", (event) => {
     if (event.target === $("card-modal")) closeCardDetail();
   });
@@ -1801,7 +1850,14 @@ async function boot() {
       closeLightbox();
       return;
     }
-    if (!$("card-modal").classList.contains("hidden")) closeCardDetail();
+    if (!$("card-modal").classList.contains("hidden")) {
+      if ($("card-modal").querySelector(".modal-panel").classList.contains("is-immersive")) {
+        toggleCardImmersive(false);
+        $("card-immersive").focus();
+      } else {
+        closeCardDetail();
+      }
+    }
   });
 
   const status = await connect();

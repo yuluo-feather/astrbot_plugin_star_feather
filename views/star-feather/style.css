@@ -3247,3 +3247,96 @@ main { position: relative; }
 @media (prefers-reduced-motion: reduce) {
   .moon-disc, .moon-orbit, .moon-phase-caption { animation: none !important; transition: none !important; }
 }
+
+/* ---- 星羽交互层：星尘、原生控件与沉浸阅读 ---- */
+::selection { color: #fff3d8; background: rgba(178,151,205,.42); }
+:root { color-scheme: dark; scrollbar-color: rgba(205,181,137,.42) rgba(7,13,27,.42); }
+* { scrollbar-width: thin; scrollbar-color: rgba(205,181,137,.42) transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: rgba(6,12,25,.26); border-radius: 99px; }
+*::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 99px; background: linear-gradient(180deg,rgba(224,202,157,.62),rgba(137,147,183,.48)) padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg,#e8d3a6,#a9a6c9) padding-box; }
+.field select, .field input, .cards-search-wrap input, textarea, select {
+  color-scheme: dark;
+  accent-color: #d8bd86;
+}
+.field select, select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg,transparent 50%,#cbb58b 50%),linear-gradient(135deg,#cbb58b 50%,transparent 50%);
+  background-position: calc(100% - 16px) 50%,calc(100% - 11px) 50%;
+  background-size: 5px 5px,5px 5px; background-repeat: no-repeat;
+  padding-right: 32px;
+}
+option { color: #e9e1d2; background: #111a30; }
+.stardust-burst {
+  position: fixed; z-index: 999; width: 4px; height: 4px; border-radius: 50%;
+  pointer-events: none; transform: translate(-50%,-50%);
+  background: #fff1c9; box-shadow: 0 0 8px 3px rgba(225,204,157,.65);
+  animation: stardust-core .62s ease-out both;
+}
+.stardust-burst::before, .stardust-burst::after {
+  content: ""; position: absolute; inset: -5px; border: 1px solid rgba(218,196,151,.72);
+  border-radius: 50%; animation: stardust-ring .66s cubic-bezier(.16,.72,.24,1) both;
+}
+.stardust-burst::after { inset: -10px; border-color: rgba(165,173,212,.35); animation-delay: 45ms; }
+.stardust-mote {
+  position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%;
+  background: #f3dfb4; box-shadow: 0 0 7px rgba(233,211,165,.85);
+  transform: translate(-50%,-50%); animation: stardust-flight .58s cubic-bezier(.16,.7,.2,1) both;
+  animation-delay: calc(var(--mote-index, 0) * 12ms);
+}
+.stardust-mote:nth-child(2n) { width: 2px; height: 2px; background: #c5c9e8; }
+.stardust-mote { --mote-index: 0; }
+.stardust-mote:nth-child(2) { --mote-index: 2; }
+.stardust-mote:nth-child(3) { --mote-index: 3; }
+.stardust-mote:nth-child(4) { --mote-index: 4; }
+.stardust-mote:nth-child(5) { --mote-index: 5; }
+.stardust-mote:nth-child(6) { --mote-index: 6; }
+.stardust-mote:nth-child(7) { --mote-index: 7; }
+@keyframes stardust-ring { from { opacity:.8; transform:scale(.35); } to { opacity:0; transform:scale(5.2); } }
+@keyframes stardust-flight { from { opacity:0; transform:translate(-50%,-50%) rotate(var(--mote-angle)) translateX(2px) scale(.5); } 20% { opacity:1; } to { opacity:0; transform:translate(-50%,-50%) rotate(var(--mote-angle)) translateX(var(--mote-distance)) scale(.2); } }
+@keyframes stardust-core { 0% { opacity:0; transform:translate(-50%,-50%) scale(.2); } 25% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-50%) scale(1.4); } }
+.stardust-ritual { width: 6px; height: 6px; box-shadow: 0 0 14px 6px rgba(216,189,134,.72); }
+.stardust-ritual::before { border-color: rgba(231,208,157,.88); }
+.stardust-reveal::after { border-color: rgba(174,180,220,.58); }
+
+.modal-tools { position: absolute; z-index: 3; top: 12px; right: 52px; display: flex; align-items: center; gap: 8px; }
+.immersive-toggle {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px;
+  border: 1px solid rgba(216,189,134,.24); border-radius: 999px;
+  color: #d8c49d; background: rgba(8,14,27,.66); font: inherit; font-size: 10px;
+  letter-spacing: .06em; cursor: pointer; transition: background .2s,border-color .2s,color .2s;
+}
+.immersive-toggle:hover, .immersive-toggle[aria-pressed="true"] { color: #fff0cc; border-color: rgba(226,203,157,.56); background: rgba(118,100,126,.24); }
+#card-modal.is-immersive { padding: 0; background: rgba(2,6,16,.96); }
+#card-modal.is-immersive .modal-panel {
+  width: 100%; max-width: none; height: 100%; max-height: 100%; border: 0; border-radius: 0;
+  padding: clamp(28px,5vh,58px) clamp(22px,9vw,150px) 70px;
+  background: radial-gradient(ellipse at 50% -15%,rgba(91,94,139,.25),transparent 54%),linear-gradient(155deg,#151e36,#080f20 78%);
+  box-shadow: none; animation: immersive-arrive .48s cubic-bezier(.2,.7,.2,1) both;
+}
+#card-modal.is-immersive .card-modal-head { max-width: 1050px; margin: 0 auto; grid-template-columns: minmax(190px,260px) minmax(0,1fr); gap: clamp(30px,6vw,90px); padding-bottom: 34px; }
+#card-modal.is-immersive .card-modal-open { width: min(100%,250px); }
+#card-modal.is-immersive .card-modal-info h2 { font-size: clamp(34px,5vw,54px); }
+#card-modal.is-immersive .card-modal-body { max-width: 1050px; margin: 34px auto 0; gap: 26px; }
+#card-modal.is-immersive .knowledge-core { padding: clamp(22px,3vw,36px); }
+#card-modal.is-immersive .knowledge-core-text { font-size: clamp(17px,2vw,21px); line-height: 2.05; }
+#card-modal.is-immersive .facet-card, #card-modal.is-immersive .context-item { padding: 16px 18px; }
+#card-modal.is-immersive .knowledge-source-note { margin-top: 8px; padding-bottom: 20px; }
+@keyframes immersive-arrive { from { opacity:0; transform:scale(.985); } to { opacity:1; transform:none; } }
+@media (max-width:680px) {
+  .modal-tools { top: 9px; right: 48px; }
+  .immersive-toggle { padding: 6px 8px; font-size: 9px; }
+  #card-modal.is-immersive { padding: 0; }
+  #card-modal.is-immersive .modal-panel { padding: 60px 17px 40px; }
+  #card-modal.is-immersive .card-modal-head { grid-template-columns: 92px minmax(0,1fr); gap: 14px; padding-right: 0; }
+  #card-modal.is-immersive .card-modal-open { width: 92px; }
+  #card-modal.is-immersive .card-modal-info h2 { font-size: 25px; }
+  #card-modal.is-immersive .card-modal-body { margin-top: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stardust-burst, .stardust-burst::before, .stardust-burst::after, .stardust-mote { animation: none !important; display: none !important; }
+  #card-modal.is-immersive .modal-panel { animation: none !important; }
+}
+.modal-tools .modal-close { position: static; flex: 0 0 32px; }
