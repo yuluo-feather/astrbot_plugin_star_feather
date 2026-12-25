@@ -233,6 +233,7 @@ jobs:
         run: |
           python tests/frontend/detail_race_smoke.py
           python tests/frontend/preview_async_smoke.py
+          python tests/frontend/preview_card_detail_smoke.py
           python tests/frontend/thumb_dedupe_smoke.py
           python tests/frontend/background_isolation_smoke.py
           python tests/frontend/host_contract_smoke.py

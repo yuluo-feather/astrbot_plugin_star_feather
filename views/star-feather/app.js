@@ -568,14 +568,14 @@ function renderCardDetailError(card, error) {
   body.append(el("p", "empty", `牌义加载失败：${error.message || "读取失败"}`));
   const retry = el("button", "ghost", "重试");
   retry.type = "button";
-  retry.addEventListener("click", () => openCardDetail(card));
+  retry.addEventListener("click", () => openCardDetail(card, { upright: state.detailUpright }));
   body.append(retry);
 }
 
-async function openCardDetail(card) {
+async function openCardDetail(card, { upright = !state.reversed } = {}) {
   const seq = ++cardDetailSeq;
   state.cardDetail = null;
-  state.detailUpright = !state.reversed;
+  state.detailUpright = upright;
   openCardModal();
   renderCardDetailSkeleton(card);
   $("card-modal-close").focus();
@@ -953,6 +953,17 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
   const grid = el("div", "preview-cards");
   preview.picks.forEach((pick, index) => {
     const card = el("article", "pick-card");
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+    card.title = "点击查看牌义详情";
+    card.setAttribute("aria-label", `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
+    const openDetail = () => openCardDetail(pick, { upright: pick.upright });
+    card.addEventListener("click", openDetail);
+    card.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openDetail();
+    });
     if (animate) {
       card.classList.add("pick-card--deal");
       card.style.setProperty("--deal-index", String(index));
@@ -979,6 +990,7 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
     title.append(el("strong", "", pick.cn));
     title.append(el("span", "tag " + (pick.upright ? "up" : "rev"),
                     pick.upright ? "正位" : "逆位"));
+    title.append(el("span", "pick-hint", "查看牌义 ↗"));
     body.append(title);
     if (Array.isArray(pick.keywords) && pick.keywords.length) {
       const row = el("div", "kw-row");

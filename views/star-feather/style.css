@@ -3340,3 +3340,13 @@ option { color: #e9e1d2; background: #111a30; }
   #card-modal.is-immersive .modal-panel { animation: none !important; }
 }
 .modal-tools .modal-close { position: static; flex: 0 0 32px; }
+
+/* ---- 抽牌仪式结果牌：可点击查看牌义详情 ---- */
+.pick-card[role="button"] { cursor: pointer; transition: border-color .22s, box-shadow .22s; }
+.pick-card[role="button"]:hover { border-color: rgba(226,199,148,.44); box-shadow: 0 20px 44px rgba(0,0,0,.28), 0 0 0 1px rgba(226,199,148,.16), inset 0 1px rgba(255,255,255,.06); }
+.pick-card[role="button"]:focus-visible { outline: 2px solid #e6c47a; outline-offset: 3px; border-color: rgba(226,199,148,.44); }
+.pick-card[role="button"]:hover .pick-thumb { box-shadow: 0 16px 34px rgba(0,0,0,.38), 0 0 0 1px rgba(224,195,139,.4); }
+.pick-title .pick-hint { margin-left: auto; color: rgba(214,192,148,.66); font-size: 9px; letter-spacing: .12em; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .pick-card[role="button"] { transition: none; }
+}
