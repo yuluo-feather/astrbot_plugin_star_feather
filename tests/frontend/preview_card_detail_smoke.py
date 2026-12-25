@@ -62,11 +62,16 @@ FAKE_BRIDGE = r"""
       ],
     },
   };
+  let failNextCardDetail = false;
+  window.__failNextCardDetailOnce = () => { failNextCardDetail = true; };
   window.AstrBotPluginView = {
     ready: async () => {},
     t: (_key, fallback) => fallback,
     apiGet: async (endpoint, params) => {
-      if (endpoint === "card-detail") return detail(params.id);
+      if (endpoint === "card-detail") {
+        if (failNextCardDetail) { failNextCardDetail = false; throw new Error("模拟详情读取失败"); }
+        return detail(params.id);
+      }
       if (endpoint === "card-image") return { mime: "image/png", base64: px };
       if (endpoint in records) return records[endpoint];
       throw new Error("unknown endpoint " + endpoint);
@@ -143,12 +148,19 @@ def main():
             cards = page.locator("#preview-result .pick-card")
             check("preview.three_pick_cards", cards.count() == 3, str(cards.count()))
             first = cards.nth(0)
-            check("preview.pick_card_is_button",
-                  first.get_attribute("role") == "button"
-                  and first.get_attribute("tabindex") == "0"
-                  and first.get_attribute("title") == "点击查看牌义详情"
-                  and first.get_attribute("aria-label") == "查看愚者牌义详情（正位）",
+            first_button = first.locator(".pick-open")
+            check("preview.pick_card_keeps_article_semantics",
+                  first.get_attribute("role") is None
+                  and first.get_attribute("tabindex") is None
+                  and first.get_attribute("aria-label") is None
+                  and first.locator(".pick-title strong").inner_text() == "愚者",
                   str(first.evaluate("el => el.outerHTML.slice(0, 200)")))
+            check("preview.pick_card_has_real_open_button",
+                  first_button.count() == 1
+                  and first_button.get_attribute("type") == "button"
+                  and first_button.get_attribute("title") == "点击查看牌义详情"
+                  and first_button.get_attribute("aria-label") == "查看愚者牌义详情（正位）",
+                  str(first_button.evaluate("el => el.outerHTML")))
             check("preview.pick_card_hint",
                   first.locator(".pick-hint").inner_text() == "查看牌义 ↗")
 
@@ -167,10 +179,12 @@ def main():
             page.keyboard.press("Escape")
             page.wait_for_function("document.querySelector('#card-modal').classList.contains('hidden')", timeout=2000)
             check("preview.close_returns_focus_to_card",
-                  "pick-card" in (page.evaluate("document.activeElement.className || ''")),
+                  page.evaluate(
+                      "Boolean(document.activeElement.closest('.pick-card'))"
+                      " && document.activeElement.classList.contains('pick-open')"),
                   page.evaluate("document.activeElement.className || ''"))
 
-            cards.nth(1).focus()
+            cards.nth(1).locator(".pick-open").focus()
             page.keyboard.press("Enter")
             page.wait_for_selector("#card-modal:not(.hidden)", timeout=2000)
             page.wait_for_function(
@@ -185,7 +199,7 @@ def main():
             page.keyboard.press("Escape")
             page.wait_for_function("document.querySelector('#card-modal').classList.contains('hidden')", timeout=2000)
 
-            cards.nth(2).focus()
+            cards.nth(2).locator(".pick-open").focus()
             page.keyboard.press("Space")
             page.wait_for_selector("#card-modal:not(.hidden)", timeout=2000)
             page.wait_for_function(
@@ -193,6 +207,24 @@ def main():
             space_detail = page.evaluate(DETAIL_STATE)
             check("preview.keyboard_space_opens_detail",
                   space_detail["open"] and space_detail["name"] == "女祭司", str(space_detail))
+            page.keyboard.press("Escape")
+            page.wait_for_function(
+                "document.querySelector('#card-modal').classList.contains('hidden')", timeout=2000)
+
+            page.evaluate("window.__failNextCardDetailOnce()")
+            cards.nth(1).locator(".pick-open").focus()
+            page.keyboard.press("Enter")
+            page.wait_for_selector("#card-modal:not(.hidden)", timeout=2000)
+            page.wait_for_selector("#card-modal-body button.ghost", timeout=3000)
+            page.click("#card-modal-body button.ghost")
+            page.wait_for_function(
+                "document.querySelector('.knowledge-core-text')?.textContent === '逆位核心释义'",
+                timeout=3000)
+            retry_detail = page.evaluate(DETAIL_STATE)
+            check("preview.error_retry_keeps_reversed_orientation",
+                  retry_detail["open"] and retry_detail["name"] == "魔术师"
+                  and retry_detail["reversedPressed"] == "true"
+                  and retry_detail["coreText"] == "逆位核心释义", str(retry_detail))
             page.keyboard.press("Escape")
             page.close()
             browser.close()

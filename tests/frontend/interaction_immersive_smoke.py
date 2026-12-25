@@ -11,14 +11,14 @@ from pathlib import Path
 DEFAULT_VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
 
 STARDUST_AT = r"""
-(([selector, dx, dy]) => {
+(([selector, button = 0, forceDisabled = false]) => {
   const target = document.querySelector(selector);
   if (!target) return null;
+  if (forceDisabled) target.disabled = true;
   const r = target.getBoundingClientRect();
-  const x = r.left + r.width / 2 + dx;
-  const y = r.top + r.height / 2 + dy;
   target.dispatchEvent(new PointerEvent("pointerdown", {
-    bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y,
+    bubbles: true, cancelable: true, button,
+    clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
   }));
   const bursts = [...document.querySelectorAll(".stardust-burst")];
   const burst = bursts[bursts.length - 1];
@@ -36,6 +36,8 @@ IMMERSIVE_STATE = r"""() => {
   const modal = document.querySelector('#card-modal');
   const panel = modal.querySelector('.modal-panel');
   const button = document.querySelector('#card-immersive');
+  const tools = modal.querySelector('.modal-tools');
+  const close = document.querySelector('#card-modal-close');
   const rect = panel.getBoundingClientRect();
   return {
     open: !modal.classList.contains('hidden'),
@@ -49,6 +51,10 @@ IMMERSIVE_STATE = r"""() => {
     panelHeight: Math.round(rect.height),
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
+    panelAnimation: getComputedStyle(panel).animationName,
+    panelAnimations: panel.getAnimations().map(a => a.animationName || ''),
+    toolsPosition: getComputedStyle(tools).position,
+    closeRightInset: Math.round((rect.right - close.getBoundingClientRect().right) * 10) / 10,
     name: document.querySelector('#card-modal-name').textContent,
   };
 }"""
@@ -86,23 +92,46 @@ def main():
             page.goto(with_intro_skipped(base + "/"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
 
-            burst = page.evaluate(STARDUST_AT, ["#tab-cards", 0, 0])
+            burst = page.evaluate(STARDUST_AT, ["#tab-cards", 0, False])
             check("stardust.burst_emitted", burst and burst["count"] == 1, str(burst))
             check("stardust.seven_motes",
                   burst and burst["motes"] == 7 and "stardust-soft" in burst["classes"], str(burst))
             check("stardust.aria_hidden", burst and burst["ariaHidden"] == "true", str(burst))
             check("stardust.no_custom_cursor",
-                  burst and "url(" not in burst["bodyCursor"], str(burst))
+                  burst and burst["bodyCursor"] == "auto", str(burst))
             page.wait_for_timeout(900)
             check("stardust.burst_removed",
                   page.evaluate("document.querySelectorAll('.stardust-burst').length") == 0)
 
+            right_click = page.evaluate(STARDUST_AT, ["#tab-cards", 2, False])
+            check("stardust.ignores_non_left_button",
+                  right_click is not None and right_click["count"] == 0, str(right_click))
+            disabled = page.evaluate(STARDUST_AT, ["#preview-ai", 0, True])
+            check("stardust.ignores_disabled",
+                  disabled is not None and disabled["count"] == 0, str(disabled))
+            textarea = page.evaluate(STARDUST_AT, ["#preview-question", 0, False])
+            check("stardust.ignores_text_input",
+                  textarea is not None and textarea["count"] == 0, str(textarea))
+
+            ritual = page.evaluate(STARDUST_AT, ["#preview-draw", 0, False])
+            check("stardust.ritual_kind",
+                  ritual and ritual["count"] == 1 and "stardust-ritual" in ritual["classes"], str(ritual))
+            page.wait_for_timeout(900)
+
             page.click("#tab-cards")
             page.wait_for_selector(".card-cell", timeout=5000)
+            card_burst = page.evaluate(STARDUST_AT, [".card-cell", 0, False])
+            check("stardust.card_kind",
+                  card_burst and card_burst["motes"] == 7
+                  and "stardust-card" in card_burst["classes"], str(card_burst))
+            page.wait_for_timeout(900)
+
             page.click(".card-cell")
             page.wait_for_selector("#card-modal:not(.hidden)", timeout=2000)
             page.wait_for_function(
                 "document.querySelector('#card-modal-name').textContent === '愚者'", timeout=3000)
+            page.wait_for_selector("#card-orient button[data-upright='1']:not([disabled])", timeout=3000)
+            page.wait_for_timeout(380)
 
             initial = page.evaluate(IMMERSIVE_STATE)
             check("immersive.starts_off",
@@ -110,6 +139,11 @@ def main():
                   and not initial["panelImmersive"]
                   and initial["pressed"] == "false"
                   and initial["text"] == "沉浸阅读", str(initial))
+            check("modal.close_button_keeps_original_inset",
+                  10 <= initial["closeRightInset"] <= 15, str(initial))
+            check("modal.settled_disables_pop_replay",
+                  initial["panelAnimation"] == "none"
+                  and "modal-pop" not in initial["panelAnimations"], str(initial))
 
             page.click("#card-immersive")
             active = page.evaluate(IMMERSIVE_STATE)
@@ -121,6 +155,15 @@ def main():
             check("immersive.fills_viewport",
                   active["panelWidth"] >= active["viewportWidth"] - 24
                   and active["panelHeight"] >= active["viewportHeight"] - 24, str(active))
+            check("immersive.tools_pinned",
+                  active["toolsPosition"] == "fixed"
+                  and "immersive-arrive" in active["panelAnimation"], str(active))
+
+            page.click("#card-orient button[data-upright='0']")
+            shift = page.evaluate(IMMERSIVE_STATE)
+            check("immersive.orientation_shift_animates",
+                  shift["panelAnimation"] == "arcana-modal-shift", str(shift))
+            page.wait_for_timeout(650)
 
             page.keyboard.press("Escape")
             after_escape = page.evaluate(IMMERSIVE_STATE)
@@ -129,6 +172,9 @@ def main():
                   and after_escape["pressed"] == "false"
                   and after_escape["text"] == "沉浸阅读"
                   and after_escape["active"] == "card-immersive", str(after_escape))
+            check("immersive.exit_does_not_replay_pop",
+                  after_escape["panelAnimation"] == "none"
+                  and "modal-pop" not in after_escape["panelAnimations"], str(after_escape))
 
             page.click("#card-immersive")
             page.click("#card-modal-close")
@@ -145,7 +191,7 @@ def main():
             reduced.add_init_script(FAKE_BRIDGE)
             reduced.goto(with_intro_skipped(base + "/"), wait_until="load")
             reduced.wait_for_selector(".user", timeout=5000)
-            burst = reduced.evaluate(STARDUST_AT, ["#tab-cards", 0, 0])
+            burst = reduced.evaluate(STARDUST_AT, ["#tab-cards", 0, False])
             check("stardust.reduced_motion_skips_burst",
                   burst is not None and burst["count"] == 0, str(burst))
             reduced.close()

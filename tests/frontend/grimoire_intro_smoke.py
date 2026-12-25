@@ -176,12 +176,13 @@ def main():
               book: getComputedStyle(document.querySelector('.intro-book')).transform,
               cover: getComputedStyle(document.querySelector('.book-cover')).transform,
               leaves: [...document.querySelectorAll('.book-leaf')].map(el => getComputedStyle(el).transform),
+              leafLandedZ: [...document.querySelectorAll('.book-leaf')].map(
+                el => Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m43 * 100) / 100),
               innerCoverOpacity: getComputedStyle(document.querySelector('.book-cover-inner')).opacity,
               spreadTransform: getComputedStyle(document.querySelector('.book-spread')).transform,
               leftPageOpacity: getComputedStyle(document.querySelector('.spread-page-left')).opacity,
               introStillOpen: document.querySelector('#grimoire-intro').open,
               coverZIndex: getComputedStyle(document.querySelector('.book-cover')).zIndex,
-              pagesZIndex: getComputedStyle(document.querySelector('.book-pages')).zIndex,
               leafGlazes: document.querySelectorAll('.book-leaf .leaf-glaze').length,
               spineOpacity: getComputedStyle(document.querySelector('.book-spine')).opacity,
               spineZIndex: Number(getComputedStyle(document.querySelector('.book-spine')).zIndex),
@@ -234,7 +235,26 @@ def main():
                   and motion_state["rightStackOpacity"] < 0.6,
                   str(motion_state))
             check("intro.inner_spread_revealed", float(motion_state["innerCoverOpacity"]) > 0.9 and motion_state["spreadTransform"] != "none" and float(motion_state["leftPageOpacity"]) > 0.9, str(motion_state))
+            landed = motion_state["leafLandedZ"]
+            check("intro.landed_pages_stack_in_order",
+                  len(landed) == 7 and all(landed[i] > landed[i - 1] for i in range(1, 7)),
+                  str(landed))
             animation.close()
+
+            mobile = browser.new_page(viewport={"width": 375, "height": 812})
+            mobile.add_init_script(FAKE_BRIDGE)
+            mobile.goto(base + "/", wait_until="load")
+            mobile_geometry = mobile.evaluate("""() => {
+              const wrap = document.querySelector('.intro-book-wrap');
+              const page = document.querySelector('.spread-page');
+              return { wrapRatio: wrap.offsetWidth / wrap.offsetHeight,
+                       pageRatio: page.offsetWidth / page.offsetHeight };
+            }""")
+            check("intro.golden_ratio_mobile",
+                  abs(mobile_geometry["wrapRatio"] - 1.2360679775) < 0.03
+                  and abs(mobile_geometry["pageRatio"] - 0.61803398875) < 0.03,
+                  str(mobile_geometry))
+            mobile.close()
 
             opening_escape = browser.new_page(viewport={"width": 1180, "height": 900})
             opening_escape.add_init_script(FAKE_BRIDGE)

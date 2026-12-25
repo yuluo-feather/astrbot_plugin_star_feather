@@ -3342,13 +3342,14 @@ option { color: #e9e1d2; background: #111a30; }
 .modal-tools .modal-close { position: static; flex: 0 0 32px; }
 
 /* ---- 抽牌仪式结果牌：可点击查看牌义详情 ---- */
-.pick-card[role="button"] { cursor: pointer; transition: border-color .22s, box-shadow .22s; }
-.pick-card[role="button"]:hover { border-color: rgba(226,199,148,.44); box-shadow: 0 20px 44px rgba(0,0,0,.28), 0 0 0 1px rgba(226,199,148,.16), inset 0 1px rgba(255,255,255,.06); }
-.pick-card[role="button"]:focus-visible { outline: 2px solid #e6c47a; outline-offset: 3px; border-color: rgba(226,199,148,.44); }
-.pick-card[role="button"]:hover .pick-thumb { box-shadow: 0 16px 34px rgba(0,0,0,.38), 0 0 0 1px rgba(224,195,139,.4); }
-.pick-title .pick-hint { margin-left: auto; color: rgba(214,192,148,.66); font-size: 9px; letter-spacing: .12em; white-space: nowrap; }
+.pick-card { position: relative; cursor: pointer; transition: border-color .22s, box-shadow .22s; }
+.pick-card:hover, .pick-card:focus-within { border-color: rgba(226,199,148,.44); box-shadow: 0 20px 44px rgba(0,0,0,.28), 0 0 0 1px rgba(226,199,148,.16), inset 0 1px rgba(255,255,255,.06); }
+.pick-card:hover .pick-thumb { box-shadow: 0 16px 34px rgba(0,0,0,.38), 0 0 0 1px rgba(224,195,139,.4); }
+.pick-open { position: absolute; inset: 0; z-index: 2; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.pick-open:focus-visible { outline: 2px solid #e6c47a; outline-offset: 2px; }
+.pick-title .pick-hint { margin-left: auto; color: rgba(214,192,148,.66); font-size: 9px; letter-spacing: .12em; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pick-card[role="button"] { transition: none; }
+  .pick-card { transition: none; }
 }
 
 /* ── 书本几何与序幕镜头重构：单页 1:φ，展开总宽 2:φ ── */
@@ -3620,4 +3621,31 @@ option { color: #e9e1d2; background: #111a30; }
 .grimoire-intro.is-opening .book-back::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .book-back::after { transition: none; }
+}
+
+/* ── 审查修复：月相字幕/月晕、沉浸阅读动效与工具条、结果牌可点按钮 ── */
+.hero-moon-wrap { position:absolute; right:13%; top:50%; width:245px; height:245px; transform:translateY(-53%); }
+.hero-moon { position:absolute; inset:0; width:100%; height:100%; transform:none; }
+.moon-phase-caption { z-index:4; }
+.hero-foot { bottom: 14px; }
+@keyframes halo-breathe { 0%,100% { transform: scale(.98); } 50% { transform: scale(1.035); } }
+.moon-disc::after { width:100%; height:100%; }
+@media (max-width: 900px) {
+  .hero-moon-wrap { right:5%; }
+  .hero-moon { opacity:.72; transform: translateX(10%) scale(.82); }
+  .moon-phase-caption { left: calc(50% + 24px); bottom: 4px; }
+}
+@media (max-width: 680px) {
+  .hero-moon-wrap { right:-47px; top:48%; transform: translateY(-50%); }
+  .hero-moon { transform: scale(.64); opacity:.48; }
+  .moon-phase-caption { left:auto; right:57px; width: clamp(104px, 32vw, 160px); bottom: 36px; transform:none; }
+}
+.modal-tools { right: 12px; }
+@media (max-width: 680px) { .modal-tools { top: 10px; right: 12px; } }
+#card-modal.is-immersive .modal-tools { position: fixed; top: 16px; right: 18px; }
+@media (max-width: 680px) { #card-modal.is-immersive .modal-tools { top: 10px; right: 12px; } }
+#card-modal:not(.is-immersive) .modal-panel.is-settled { animation: none; }
+#card-modal.is-immersive .modal-panel.orientation-shift { animation: arcana-modal-shift .58s cubic-bezier(.2,.72,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .moon-orbit { rotate: -27deg; }
 }

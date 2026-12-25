@@ -241,7 +241,6 @@ jobs:
           python tests/frontend/error_state_smoke.py
           python tests/frontend/modal_focus_smoke.py
           python tests/frontend/interaction_immersive_smoke.py
-          node tests/frontend/moon_phase_smoke.mjs
           python tests/frontend/moon_phase_smoke.py
           python tests/frontend/grimoire_intro_smoke.py
           python tests/frontend/tarot_library_smoke.py

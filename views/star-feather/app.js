@@ -439,6 +439,7 @@ function renderCards() {
 let cardDetailSeq = 0;
 let cardImageSeq = 0;
 let cardOrientationTimer = 0;
+let cardSettleTimer = 0;
 
 // ---- 星尘点击反馈：短促、轻量，不拦截原生交互 ----
 let stardustEnabled = true;
@@ -509,10 +510,21 @@ function openCardModal() {
   const modal = $("card-modal");
   if (!modal.classList.contains("hidden")) return;
   modalReturnFocus = document.activeElement;
+  const panel = modal.querySelector(".modal-panel");
+  window.clearTimeout(cardSettleTimer);
+  panel.classList.remove("is-settled");
   modal.classList.remove("hidden");
   setBackgroundInert(true);
   lockBodyScroll(true);
   modalTrap = trap(modal);
+  const settle = () => panel.classList.add("is-settled");
+  const onPop = (event) => {
+    if (event.target !== panel || event.animationName !== "modal-pop") return;
+    panel.removeEventListener("animationend", onPop);
+    settle();
+  };
+  panel.addEventListener("animationend", onPop);
+  cardSettleTimer = window.setTimeout(settle, 320);
   $("card-modal-close").focus();
 }
 
@@ -521,6 +533,8 @@ function closeCardModal() {
   if (modal.classList.contains("hidden")) return;
   window.clearTimeout(cardOrientationTimer);
   cardOrientationTimer = 0;
+  window.clearTimeout(cardSettleTimer);
+  cardSettleTimer = 0;
   modal.querySelector(".modal-panel")?.classList.remove("orientation-shift");
   toggleCardImmersive(false);
   if (!$("lightbox").classList.contains("hidden")) closeLightbox();
@@ -953,17 +967,6 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
   const grid = el("div", "preview-cards");
   preview.picks.forEach((pick, index) => {
     const card = el("article", "pick-card");
-    card.setAttribute("role", "button");
-    card.tabIndex = 0;
-    card.title = "点击查看牌义详情";
-    card.setAttribute("aria-label", `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
-    const openDetail = () => openCardDetail(pick, { upright: pick.upright });
-    card.addEventListener("click", openDetail);
-    card.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      openDetail();
-    });
     if (animate) {
       card.classList.add("pick-card--deal");
       card.style.setProperty("--deal-index", String(index));
@@ -991,6 +994,7 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
     title.append(el("span", "tag " + (pick.upright ? "up" : "rev"),
                     pick.upright ? "正位" : "逆位"));
     title.append(el("span", "pick-hint", "查看牌义 ↗"));
+    title.querySelector(".pick-hint").setAttribute("aria-hidden", "true");
     body.append(title);
     if (Array.isArray(pick.keywords) && pick.keywords.length) {
       const row = el("div", "kw-row");
@@ -1001,6 +1005,13 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
     if (pick.advice) body.append(el("p", "pick-advice", pick.advice));
     if (pick.energy) body.append(el("p", "pick-energy", pick.energy));
     card.append(body);
+    const openButton = el("button", "pick-open");
+    openButton.type = "button";
+    openButton.title = "点击查看牌义详情";
+    openButton.setAttribute("aria-label",
+      `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
+    openButton.addEventListener("click", () => openCardDetail(pick, { upright: pick.upright }));
+    card.append(openButton);
     grid.append(card);
   });
   box.append(grid);
