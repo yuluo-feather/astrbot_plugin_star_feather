@@ -3642,6 +3642,9 @@ option { color: #e9e1d2; background: #111a30; }
   .hero-moon { transform: scale(.64); opacity:.48; }
   .moon-phase-caption { left:auto; right:57px; width: clamp(104px, 32vw, 160px); bottom: 36px; transform:none; }
 }
+@media (max-width: 360px) {
+  .moon-phase-caption { right:54px; width: 92px; }
+}
 .modal-tools { right: 12px; }
 @media (max-width: 680px) { .modal-tools { top: 10px; right: 12px; } }
 #card-modal.is-immersive .modal-tools { position: fixed; top: 16px; right: 18px; }
