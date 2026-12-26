@@ -142,6 +142,21 @@ def main():
             page.wait_for_function("!document.querySelector('#preview-draw').disabled", timeout=5000)
             page.click("#preview-draw")
             page.wait_for_selector("#preview-result .pick-card", timeout=5000)
+            gated = page.evaluate("""() => {
+              const card = document.querySelector('#preview-result .pick-card');
+              const button = card && card.querySelector('.pick-open');
+              return {
+                hidden: card && card.getAttribute('aria-hidden'),
+                disabled: button && button.disabled,
+                title: button && button.getAttribute('title'),
+                label: button && button.getAttribute('aria-label'),
+                phase: document.querySelector('#preview-ritual').dataset.phase,
+              };
+            }""")
+            check("preview.card_details_gated_until_reveal",
+                  gated and gated["hidden"] == "true" and gated["disabled"] is True
+                  and gated["label"] == "牌面尚未揭晓" and gated["phase"] != "revealed",
+                  str(gated))
             page.wait_for_function(
                 "document.querySelector('#preview-ritual').dataset.phase === 'revealed'", timeout=8000)
 

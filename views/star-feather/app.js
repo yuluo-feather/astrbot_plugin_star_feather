@@ -965,6 +965,16 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
   box.append(head);
 
   const grid = el("div", "preview-cards");
+  const revealCard = (node, pick) => {
+    node.classList.add("card-flipped");
+    node.removeAttribute("aria-hidden");
+    const button = node.querySelector(".pick-open");
+    if (!button) return;
+    button.disabled = false;
+    button.title = "点击查看牌义详情";
+    button.setAttribute("aria-label",
+      `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
+  };
   preview.picks.forEach((pick, index) => {
     const card = el("article", "pick-card");
     if (animate) {
@@ -1007,9 +1017,16 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
     card.append(body);
     const openButton = el("button", "pick-open");
     openButton.type = "button";
-    openButton.title = "点击查看牌义详情";
-    openButton.setAttribute("aria-label",
-      `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
+    if (animate) {
+      card.setAttribute("aria-hidden", "true");
+      openButton.disabled = true;
+      openButton.title = "牌面尚未揭晓";
+      openButton.setAttribute("aria-label", "牌面尚未揭晓");
+    } else {
+      openButton.title = "点击查看牌义详情";
+      openButton.setAttribute("aria-label",
+        `查看${pick.cn}牌义详情（${pick.upright ? "正位" : "逆位"}）`);
+    }
     openButton.addEventListener("click", () => openCardDetail(pick, { upright: pick.upright }));
     card.append(openButton);
     grid.append(card);
@@ -1025,14 +1042,14 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
         if (url) box.querySelectorAll(".pick-back").forEach((node) => {
           node.style.backgroundImage = `url("${url}")`;
         });
+        const cards = [...grid.querySelectorAll(".pick-card")];
         if (reduced) {
-          grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
+          cards.forEach((node, idx) => revealCard(node, preview.picks[idx]));
           box.classList.add("ritual-result-ready");
           onRevealed?.();
           return;
         }
         grid.classList.add("flips-ready");
-        const cards = [...grid.querySelectorAll(".pick-card")];
         let flipped = 0;
         const settle = () => {
           flipped += 1;
@@ -1051,12 +1068,12 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
             );
             animation.finished.then(() => {
               if (!node.isConnected) return;
-              node.classList.add("card-flipped");
+              revealCard(node, preview.picks[index]);
               animation.cancel();
               settle();
             }).catch(() => {
               if (!node.isConnected) return;
-              node.classList.add("card-flipped");
+              revealCard(node, preview.picks[index]);
               settle();
             });
           }, delay);
@@ -1064,7 +1081,7 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
       })
       .catch(() => {
         if (!box.isConnected) return;
-        grid.querySelectorAll(".pick-card").forEach((node) => node.classList.add("card-flipped"));
+        grid.querySelectorAll(".pick-card").forEach((node, idx) => revealCard(node, preview.picks[idx]));
         box.classList.add("ritual-result-ready");
         onRevealed?.();
       });
