@@ -92,6 +92,30 @@ def test_market_package_within_limit():
     )
 
 
+def test_market_archive_excludes_dev_files():
+    """export-ignore 生效：CI 市场 zip 同款 git archive 不包含开发侧文件。"""
+    try:
+        done = subprocess.run(
+            ("git", "archive", "--worktree-attributes", "--format=zip", "HEAD"),
+            cwd=_PLUGIN_ROOT, capture_output=True,
+        )
+    except OSError:
+        pytest.skip("本机没有 git：依赖 git 的发布红线跳过")
+    if done.returncode != 0:
+        pytest.skip("不是 git 工作区（发布物里没有 .git）：依赖 git 的发布红线跳过")
+    with zipfile.ZipFile(io.BytesIO(done.stdout)) as zf:
+        names = [info.filename for info in zf.infolist() if not info.is_dir()]
+    excluded = (".gitignore", ".gitattributes", "mypy.ini", "pytest.ini", "ruff.toml",
+                "requirements-dev.txt", "requirements-frontend.txt")
+    leaked = sorted(
+        n for n in names
+        if n.startswith((".github/", "docs/", "scripts/", "tests/")) or n in excluded
+    )
+    assert not leaked, f"市场包（git archive）里混进了开发侧文件：{leaked}"
+    for required in ("main.py", "metadata.yaml", "_conf_schema.json", "requirements.txt"):
+        assert required in names, f"市场包缺少运行时文件：{required}"
+
+
 def test_runtime_modules_are_tracked():
     untracked = [p for p in _git_paths("ls-files", "--others", "--exclude-standard")
                  if p.endswith(".py") and p.split("/")[0] not in _SKIP_TOP_DIRS]

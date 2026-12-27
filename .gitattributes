@@ -1,1 +1,14 @@
 * text=auto eol=lf
+
+# 发布包（git archive / CI 市场 zip）只带运行时与公开文档，不带开发侧文件
+/tests/** export-ignore
+/docs/** export-ignore
+/.github/** export-ignore
+/scripts/** export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/mypy.ini export-ignore
+/pytest.ini export-ignore
+/ruff.toml export-ignore
+/requirements-dev.txt export-ignore
+/requirements-frontend.txt export-ignore
