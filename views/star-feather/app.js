@@ -1434,29 +1434,24 @@ function closeGrimoireIntro({ skip = false } = {}) {
       { transform: "rotateX(0deg) translateZ(0)" },
     ], { duration: 1280, easing: "cubic-bezier(.2,.72,.18,1)", fill: "forwards" });
     book.style.setProperty("--turned", "0");
-    const spine = intro.querySelector(".book-spine");
-    if (spine) {
-      spine.animate([
-        { transform: "translateZ(5px) scaleX(1)", opacity: 1 },
-        { transform: "translateZ(2px) scaleX(.92)", opacity: .86, offset: .42 },
-        { transform: "translateZ(-12px) scaleX(.58)", opacity: 0 },
-      ], { duration: 980, easing: "cubic-bezier(.3,.62,.2,1)", fill: "forwards" });
-    }
 
     await cover.animate([
-      { transform: "translateZ(3px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
-      { transform: "translateZ(3px) rotateY(-94deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .54 },
-      { transform: "translateZ(3px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
+      { transform: "translateZ(20px) rotateY(0deg)", boxShadow: "inset 0 0 0 5px rgba(210,183,130,.08)" },
+      { transform: "translateZ(16px) rotateY(-94deg)", boxShadow: "inset -12px 0 22px rgba(0,0,0,.20)", offset: .54 },
+      { transform: "translateZ(-7px) rotateY(-180deg)", boxShadow: "inset -22px 0 26px rgba(0,0,0,.34)" },
     ], { duration: 980, easing: "cubic-bezier(.22,.72,.16,1)", fill: "forwards" }).finished;
 
-    // 封面降到页芯之下，书脊随之沉入书芯；底层右页（聆听内在）始终压在所有纸页下面。
+    // 封面翻至左侧后降到页芯之下；书脊常驻封底与纸芯之间，由纸芯自然盖住。
     cover.style.zIndex = "0";
-    if (spine) spine.style.zIndex = "0";
 
-    // 第二幕：七张双面纸页错峰连翻——后一张在前一张还悬空时起势，形成扇动感。
+    // 第二幕：九张双面纸页按物理堆叠顺序错峰连翻。
+    // 右叠：第 0 张在最顶 (startZ 最大)，第 8 张在最底 (startZ 最小)；
+    // 左叠：第 0 张最先落底 (endZ 最小)，第 8 张最后落顶 (endZ 最大)。
     const leaves = [...intro.querySelectorAll(".book-leaf")];
-    const LEAF_DURATION = 640;
-    const LEAF_STAGGER = 148;
+    const LEAF_DURATION = 680;
+    const LEAF_STAGGER = 145;
+    const LEAF_STEP = 1.6;
+    const LEAF_BASE_Z = 2.5;
     const shadow = intro.querySelector(".flip-shadow i");
     if (shadow) {
       shadow.animate([
@@ -1479,15 +1474,24 @@ function closeGrimoireIntro({ skip = false } = {}) {
       if (progress < 1) requestAnimationFrame(tickThickness);
     };
     requestAnimationFrame(tickThickness);
+    const zTimers = [];
     const leafTurns = leaves.map((leaf, index) => {
-      const depth = 6 + index * 1.2;
-      const landing = 9 + index * 2;
+      const startZ = (leaves.length - 1 - index) * LEAF_STEP + LEAF_BASE_Z;
+      const endZ = index * LEAF_STEP + LEAF_BASE_Z;
+      const peakBase = Math.max(startZ, endZ);
       const timing = {
         duration: LEAF_DURATION,
         delay: index * LEAF_STAGGER,
-        easing: "cubic-bezier(.34,.6,.18,1)",
+        easing: "cubic-bezier(.32,.62,.18,1)",
         fill: "forwards",
       };
+      // 过中线后同步切换 z-index，确保 2D 兜底层叠顺序与 3D Z 缓冲一致。
+      const timer = window.setTimeout(() => {
+        if (!intro.classList.contains("is-closed")) {
+          leaf.style.zIndex = String(index + 1);
+        }
+      }, index * LEAF_STAGGER + Math.round(LEAF_DURATION * 0.5));
+      zTimers.push(timer);
       const frontGlaze = leaf.querySelector(".leaf-front .leaf-glaze");
       if (frontGlaze) {
         frontGlaze.animate([
@@ -1501,13 +1505,17 @@ function closeGrimoireIntro({ skip = false } = {}) {
         ], timing);
       }
       return leaf.animate([
-        { transform: `translateZ(${depth}px) rotateY(0deg)` },
-        { transform: `translateZ(${depth + 30}px) rotateY(-58deg)`, offset: .38 },
-        { transform: `translateZ(${depth + 22}px) rotateY(-132deg)`, offset: .76 },
-        { transform: `translateZ(${landing}px) rotateY(-180deg)` },
+        { transform: `translateZ(${startZ}px) rotateY(0deg)` },
+        { transform: `translateZ(${peakBase + 28}px) rotateY(-56deg)`, offset: .34 },
+        { transform: `translateZ(${peakBase + 18}px) rotateY(-130deg)`, offset: .72 },
+        { transform: `translateZ(${endZ}px) rotateY(-180deg)` },
       ], timing).finished;
     });
-    await Promise.all(leafTurns);
+    try {
+      await Promise.all(leafTurns);
+    } finally {
+      for (const timer of zTimers) window.clearTimeout(timer);
+    }
     book.style.setProperty("--turned", String(leaves.length));
     await bookShift.finished;
 

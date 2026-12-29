@@ -82,6 +82,9 @@ def main():
               const wrap = book.closest('.intro-book-wrap');
               const page = pages.querySelector('.spread-page');
               const spine = book.querySelector('.book-spine');
+              const leaves = [...book.querySelectorAll('.book-leaf')];
+              const faces = [...book.querySelectorAll('.leaf-front, .leaf-back')];
+              const faceZ = (node) => Math.round(new DOMMatrixReadOnly(getComputedStyle(node).transform).m43 * 100) / 100;
               const leafSideBefore = leaf.dataset.side;
               leaf.dataset.side = 'left';
               const leftSideLeafOrigin = getComputedStyle(leaf).transformOrigin;
@@ -94,6 +97,15 @@ def main():
                 gutterPresent: Boolean(pages.querySelector('.book-gutter')),
                 spineOpacity: getComputedStyle(spine).opacity,
                 spineZIndex: Number(getComputedStyle(spine).zIndex),
+                spineZ: faceZ(spine),
+                pagesZIndex: Number(getComputedStyle(pages).zIndex),
+                coverRestZ: faceZ(cover),
+                coverFrontZ: faceZ(cover.querySelector('.book-cover-front')),
+                coverInnerZ: faceZ(cover.querySelector('.book-cover-inner')),
+                leafFrontZ: faceZ(faces[0]),
+                leafBackZ: faceZ(faces[1]),
+                leafRestZ: leaves.map(faceZ),
+                leafRestZIndex: leaves.map(el => Number(getComputedStyle(el).zIndex)),
                 closedLeftStackOpacity: getComputedStyle(pages, '::after').opacity,
                 closedRightStackOpacity: getComputedStyle(pages, '::before').opacity,
                 bookWrapRatio: wrap.offsetWidth / wrap.offsetHeight,
@@ -127,9 +139,19 @@ def main():
             check("intro.gutter_and_closed_spine",
                   book_geometry["gutterPresent"]
                   and abs(float(book_geometry["spineOpacity"]) - 1) < 0.05
-                  and book_geometry["spineZIndex"] > 4
+                  and book_geometry["spineZ"] < 0
+                  and book_geometry["spineZIndex"] < book_geometry["pagesZIndex"]
                   and float(book_geometry["closedLeftStackOpacity"]) < 0.05
                   and float(book_geometry["closedRightStackOpacity"]) > 0.95,
+                  str(book_geometry))
+            check("intro.leaf_stack_top_is_first_page",
+                  book_geometry["leafRestZ"] == [15.3, 13.7, 12.1, 10.5, 8.9, 7.3, 5.7, 4.1, 2.5]
+                  and book_geometry["leafRestZIndex"] == list(range(9, 0, -1))
+                  and book_geometry["leafRestZ"][0] < book_geometry["coverRestZ"],
+                  str(book_geometry))
+            check("intro.face_z_separation",
+                  abs(book_geometry["coverFrontZ"] - book_geometry["coverInnerZ"]) >= 2.5
+                  and abs(book_geometry["leafFrontZ"] - book_geometry["leafBackZ"]) >= 0.5,
                   str(book_geometry))
             check("intro.flip_axis_at_inner_edge",
                   book_geometry["leafOrigin"].startswith("0px")
@@ -173,6 +195,9 @@ def main():
               return !document.querySelector('.spread-page-left')
                 && parseFloat(getComputedStyle(document.querySelector('.spread-page-right')).opacity) > 0.9;
             }"""))
+            check("intro.actions_recede_on_open", animation.evaluate("""() => {
+              return parseFloat(getComputedStyle(document.querySelector('.intro-actions')).opacity) < 0.95;
+            }"""))
             animation.wait_for_function(
                 "document.querySelector('#grimoire-intro').dataset.opened === 'true'",
                 timeout=6500,
@@ -189,6 +214,8 @@ def main():
               introStillOpen: document.querySelector('#grimoire-intro').open,
               coverZIndex: getComputedStyle(document.querySelector('.book-cover')).zIndex,
               leafGlazes: document.querySelectorAll('.book-leaf .leaf-glaze').length,
+              leafZIndexes: [...document.querySelectorAll('.book-leaf')].map(
+                el => Number(getComputedStyle(el).zIndex)),
               spineOpacity: getComputedStyle(document.querySelector('.book-spine')).opacity,
               spineZIndex: Number(getComputedStyle(document.querySelector('.book-spine')).zIndex),
               pagesZIndex: Number(getComputedStyle(document.querySelector('.book-pages')).zIndex),
@@ -230,10 +257,12 @@ def main():
             check("intro.turned_pages_above_cover",
                   int(motion_state["coverZIndex"]) < int(motion_state["pagesZIndex"])
                   and motion_state["leafGlazes"] == 18, str(motion_state))
-            check("intro.spine_recedes_after_opening",
-                  float(motion_state["spineOpacity"]) < 0.02
+            check("intro.spine_stays_behind_pages",
+                  abs(float(motion_state["spineOpacity"]) - 1) < 0.05
                   and motion_state["spineZIndex"] < motion_state["pagesZIndex"],
                   str(motion_state))
+            check("intro.leaf_z_order_flips_after_midline",
+                  motion_state["leafZIndexes"] == list(range(1, 10)), str(motion_state))
             check("intro.dynamic_thickness_follows_pages",
                   abs(motion_state["turned"] - 9) < 0.05
                   and motion_state["leftStackOpacity"] > 0.9

@@ -2085,15 +2085,15 @@ body.intro-active { overflow: hidden; }
 .leaf-glaze { position:absolute; inset:0; pointer-events:none; opacity:0; }
 .leaf-front .leaf-glaze { background:linear-gradient(90deg,rgba(255,247,230,.5),rgba(255,244,222,.08) 26%,rgba(96,68,34,.2) 68%,rgba(52,33,14,.52)); }
 .leaf-back .leaf-glaze { background:linear-gradient(270deg,rgba(255,247,230,.46),rgba(255,244,222,.08) 24%,rgba(96,68,34,.22) 66%,rgba(46,28,10,.54)); }
-.book-leaf:nth-of-type(2) { z-index:9; }
-.book-leaf:nth-of-type(3) { z-index:8; }
-.book-leaf:nth-of-type(4) { z-index:7; }
-.book-leaf:nth-of-type(5) { z-index:6; }
-.book-leaf:nth-of-type(6) { z-index:5; }
-.book-leaf:nth-of-type(7) { z-index:4; }
-.book-leaf:nth-of-type(8) { z-index:3; }
-.book-leaf:nth-of-type(9) { z-index:2; }
-.book-leaf:nth-of-type(10) { z-index:1; }
+.book-leaf:nth-of-type(2) { z-index:9; transform:translateZ(15.3px); }
+.book-leaf:nth-of-type(3) { z-index:8; transform:translateZ(13.7px); }
+.book-leaf:nth-of-type(4) { z-index:7; transform:translateZ(12.1px); }
+.book-leaf:nth-of-type(5) { z-index:6; transform:translateZ(10.5px); }
+.book-leaf:nth-of-type(6) { z-index:5; transform:translateZ(8.9px); }
+.book-leaf:nth-of-type(7) { z-index:4; transform:translateZ(7.3px); }
+.book-leaf:nth-of-type(8) { z-index:3; transform:translateZ(5.7px); }
+.book-leaf:nth-of-type(9) { z-index:2; transform:translateZ(4.1px); }
+.book-leaf:nth-of-type(10) { z-index:1; transform:translateZ(2.5px); }
 /* Closed cover occupies only the right half; its hinge is the central book spine. */
 .book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; }
 .book-cover-front,.book-cover-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; overflow:hidden; border:1px solid rgba(224,197,143,.78); border-radius:4px 13px 13px 4px; backface-visibility:hidden; }
@@ -3361,6 +3361,7 @@ option { color: #e9e1d2; background: #111a30; }
   --book-paper: #eadfc9;
   --book-page-ratio: 0.61803398875;
   --book-spread-ratio: 1.2360679775;
+  --book-spine-w: clamp(10px, 2.2vw, 15px);
 }
 .intro-stage {
   width: min(920px, 96vw);
@@ -3372,7 +3373,7 @@ option { color: #e9e1d2; background: #111a30; }
 .intro-book-wrap {
   left: 50%;
   top: 53%;
-  width: min(58vw, 56vh, 520px);
+  width: min(64vw, 58vh);
   height: auto;
   aspect-ratio: 1.2360679775;
   transform: translate(-75%, -50%);
@@ -3450,9 +3451,16 @@ option { color: #e9e1d2; background: #111a30; }
 .book-cover {
   left: 50%; top: 0; width: 50%; height: 100%;
   transform-origin: 0% 50%;
+  transform: translateZ(20px);
+  transform-style: preserve-3d;
   backface-visibility: visible;
 }
 .book-cover-front, .book-cover-inner { box-sizing: border-box; }
+/* 正反面 Z 轴微分离：避免 90° 翻转时正反面共面闪烁 */
+.book-cover-front { transform: translateZ(1.5px); }
+.book-cover-inner { transform: rotateY(180deg) translateZ(1.5px); }
+.leaf-front { transform: translateZ(0.3px); }
+.leaf-back { transform: rotateY(180deg) translateZ(0.3px); }
 .book-spine {
   left: calc(50% - 6px); width: 12px;
   background: linear-gradient(90deg, #090e1c 0%, #76634e 42%, #30283a 68%, #0c1222 100%);
@@ -3480,73 +3488,106 @@ option { color: #e9e1d2; background: #111a30; }
   100% { transform: rotateX(0) translateZ(0); }
 }
 .grimoire-intro.is-opening .book-cover-front { box-shadow: inset 0 0 0 5px rgba(210,183,130,.08), inset 0 0 38px rgba(0,0,0,.5), inset 7px 0 12px rgba(0,0,0,.32); }
+.grimoire-intro.is-opening .intro-actions {
+  animation: intro-actions-recede .55s ease-out both;
+  pointer-events: none;
+}
+@keyframes intro-actions-recede { to { opacity: 0; transform: translateY(10px); } }
 .grimoire-intro.is-opening .intro-copy { animation: intro-copy-recede .9s ease-in both; }
 @keyframes intro-copy-recede { to { opacity: 0; transform: translateY(-18px); filter: blur(5px); } }
 .grimoire-intro.is-opening .intro-orbit { animation: orbit-release 1.2s ease-out both; }
 @keyframes orbit-release { to { opacity: 0; transform: translate(-50%,-50%) rotate(18deg) scale(1.22); } }
 @media (max-width: 680px) {
   .intro-stage { width: 100vw; height: 48vh; min-height: 260px; margin-top: 22px; }
-  .intro-book-wrap { width: min(88vw, 46vh); top: 53%; transform: translate(-75%, -50%); }
+  .intro-book-wrap { width: min(92vw, 52vh); top: 53%; transform: translate(-75%, -50%); }
   .intro-actions { bottom: max(5vh, 34px); }
   .intro-copy { top: 5.5vh; }
   .spread-page { gap: 5px; }
   .spread-rule { inset: 4%; }
-  .spread-page strong { font-size: clamp(8px, 2vw, 11px); }
+  .book-cover-front .book-emblem { font-size: clamp(28px, 8vw, 42px); margin-top: 8px; }
+  .book-cover-front > strong { font-size: clamp(14px, 4.2vw, 20px); }
+  .book-cover-inner > span { font-size: clamp(24px, 7vw, 36px); }
 }
 @media (max-width: 390px) {
-  .intro-book-wrap { width: min(90vw, 42vh); transform: translate(-75%, -50%); }
+  .intro-book-wrap { width: min(94vw, 46vh); transform: translate(-75%, -50%); }
   .intro-stage { min-height: 230px; }
   .intro-card { opacity: .72; }
 }
 @media (prefers-reduced-motion: reduce) {
   .intro-book-wrap, .intro-book { animation: none !important; }
-  .grimoire-intro.is-opening .intro-copy { animation: none !important; }
+  .grimoire-intro.is-opening .intro-copy,
+  .grimoire-intro.is-opening .intro-actions { animation: none !important; }
 }
 /* The paper block itself must retain the same golden geometry as the cover. */
 .book-pages { inset: 0; }
-/* The larger folio is still legible: typography scales with the new golden page. */
-.leaf-front, .leaf-back { gap: 10px; padding: 26px 20px; }
-.leaf-front i, .leaf-back i { font-size: 28px; }
-.leaf-front b, .leaf-back b { font-size: 15px; }
-.leaf-front small, .leaf-back small { font-size: 7px; }
-.leaf-front em, .leaf-back em { font-size: 19px; }
-.leaf-kicker { font-size: 7px; }
-.leaf-verse { font-size: 12px; }
-.leaf-quote { font-size: 13px; }
-.page-quote > i { font-size: 32px; }
-.leaf-moons { gap: 12px; margin: 6px 0 4px; }
-.leaf-moons span { gap: 5px; font-size: 7px; }
-.leaf-front .leaf-moons i, .leaf-back .leaf-moons i { font-size: 20px; }
-.leaf-list { gap: 5px; margin-top: 4px; }
-.leaf-list span { min-width: 74%; gap: 6px; padding-bottom: 4px; }
-.leaf-front .leaf-list em, .leaf-back .leaf-list em { font-size: 8px; }
-.leaf-front .leaf-list small, .leaf-back .leaf-list small { font-size: 6px; }
-.leaf-steps { gap: 7px; margin-top: 4px; }
-.leaf-steps span { gap: 8px; font-size: 9px; }
-.leaf-steps strong { font-size: 7px; }
-.spread-page strong { font-size: 14px; }
-.spread-page small { font-size: 7px; }
+/* 响应式排版：随黄金比例书页尺寸自适应缩放，避免移动端文字溢出 */
+.leaf-front,
+.leaf-back {
+  gap: clamp(4px, 1.1vw, 10px);
+  padding: clamp(10px, 2.6vw, 26px) clamp(8px, 2vw, 20px);
+}
+.leaf-front i,
+.leaf-back i { font-size: clamp(16px, 2.8vw, 28px); }
+.leaf-front b,
+.leaf-back b { font-size: clamp(9px, 1.5vw, 15px); }
+.leaf-front small,
+.leaf-back small { font-size: clamp(4px, 0.75vw, 7px); }
+.leaf-front em,
+.leaf-back em { font-size: clamp(11px, 1.9vw, 19px); }
+.leaf-kicker { font-size: clamp(4px, 0.72vw, 7px); }
+.leaf-verse { font-size: clamp(7px, 1.2vw, 12px); line-height: 1.75; }
+.leaf-quote { font-size: clamp(8px, 1.3vw, 13px); line-height: 1.75; }
+.page-quote > i { font-size: clamp(18px, 3vw, 32px); }
+.leaf-moons { gap: clamp(5px, 1.1vw, 12px); margin: clamp(2px, 0.6vw, 6px) 0; }
+.leaf-moons span { gap: clamp(2px, 0.45vw, 5px); font-size: clamp(4px, 0.72vw, 7px); }
+.leaf-front .leaf-moons i,
+.leaf-back .leaf-moons i { font-size: clamp(11px, 2vw, 20px); }
+.leaf-list { gap: clamp(2px, 0.5vw, 5px); margin-top: clamp(2px, 0.4vw, 4px); width: 84%; }
+.leaf-list span { min-width: 0; width: 100%; gap: clamp(3px, 0.6vw, 6px); padding-bottom: clamp(2px, 0.4vw, 4px); }
+.leaf-front .leaf-list em,
+.leaf-back .leaf-list em { font-size: clamp(5px, 0.85vw, 8px); }
+.leaf-front .leaf-list small,
+.leaf-back .leaf-list small { font-size: clamp(3.8px, 0.62vw, 6px); }
+.leaf-steps { gap: clamp(3px, 0.7vw, 7px); margin-top: clamp(2px, 0.4vw, 4px); }
+.leaf-steps span { gap: clamp(4px, 0.8vw, 8px); font-size: clamp(5.5px, 0.92vw, 9px); }
+.leaf-steps strong { font-size: clamp(4.5px, 0.72vw, 7px); }
+.spread-page strong { font-size: clamp(8px, 1.4vw, 14px); }
+.spread-page small { font-size: clamp(4px, 0.72vw, 7px); }
 
 /* ── 书脊与书芯分离 / 中央装订沟 / 内缘翻页轴 / 动态厚度 ── */
 /* 翻页轴：右半页绕内缘（左边缘）旋转，左半页绕内缘（右边缘）旋转；封面只在书页闭合时绕内缘开合 */
 .book-leaf[data-side="right"] { transform-origin: 0% 50%; }
 .book-leaf[data-side="left"] { transform-origin: 100% 50%; }
 .book-cover { transform-origin: 0% 50%; }
-/* 书脊只保留为封面闭合时的装订边：圆脊 + 端头压线，打开时由 JS 下沉淡出 */
+/* 书脊：位于封底与纸芯之间，不再浮于翻动的纸页前方导致穿模 */
 .book-spine {
-  left: calc(50% - 6px); width: 12px;
-  border-radius: 6px 2px 2px 6px;
-  background: linear-gradient(90deg,#070c18 0%,#2b2438 26%,#6f5d4d 52%,#3a3045 76%,#0a1020 100%);
-  box-shadow: inset 1px 0 rgba(255,255,255,.12), inset -1px 0 rgba(230,203,151,.36), 0 0 10px rgba(0,0,0,.30);
-  transform-origin: 50% 50%;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--book-spine-w) / 2);
+  width: var(--book-spine-w);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #080d1b 0%, #2f2737 22%, #7f6a52 46%, #453844 64%, #1b1f33 84%, #080d1b 100%);
+  transform: translateZ(-11px);
+  box-shadow:
+    inset 1px 0 rgba(255, 255, 255, .14),
+    inset -1px 0 rgba(230, 203, 151, .34),
+    0 4px 16px rgba(0, 0, 0, .48);
 }
-.book-spine::before, .book-spine::after {
-  content:""; position:absolute; left:10%; right:10%; height:2px; border-radius:2px;
-  background: linear-gradient(90deg,rgba(230,203,151,.04),rgba(230,203,151,.48),rgba(230,203,151,.04));
-  pointer-events:none;
+.book-spine::before,
+.book-spine::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #c8ab73 0 2px, #2c2432 2px 4px);
+  opacity: .72;
 }
-.book-spine::before { top: 3.5%; }
-.book-spine::after { bottom: 3.5%; }
+.book-spine::before { top: 4px; }
+.book-spine::after { bottom: 4px; }
 /* 中央装订沟：柔和的凹槽 + 两侧纸面受光，代替贯穿页面的硬轴 */
 .book-gutter {
   position:absolute; z-index:1; left:50%; top:-.3%; bottom:-.3%; width:2.8%;
