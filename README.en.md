@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/yuluo-feather/astrbot_plugin_star_feather/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-ffb3d9" alt="License: AGPL v3"/></a>
   <a href="https://astrbot.app"><img src="https://img.shields.io/badge/AstrBot-Plugin-ff9ecb" alt="AstrBot Plugin"/></a>
-<img src="https://img.shields.io/badge/version-v0.13.2-f8a5c2" alt="v0.13.2"/>
+<img src="https://img.shields.io/badge/version-v0.14.0-f8a5c2" alt="v0.14.0"/>
 </p>
 
 <p align="center">🪶 ✨ 🌸 💫 🃏</p>
@@ -271,6 +271,13 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 ## 📜 Changelog
 
+#### v0.14.0
+
+- Added: the opening "Star Feather Grimoire" becomes a golden-ratio hardcover with nine leaves and 18 unique page layouts turning in physical stack order, with a more faithful cover, spine and inner-cover motion; the intro plus the observatory, card library, spread patterns and draw ritual share gilded-glass styling with a redesigned divination orb and floating cards
+- Added: live moon phase with surface detail on the home hero; full-screen immersive reading and stardust click feedback in the card modal; preview result cards open their card details in the drawn orientation
+- Improved: intro typography and open-book size scale with the viewport and the Open Grimoire button fades out; the plugin icon is refreshed to the card spirit portrait; the daily list reads in bounded concurrent batches and the card and spread lists reuse static indexes
+- Fixed: intro page stacking, inner-cover corners, spine occlusion and the faint left-side ghost; narrow-screen moon caption overlap with the hero button; unrevealed cards and their details stay hidden until the flip finishes
+
 #### v0.13.2
 
 - Fixed: plugin startup no longer sweeps the removed Feather Memory file-contract directory, so starting through the plugin-service channel no longer logs a spurious cleanup-failure warning
@@ -299,17 +306,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 
 - Fixed a few known bugs.
 
-#### v0.11.0
-
-- Added: Feather Memory default enrollment — an eligible private reading starts remembering preferences after the one-time notice; disabling or clearing memory keeps old context from being read back
-- Added: the observer now supports deep-linked tabs, keyboard switching and screen-reader semantics, with dialog focus and scroll behavior covered
-- Added: observer sections can retry in place after failures, and a failed host connection starts with empty data and recovers automatically
-- Changed: the tool entry's fixed closing line and the model's follow-up are now two separate messages
-- Changed: unified observer visuals, suit filtering in the card gallery, and entrance motion for pages, dialogs and preview
-- Fixed: better long-running stability; damaged rate-limit counters are treated as no record; far meteors no longer respawn after stop
-- Fixed: observer personas now show in Chinese, dark native controls and scrollbars are styled, and several list/preview interactions were corrected
-
-> Full per-version details for v0.10.1 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
+> Full per-version details for v0.11.1 and earlier live in [CHANGELOG.md](CHANGELOG.md) and the `changelogs/` directory — this page keeps only the six most recent releases.
 
 ---
 
