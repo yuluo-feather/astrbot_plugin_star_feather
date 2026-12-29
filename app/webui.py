@@ -486,7 +486,7 @@ class WebUI:
     async def h_card_image(self):
         params = query_params()
         card_id = str(params.get("id", "") or "").strip()
-        upright = str(params.get("upright", "1")) != "0"
+        upright = str(params.get("upright", "1")).strip().lower() not in ("0", "false")
         try:
             width = int(params.get("w", 180))
         except (TypeError, ValueError):

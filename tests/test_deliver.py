@@ -65,10 +65,14 @@ class TestSplitSections:
         assert parts[0].startswith("【第1张·过去】")
         assert parts[2].startswith("【总结】")
 
-    def test_less_than_two_marks_falls_back(self):
-        # 只有一个标记 → 不足以切分，走长度兜底
-        text = "【总结】一句话"
+    def test_no_marks_falls_back(self):
+        text = "没有标记的一段正文"
         assert split_sections(text, 300) == split_text(text, 300)
+
+    def test_single_mark_without_summary_still_splits(self):
+        # 单张牌漏写【总结】时，仍按【第N张】标记切分
+        text = "前言\n【第1张·你的当下】正文"
+        assert split_sections(text, 300) == ["前言", "【第1张·你的当下】正文"]
 
     def test_empty(self):
         assert split_sections("", 300) == []
@@ -378,3 +382,15 @@ class TestInterpretationReuse:
         parts = asyncio.run(run())
         text = "".join(getattr(c, "text", "") for c in parts[0])
         assert "一段。" in text and "结论。" in text
+
+    def test_single_mark_without_summary_is_structured(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.parse import (
+            parse_interpretation,
+        )
+        interp = parse_interpretation("【第1张·你的当下】一段。")
+        assert interp.structured is True
+        assert interp.sections == ("【第1张·你的当下】一段。",)
+        assert interp.summary == ""
+        plain = parse_interpretation("没有标记的一段。")
+        assert plain.structured is False
+        assert plain.sections == ("没有标记的一段。",)

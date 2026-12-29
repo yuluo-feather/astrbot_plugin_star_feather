@@ -198,6 +198,13 @@ class TestBuildRequest:
         assert build_request("daily", "今天运势").topic_key == "（今日牌运）"
         assert build_request("daily", "今天财运怎么样").topic_key == "今天财运怎么样"
 
+    def test_non_daily_topic_keeps_question_text(self):
+        from data.plugins.astrbot_plugin_star_feather.core.intent import build_request
+        assert build_request("auto", "").topic_key == ""
+        req = build_request("auto", "考研复习计划")
+        assert req.kind == "spread"
+        assert req.topic_key == req.question == "考研复习计划"
+
     def test_long_topic_key_is_bounded_and_stable(self):
         from data.plugins.astrbot_plugin_star_feather.core.intent import (
             TOPIC_KEY_MAX_LEN,

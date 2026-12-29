@@ -188,7 +188,7 @@ def _load_font(size: int, bold: bool = False, text: str | None = None):
             font = ImageFont.truetype(path, size)
         except Exception:
             continue
-        if text is None or _font_covers(font, text):
+        if text is None or (_font_covers(font, text) and _font_encodes(font, text)):
             if text is None:  # 无 text 的选择可全局复用；带 text 的选择依赖文本，不写缓存
                 _FONT_CACHE[key] = font
             return font

@@ -17,7 +17,7 @@ class ReadingRequest:
     kind: ReadingKind
     spread: str        # 牌阵名（help 时为空串）
     question: str      # 清洗后的问题主体（送 AI）
-    topic_key: str     # 解读缓存的主题分桶键
+    topic_key: str     # 今日牌运的解读分桶键；其余入口保留清洗后的问题原文
     fixed_for_day: bool  # 是否走今日固定牌运缓存
 
 

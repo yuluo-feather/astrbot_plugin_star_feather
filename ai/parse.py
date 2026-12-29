@@ -10,12 +10,13 @@ def parse_interpretation(text: str | None) -> Interpretation | None:
 
     切分只做一次：sections / summary 随对象一起产出，发送与写缓存都复用。
     标记前的前言也保留为第一段（sections[0]），供 Deliverer 发送。
+    至少有一个标记就按标记分段；没有标记的文本保留为单段原文。
     """
     if not text or not str(text).strip():
         return None
     raw = str(text).strip()
     segs = SECTION_MARK_RE.split(raw)
-    if len(segs) < 3:
+    if len(segs) < 2:
         return Interpretation(text=raw, sections=(raw,))
     parts = [s.strip() for s in segs if s.strip()]
     summary = ""

@@ -390,8 +390,9 @@ def clean_question(text: str) -> str:
 def _make(kind: ReadingKind, spread: str, fixed_for_day: bool, text: str) -> ReadingRequest:
     """把已选定的 kind / 阵名 / 固定位与清洗结果打成一个 ReadingRequest。"""
     question = clean_question(text)
+    topic_key = norm_topic(question) if kind == KIND_DAILY else question
     return ReadingRequest(kind=kind, spread=spread, question=question,
-                          topic_key=norm_topic(question), fixed_for_day=fixed_for_day)
+                          topic_key=topic_key, fixed_for_day=fixed_for_day)
 
 
 def build_request(kind: str = "auto", text: str = "", *,

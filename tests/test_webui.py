@@ -371,6 +371,30 @@ def test_card_image_is_webp_and_reversed_differs():
     assert ui.card_image(PICK["card"]["id"], True, 120) is upright  # 同尺寸只编码一次
 
 
+@pytest.mark.parametrize("raw,expected_upright", [
+    ("1", True),
+    ("0", False),
+    ("false", False),
+    ("False", False),
+    (False, False),
+])
+def test_card_image_handler_parses_false_upright_values(monkeypatch, raw, expected_upright):
+    from data.plugins.astrbot_plugin_star_feather.app import webui as webui_module
+
+    _, ui = _make({})
+    seen = {}
+
+    async def fake_async(card_id, upright=True, width=180):
+        seen["upright"] = upright
+        return {"mime": "image/webp"}
+
+    monkeypatch.setattr(ui, "card_image_async", fake_async)
+    monkeypatch.setattr(webui_module, "query_params",
+                        lambda: {"id": PICK["card"]["id"], "upright": raw, "w": "120"})
+    asyncio.run(ui.h_card_image())
+    assert seen["upright"] is expected_upright
+
+
 def test_card_back_image_uses_the_webp_asset():
     from data.plugins.astrbot_plugin_star_feather.render.assets import card_back_path
 

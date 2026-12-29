@@ -75,7 +75,7 @@ def split_sections(text: str, fallback_size: int) -> list[str]:
     if not text:
         return []
     segs = SECTION_MARK_RE.split(text)
-    if len(segs) < 3:  # segs[0] 为标记前前言；不足两个标记段则按长度兜底
+    if len(segs) < 2:  # segs[0] 为标记前前言；没有任何标记才按长度兜底
         return split_text(text, fallback_size)
     output = []
     preamble = segs[0].strip()

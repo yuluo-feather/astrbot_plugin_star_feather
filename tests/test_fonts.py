@@ -51,6 +51,34 @@ class TestFont:
         with pytest.raises(RuntimeError, match="默认字体"):
             fonts._load_font(22, text="灵感火花")
 
+    def test_candidate_font_must_also_encode_text(self, monkeypatch):
+        """候选链里的字体既要覆盖字形，也要能编码文本——与缓存命中分支同口径。"""
+        class _Unencodable:
+            path = "unencodable.ttf"
+
+            @staticmethod
+            def getlength(text):
+                raise UnicodeEncodeError("latin-1", text, 0, 1, "ordinal not in range(256)")
+
+        class _Good:
+            path = "good.ttf"
+
+            @staticmethod
+            def getlength(text):
+                return 10.0
+
+        fonts._FONT_CACHE.clear()
+        fonts._FONT_CMAP.clear()
+        monkeypatch.setattr(fonts, "_font_candidates",
+                            lambda bold: ("unencodable.ttf", "good.ttf"))
+        monkeypatch.setattr(fonts.os.path, "exists", lambda p: True)
+        monkeypatch.setattr(fonts, "_load_static_cmap", lambda p: None)
+        monkeypatch.setattr(
+            fonts.ImageFont, "truetype",
+            lambda path, size, *args, **kwargs: (
+                _Unencodable() if path == "unencodable.ttf" else _Good()))
+        assert isinstance(fonts._load_font(20, text="中文"), _Good)
+
     def test_load_font_keeps_builtin_when_covered(self):
         f = fonts._load_font(20, text="权杖王后正位")
         assert "StarFeather" in (getattr(f, "path", "") or "")
