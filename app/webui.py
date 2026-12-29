@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import copy
 import io
 import random
 import threading
@@ -21,6 +22,7 @@ from ..adapters.web import json_body, query_params
 from ..ai.parse import interpretation_from_record, validate_interpret_structure_strict
 from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
+from ..core.log import log
 from ..core.settings import STRUCTURE_CHECK_STRICT
 from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT, SPREAD_SCENARIOS
 from ..core.tarot_data import SUIT_CN, TAROT_CARDS
@@ -55,6 +57,8 @@ class WebUI:
         self._thumbs: OrderedDict[tuple, dict] = OrderedDict()
         self._thumbs_lock = threading.Lock()
         self._thumb_flight = SingleFlight()
+        self._cards_cache: list[dict] | None = None
+        self._spreads_cache: list[dict] | None = None
 
     def register(self, context) -> bool:
         """把接口挂到宿主；老版本 AstrBot 没有这个能力时静默跳过。"""
@@ -118,8 +122,8 @@ class WebUI:
     async def _read_records_bounded(self, uids: list[str]) -> list:
         """按固定并发上限读记录；返回顺序与 uids 一致。
 
-        只服务概览这类「全量统计」：没有提前停止，统计口径与串行版本一致。
-        列表仍走串行，因为它有「凑满 _MAX_LIST 即停」的语义。
+        概览一次传入全量 uids；列表按批传入（每批不超过剩余名额），
+        以保留「凑满 _MAX_LIST 即停」的语义，也不在满额后多读记录。
         """
         results: list = [None] * len(uids)
         workers = min(_OVERVIEW_READ_CONCURRENCY, len(uids))
@@ -140,23 +144,29 @@ class WebUI:
         users = await self.daily.users_for(today)
         items: list[dict] = []
         scanned = 0
-        for uid in reversed(users):
-            if len(items) >= _MAX_LIST:
-                break
-            scanned += 1
-            record = await self.daily.read_record(uid)
-            if record is None or record.date != today:
-                continue
-            card = _CARDS_BY_ID.get(record.card_id, {})
-            items.append({
-                "uid": uid,
-                "card_id": record.card_id,
-                "card_cn": card.get("cn", record.card_id),
-                "upright": record.upright,
-                "spirit": record.spirit_line,
-                "topics": len(record.interps),
-                "stale": self._record_stale(record),
-            })
+        rev_users = list(reversed(users))
+        offset = 0
+        while offset < len(rev_users) and len(items) < _MAX_LIST:
+            batch_size = min(_OVERVIEW_READ_CONCURRENCY, _MAX_LIST - len(items))
+            chunk = rev_users[offset:offset + batch_size]
+            offset += len(chunk)
+            records = await self._read_records_bounded(chunk)
+            for uid, record in zip(chunk, records):
+                scanned += 1
+                if record is None or record.date != today:
+                    continue
+                card = _CARDS_BY_ID.get(record.card_id, {})
+                items.append({
+                    "uid": uid,
+                    "card_id": record.card_id,
+                    "card_cn": card.get("cn", record.card_id),
+                    "upright": record.upright,
+                    "spirit": record.spirit_line,
+                    "topics": len(record.interps),
+                    "stale": self._record_stale(record),
+                })
+                if len(items) >= _MAX_LIST:
+                    break
         return {
             "date": today,
             "items": items,
@@ -212,7 +222,9 @@ class WebUI:
         return False
 
     def cards(self) -> list[dict]:
-        """牌典索引：列表摘要也直接取自 AI 共用的知识层。"""
+        """牌典索引：列表摘要也直接取自 AI 共用的知识层（静态数据只构建一次）。"""
+        if self._cards_cache is not None:
+            return copy.deepcopy(self._cards_cache)
         result = []
         for card in TAROT_CARDS:
             knowledge = CARD_KNOWLEDGE.get(card["id"], {})
@@ -227,7 +239,8 @@ class WebUI:
                 "up_keywords": list(up.get("keywords", ())),
                 "down_keywords": list(down.get("keywords", ())),
             })
-        return result
+        self._cards_cache = result
+        return copy.deepcopy(result)
 
     def card_detail(self, card_id: str) -> dict:
         """单张牌详情：旧字段保留兼容，牌典主释义来自 AI 共用知识层。"""
@@ -262,7 +275,9 @@ class WebUI:
         }
 
     def spreads(self) -> list[dict]:
-        """牌阵清单：场景与牌位说明与 AI 共用 core/spreads.py 的定义。"""
+        """牌阵清单：场景与牌位说明与 AI 共用 core/spreads.py 的定义（静态数据只构建一次）。"""
+        if self._spreads_cache is not None:
+            return copy.deepcopy(self._spreads_cache)
         result = []
         for name, positions in FORMATIONS.items():
             result.append({
@@ -273,7 +288,8 @@ class WebUI:
                                or POSITION_BASE.get(p, "")}
                               for p in positions],
             })
-        return result
+        self._spreads_cache = result
+        return copy.deepcopy(result)
 
     # ---- 占卜预览：独立 RNG，不写缓存、不计次数、不走消息投递 ----
 
@@ -479,6 +495,9 @@ class WebUI:
             return await self.card_image_async(card_id, upright, width)
         except FileNotFoundError as e:
             return {"status": "error", "message": str(e)}, 404
+        except (OSError, ValueError) as e:
+            log.warning(f"牌面图片读取失败（{card_id}）: {type(e).__name__}: {e}")
+            return {"status": "error", "message": "牌面图片暂时无法读取"}, 500
 
 
 def register_web_apis(context, container, version: str = "") -> bool:

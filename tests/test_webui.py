@@ -134,6 +134,63 @@ def test_daily_list_prefers_the_most_recent_valid_users_past_the_cap(monkeypatch
     assert [item["uid"] for item in data["items"]] == ["u3", "u2"]
 
 
+def test_daily_list_does_not_read_past_the_cap(monkeypatch):
+    """凑满 _MAX_LIST 后不再多读记录，避免无效 KV 读取与异常传播。"""
+    from data.plugins.astrbot_plugin_star_feather.app import webui as webui_module
+
+    monkeypatch.setattr(webui_module, "_MAX_LIST", 2)
+    uids = ["u{}".format(index) for index in range(12)]
+    kv = {"sf_daily_index": {"date": DAY, "uids": uids}}
+    daily, ui = _make(kv)
+    for uid in uids:
+        _seed(daily, uid)
+    reads = []
+    original = daily.read_record
+
+    async def counting_read_record(uid):
+        reads.append(uid)
+        return await original(uid)
+
+    monkeypatch.setattr(daily, "read_record", counting_read_record)
+    data = asyncio.run(ui.daily_list())
+    assert [item["uid"] for item in data["items"]] == ["u11", "u10"]
+    assert data["truncated"] is True
+    assert sorted(reads) == ["u10", "u11"]
+
+
+def test_daily_list_batches_preserve_recent_first_order():
+    """超过单批并发数时仍按最近优先返回全部有效记录。"""
+    uids = ["u{}".format(index) for index in range(20)]
+    kv = {"sf_daily_index": {"date": DAY, "uids": uids}}
+    daily, ui = _make(kv)
+    for uid in uids:
+        _seed(daily, uid)
+    data = asyncio.run(ui.daily_list())
+    assert [item["uid"] for item in data["items"]] == list(reversed(uids))
+    assert data["indexed_total"] == 20
+    assert data["shown"] == 20
+    assert data["truncated"] is False
+
+
+def test_cards_and_spreads_caches_return_isolated_copies():
+    _, ui = _make({})
+    cards = ui.cards()
+    cards[0]["id"] = "mutated"
+    cards[0]["up_keywords"].append("mutated")
+    again = ui.cards()
+    assert again is not cards
+    assert again[0]["id"] != "mutated"
+    assert "mutated" not in again[0]["up_keywords"]
+    assert ui._cards_cache is not None
+    spreads = ui.spreads()
+    spreads[0]["name"] = "mutated"
+    spreads[0]["positions"].append({"name": "额外", "meaning": "改缓存"})
+    spreads_again = ui.spreads()
+    assert spreads_again[0]["name"] != "mutated"
+    assert all(position["name"] != "额外" for position in spreads_again[0]["positions"])
+    assert ui._spreads_cache is not None
+
+
 def test_detail_serializes_topics_and_stale_flag():
     kv = {}
     daily, ui = _make(kv)
@@ -386,6 +443,44 @@ def test_card_image_handler_awaits_async_path(monkeypatch):
     result = asyncio.run(ui.h_card_image())
     assert result == {"mime": "image/webp"}
     assert seen == {"card_id": PICK["card"]["id"], "upright": False, "width": 120}
+
+
+def test_card_image_handler_reports_unreadable_image(monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather.app import webui as webui_module
+
+    _, ui = _make({})
+    warnings = []
+
+    class StubLog:
+        def warning(self, *args, **kwargs):
+            warnings.append(args)
+
+    async def broken(card_id, upright=True, width=180):
+        raise OSError("broken webp")
+
+    monkeypatch.setattr(ui, "card_image_async", broken)
+    monkeypatch.setattr(webui_module, "query_params",
+                        lambda: {"id": PICK["card"]["id"], "w": "120"})
+    monkeypatch.setattr(webui_module, "log", StubLog())
+    result, status = asyncio.run(ui.h_card_image())
+    assert status == 500
+    assert result == {"status": "error", "message": "牌面图片暂时无法读取"}
+    assert warnings
+
+
+def test_card_image_handler_keeps_404_for_unknown_card(monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather.app import webui as webui_module
+
+    _, ui = _make({})
+
+    async def missing(card_id, upright=True, width=180):
+        raise FileNotFoundError("没有这张牌")
+
+    monkeypatch.setattr(ui, "card_image_async", missing)
+    monkeypatch.setattr(webui_module, "query_params", lambda: {"id": "not-a-card"})
+    result, status = asyncio.run(ui.h_card_image())
+    assert status == 404
+    assert result["status"] == "error"
 
 
 class _Host:

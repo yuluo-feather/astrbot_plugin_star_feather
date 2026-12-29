@@ -2085,15 +2085,7 @@ body.intro-active { overflow: hidden; }
 .leaf-glaze { position:absolute; inset:0; pointer-events:none; opacity:0; }
 .leaf-front .leaf-glaze { background:linear-gradient(90deg,rgba(255,247,230,.5),rgba(255,244,222,.08) 26%,rgba(96,68,34,.2) 68%,rgba(52,33,14,.52)); }
 .leaf-back .leaf-glaze { background:linear-gradient(270deg,rgba(255,247,230,.46),rgba(255,244,222,.08) 24%,rgba(96,68,34,.22) 66%,rgba(46,28,10,.54)); }
-.book-leaf:nth-of-type(2) { z-index:9; transform:translateZ(15.3px); }
-.book-leaf:nth-of-type(3) { z-index:8; transform:translateZ(13.7px); }
-.book-leaf:nth-of-type(4) { z-index:7; transform:translateZ(12.1px); }
-.book-leaf:nth-of-type(5) { z-index:6; transform:translateZ(10.5px); }
-.book-leaf:nth-of-type(6) { z-index:5; transform:translateZ(8.9px); }
-.book-leaf:nth-of-type(7) { z-index:4; transform:translateZ(7.3px); }
-.book-leaf:nth-of-type(8) { z-index:3; transform:translateZ(5.7px); }
-.book-leaf:nth-of-type(9) { z-index:2; transform:translateZ(4.1px); }
-.book-leaf:nth-of-type(10) { z-index:1; transform:translateZ(2.5px); }
+/* 纸页初始 translateZ / z-index 由 grimoire-intro.js 按实际页数写入，CSS 不再写死页数。 */
 /* Closed cover occupies only the right half; its hinge is the central book spine. */
 .book-cover { position:absolute; z-index:5; left:50%; top:0; width:50%; height:100%; transform-origin:left center; transform:translateZ(3px); transform-style:preserve-3d; }
 .book-cover-front,.book-cover-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; overflow:hidden; border:1px solid rgba(224,197,143,.78); border-radius:4px 13px 13px 4px; backface-visibility:hidden; }
@@ -3424,13 +3416,6 @@ option { color: #e9e1d2; background: #111a30; }
   aspect-ratio: .61803398875;
   border-block: 1px solid rgba(120,94,59,.18);
 }
-.spread-page-left {
-  opacity: 0;
-  border-left: 1px solid rgba(120,94,59,.18);
-  border-right: 1px solid rgba(107,84,53,.24);
-  background: linear-gradient(270deg, #d9cbb0 0%, #f1e7d4 13%, #e9dec9 100%);
-  box-shadow: inset -13px 0 18px rgba(93,71,46,.12), inset 5px 0 8px rgba(255,255,255,.2);
-}
 .spread-page-right {
   border-right: 1px solid rgba(120,94,59,.18);
   background: linear-gradient(90deg, #d9cbb0 0%, #f1e7d4 13%, #e9dec9 100%);
@@ -3461,11 +3446,6 @@ option { color: #e9e1d2; background: #111a30; }
 .book-cover-inner { transform: rotateY(180deg) translateZ(1.5px); }
 .leaf-front { transform: translateZ(0.3px); }
 .leaf-back { transform: rotateY(180deg) translateZ(0.3px); }
-.book-spine {
-  left: calc(50% - 6px); width: 12px;
-  background: linear-gradient(90deg, #090e1c 0%, #76634e 42%, #30283a 68%, #0c1222 100%);
-  box-shadow: inset 1px 0 rgba(255,255,255,.12), inset -1px 0 rgba(230,203,151,.3), 0 0 12px rgba(0,0,0,.34);
-}
 .intro-book-wrap::before {
   content: ""; position: absolute; z-index: -1; left: 50%; top: 52%;
   width: 112%; height: 118%; transform: translate(-50%,-50%);
@@ -3518,8 +3498,8 @@ option { color: #e9e1d2; background: #111a30; }
   .grimoire-intro.is-opening .intro-copy,
   .grimoire-intro.is-opening .intro-actions { animation: none !important; }
 }
-/* The paper block itself must retain the same golden geometry as the cover. */
-.book-pages { inset: 0; }
+/* Symmetric micro-overhang preserves exact 50% spine axis & golden ratio while showing board edges. */
+.book-pages { inset: 1.6% 0.8% 1.6% 0.8%; }
 /* 响应式排版：随黄金比例书页尺寸自适应缩放，避免移动端文字溢出 */
 .leaf-front,
 .leaf-back {
@@ -3611,15 +3591,6 @@ option { color: #e9e1d2; background: #111a30; }
   pointer-events:none;
 }
 /* 纸页靠装订沟一侧的弧度受光与内侧阴影 */
-.spread-page-left {
-  background:
-    linear-gradient(270deg, rgba(68,46,22,.20) 0%, rgba(255,251,240,.30) 4.4%, rgba(255,251,240,0) 17%),
-    linear-gradient(270deg, #d6c6a8 0%, #f1e7d4 11%, #e9dec9 100%);
-  box-shadow:
-    inset -18px 0 24px -10px rgba(84,60,34,.32),
-    inset -4px 0 7px rgba(56,38,18,.22),
-    inset 10px 0 18px rgba(255,250,238,.14);
-}
 .spread-page-right {
   background:
     linear-gradient(90deg, rgba(68,46,22,.20) 0%, rgba(255,251,240,.30) 4.4%, rgba(255,251,240,0) 17%),
@@ -3650,9 +3621,9 @@ option { color: #e9e1d2; background: #111a30; }
   border-radius:2px 0 0 2px; pointer-events:none;
   background: repeating-linear-gradient(0deg,#b3a486 0 1px,#e9dfc9 1px 2.6px);
   box-shadow: -4px 3px 8px rgba(0,0,0,.28), inset 1px 0 3px rgba(103,78,46,.2);
-  opacity: calc(var(--turned, 0) / 9);
+  opacity: calc(var(--turned, 0) / var(--leaf-count, 9));
 }
-.book-pages::before { opacity: calc(1 - var(--turned, 0) / 9 * .58); }
+.book-pages::before { opacity: calc(1 - var(--turned, 0) / var(--leaf-count, 9) * .58); }
 /* 摊开后左半边的封底衬板（只在打开后显现，闭合时隐藏） */
 .book-back::after {
   content:""; position:absolute; top:.2%; bottom:.2%; right:99.6%; width:101%;
@@ -3660,7 +3631,7 @@ option { color: #e9e1d2; background: #111a30; }
   background:linear-gradient(260deg,#342b36,#171d32 25%,#27243b);
   border:1px solid rgba(218,194,145,.32);
   box-shadow:inset 0 0 28px rgba(0,0,0,.5);
-  opacity:0; transition: opacity .45s ease .25s; pointer-events:none;
+  opacity:0; transition: opacity .42s ease .48s; pointer-events:none;
 }
 .grimoire-intro.is-opening .book-back::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
@@ -3695,4 +3666,233 @@ option { color: #e9e1d2; background: #111a30; }
 #card-modal.is-immersive .modal-panel.orientation-shift { animation: arcana-modal-shift .58s cubic-bezier(.2,.72,.2,1) both; }
 @media (prefers-reduced-motion: reduce) {
   .moon-orbit { rotate: -27deg; }
+}
+
+
+/* ── 星羽秘境 · 视觉氛围与工艺精修层 ───────────────────────────────── */
+
+/* 序幕占卜水晶球：多层玻璃折射 + 内生星云微旋 + 鎏金星盘环 + 雕花底座 */
+.intro-crystal {
+  width: 82px;
+  height: 82px;
+  right: 17%;
+  bottom: 8%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 31% 25%, rgba(255, 255, 255, .96) 0%, rgba(218, 232, 255, .62) 10%, rgba(132, 160, 214, .24) 30%, transparent 56%),
+    radial-gradient(circle at 66% 74%, rgba(226, 198, 144, .34) 0%, rgba(154, 132, 196, .18) 38%, transparent 66%),
+    radial-gradient(circle at 50% 50%, rgba(28, 38, 74, .65) 0%, rgba(10, 16, 36, .88) 72%, rgba(176, 196, 238, .22) 100%);
+  box-shadow:
+    0 0 42px rgba(156, 178, 232, .34),
+    0 0 88px rgba(214, 186, 132, .12),
+    inset 0 0 24px rgba(220, 234, 255, .36),
+    inset 0 -14px 22px rgba(22, 18, 44, .72),
+    inset 0 0 0 1px rgba(224, 206, 172, .38);
+  animation: crystal-orb-float 4.8s ease-in-out infinite;
+}
+.intro-crystal::before {
+  inset: -12px;
+  border: 1px solid rgba(220, 196, 148, .32);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 60deg,
+    rgba(232, 206, 152, .36) 90deg,
+    transparent 125deg 235deg,
+    rgba(168, 192, 238, .32) 265deg,
+    transparent 305deg 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  animation: crystal-ring-spin 16s linear infinite;
+}
+.intro-crystal::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 58px;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 42% 42% / 68% 68% 32% 32%;
+  border: 1px solid rgba(224, 196, 140, .58);
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(238, 212, 160, .42), transparent 62%),
+    linear-gradient(180deg, #3b313f 0%, #1c1826 58%, #0f1120 100%);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, .58),
+    inset 0 2px 4px rgba(244, 222, 174, .34);
+  pointer-events: none;
+}
+.intro-crystal span {
+  width: 6px;
+  height: 6px;
+  left: 19px;
+  top: 16px;
+  background: #fffdf5;
+  box-shadow:
+    0 0 18px 6px rgba(226, 236, 255, .74),
+    24px 28px 18px 2px rgba(228, 200, 144, .32);
+}
+@keyframes crystal-orb-float {
+  0%, 100% { transform: translateY(0) scale(1); filter: brightness(1); }
+  50% { transform: translateY(-9px) scale(1.045); filter: brightness(1.14); }
+}
+@keyframes crystal-ring-spin {
+  to { transform: rotate(360deg); }
+}
+.grimoire-intro.is-opening .intro-crystal {
+  animation: crystal-recede .75s ease-in both;
+}
+@keyframes crystal-recede {
+  to { opacity: 0; transform: translate(24px, 18px) scale(.82); }
+}
+
+/* 序幕漂浮塔罗牌：双层烫金细框与丝绒微光 */
+.intro-card {
+  border-color: rgba(228, 204, 154, .74);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(138, 126, 178, .34), transparent 56%),
+    linear-gradient(155deg, #252946 0%, #10172b 62%, #1d182f 100%);
+  box-shadow:
+    0 22px 46px rgba(0, 0, 0, .44),
+    0 0 24px rgba(214, 186, 132, .12),
+    inset 0 0 0 4px rgba(219, 191, 139, .10);
+}
+.intro-card::before {
+  border-color: rgba(226, 200, 148, .38);
+}
+
+/* 观星大厅 Hero：星象观测台质感、鎏金角标与柔光月晕 */
+.daily-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(224, 198, 148, .30);
+  background:
+    radial-gradient(ellipse 68% 92% at 86% 48%, rgba(196, 172, 128, .12), rgba(114, 122, 176, .08) 44%, transparent 72%),
+    radial-gradient(ellipse 52% 80% at 14% 100%, rgba(128, 102, 162, .16), transparent 65%),
+    linear-gradient(135deg, rgba(22, 30, 56, .92) 0%, rgba(11, 17, 36, .94) 58%, rgba(20, 18, 38, .92) 100%);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, .34),
+    inset 0 1px rgba(255, 244, 222, .12),
+    inset 0 -1px rgba(220, 194, 142, .08);
+}
+.daily-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 18% 24%, rgba(255, 245, 218, .55) 50%, transparent 100%),
+    radial-gradient(1px 1px at 54% 18%, rgba(232, 208, 164, .45) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 72% 76%, rgba(224, 232, 255, .42) 50%, transparent 100%),
+    radial-gradient(1px 1px at 38% 82%, rgba(240, 218, 172, .4) 50%, transparent 100%);
+  opacity: .75;
+}
+.daily-hero::after {
+  content: "";
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(232, 204, 148, .55) 35%, rgba(232, 204, 148, .55) 65%, transparent);
+}
+
+/* 观星大厅统计卡：顶部烫金发丝线 + 悬浮微光 */
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(220, 194, 144, .22);
+  background:
+    linear-gradient(160deg, rgba(26, 35, 62, .88) 0%, rgba(12, 18, 36, .88) 100%);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, .24),
+    inset 0 1px rgba(255, 244, 220, .09);
+  transition: transform .26s var(--ease-out), border-color .26s, box-shadow .26s;
+}
+.stat-card::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(228, 200, 144, .65), transparent);
+  opacity: .7;
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(228, 200, 144, .44);
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, .32),
+    0 0 22px rgba(218, 190, 134, .10),
+    inset 0 1px rgba(255, 246, 226, .14);
+}
+.stat-value {
+  font-family: Georgia, "Songti SC", serif;
+  letter-spacing: .04em;
+  text-shadow: 0 0 20px rgba(226, 198, 144, .18);
+}
+
+/* 列表行与详情容器：统一古金玻璃质地 */
+.user {
+  transition: transform .2s var(--ease-out), border-color .22s, background .22s, box-shadow .22s;
+}
+.user:hover {
+  border-color: rgba(226, 198, 144, .34);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 246, 224, .06);
+}
+.detail {
+  border-color: rgba(220, 194, 144, .22);
+  background: linear-gradient(155deg, rgba(22, 30, 54, .90) 0%, rgba(11, 17, 34, .92) 100%);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, .28), inset 0 1px rgba(255, 246, 226, .08);
+}
+
+/* 塔罗牌典：卡片悬浮微抬与内框金光 */
+.card-cell {
+  border-color: rgba(218, 192, 140, .18);
+  transition: transform .24s var(--ease-out), border-color .24s, box-shadow .24s;
+}
+.card-cell:hover {
+  transform: translateY(-3px);
+  border-color: rgba(228, 200, 144, .46);
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, .34),
+    0 0 20px rgba(218, 190, 134, .10),
+    inset 0 1px rgba(255, 246, 224, .12);
+}
+
+/* 牌阵秘图与抽牌仪式：呼应主色调的星辉暗光 */
+#panel-spreads .spread-stage {
+  box-shadow:
+    inset 0 0 42px rgba(218, 190, 134, .04),
+    0 16px 36px rgba(0, 0, 0, .22);
+}
+.preview-ritual {
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, .28),
+    inset 0 1px rgba(255, 244, 220, .10),
+    inset 0 0 56px rgba(176, 152, 214, .05);
+}
+
+/* 移动端水晶球微缩适配 */
+@media (max-width: 680px) {
+  .intro-crystal {
+    width: 60px;
+    height: 60px;
+    right: 8%;
+    bottom: 5%;
+  }
+  .intro-crystal::before { inset: -9px; }
+  .intro-crystal::after { width: 42px; height: 13px; bottom: -10px; }
+}
+
+/* 减少动态效果：关闭新增动画 */
+@media (prefers-reduced-motion: reduce) {
+  .intro-crystal,
+  .intro-crystal::before { animation: none !important; }
+  .stat-card:hover,
+  .card-cell:hover { transform: none !important; }
 }

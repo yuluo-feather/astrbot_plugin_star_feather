@@ -106,6 +106,7 @@ def main():
                 leafBackZ: faceZ(faces[1]),
                 leafRestZ: leaves.map(faceZ),
                 leafRestZIndex: leaves.map(el => Number(getComputedStyle(el).zIndex)),
+                leafCountVar: getComputedStyle(book).getPropertyValue('--leaf-count').trim(),
                 closedLeftStackOpacity: getComputedStyle(pages, '::after').opacity,
                 closedRightStackOpacity: getComputedStyle(pages, '::before').opacity,
                 bookWrapRatio: wrap.offsetWidth / wrap.offsetHeight,
@@ -153,6 +154,8 @@ def main():
                   abs(book_geometry["coverFrontZ"] - book_geometry["coverInnerZ"]) >= 2.5
                   and abs(book_geometry["leafFrontZ"] - book_geometry["leafBackZ"]) >= 0.5,
                   str(book_geometry))
+            check("intro.leaf_count_var_matches",
+                  book_geometry["leafCountVar"] == "9", str(book_geometry))
             check("intro.flip_axis_at_inner_edge",
                   book_geometry["leafOrigin"].startswith("0px")
                   and book_geometry["coverOrigin"].startswith("0px")
