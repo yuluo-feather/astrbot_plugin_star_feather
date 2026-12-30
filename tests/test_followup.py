@@ -271,3 +271,34 @@ def test_service_rejects_concurrent_followup_for_same_key():
         assert len(interp.calls) == 1
 
     asyncio.run(go())
+
+
+def test_service_stale_snapshot_does_not_contaminate_new_reading():
+    async def go():
+        gate = asyncio.Event()
+
+        class _SlowInterp(_Interp):
+            async def followup(self, **kwargs):
+                self.calls.append(kwargs)
+                await gate.wait()
+                return "旧牌局的回答"
+
+        store = FollowupStore(ttl=1800, max_turns=3, cooldown=0.0, clock=lambda: 1000.0)
+        interp = _SlowInterp()
+        svc = FollowupService(store=store, interpreter=interp, settings=parse(None))
+        store.record(_snapshot())
+        pending = asyncio.create_task(svc.execute(KEY, "补抽 旧牌局的问题"))
+        while not interp.calls:
+            await asyncio.sleep(0)
+        fresh = _snapshot(formation="羽时三刻")
+        store.record(fresh)
+        gate.set()
+        out = await pending
+        assert out.ok is False and out.status == "stale"
+        current = store.get_active(KEY)
+        assert current is fresh
+        assert current.turn_count == 0 and current.turns == []
+        assert current.clarifier is None
+        assert current.question == "最近怎么样"
+
+    asyncio.run(go())

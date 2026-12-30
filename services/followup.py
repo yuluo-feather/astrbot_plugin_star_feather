@@ -283,7 +283,7 @@ class ReadingSnapshot:
 @dataclass(frozen=True)
 class FollowupOutcome:
     ok: bool
-    status: str  # "ok" | "empty" | "expired" | "limit" | "cooldown" | "busy" | "disabled" | "ai_failed"
+    status: str  # "ok" | "empty" | "expired" | "stale" | "limit" | "cooldown" | "busy" | "disabled" | "ai_failed"
     text: str
     turn: int = 0
     max_turns: int = DEFAULT_FOLLOWUP_MAX_TURNS
@@ -344,11 +344,15 @@ class FollowupStore:
             return int(remain) + 1 if remain > 0 else 0
 
     def commit_turn(self, key: str, turn: FollowupTurn,
-                    clarifier: dict | None = None) -> ReadingSnapshot | None:
+                    clarifier: dict | None = None, *,
+                    snapshot: ReadingSnapshot | None = None) -> ReadingSnapshot | None:
+        """把一轮追问计入快照；给了 snapshot 时只认同一份快照，防止旧回答写到新牌局上。"""
         now = self._clock()
         with self._lock:
             snap = self._items.get(key)
             if snap is None or snap.is_expired(now, self.ttl):
+                return None
+            if snapshot is not None and snap is not snapshot:
                 return None
             if clarifier is not None and snap.clarifier is None:
                 snap.clarifier = clarifier
@@ -535,9 +539,18 @@ class FollowupService:
             clarifier=clarifier_new,
             ts=time.monotonic(),
         )
-        updated = self.store.commit_turn(key, turn_obj, clarifier=clarifier_new)
-        turn_no = updated.turn_count if updated else snap.turn_count + 1
-        rem = updated.remaining_turns(self.store.max_turns) if updated else max(0, self.store.max_turns - turn_no)
+        updated = self.store.commit_turn(
+            key, turn_obj, clarifier=clarifier_new, snapshot=snap)
+        if updated is None:
+            return FollowupOutcome(
+                ok=False,
+                status="stale",
+                text="这局牌已经翻篇啦（新的占卜已经开始或追问已超过有效期），本轮不计次，请对着当前牌面重新追问吧。",
+                max_turns=self.store.max_turns,
+                formation=snap.formation,
+            )
+        turn_no = updated.turn_count
+        rem = updated.remaining_turns(self.store.max_turns)
         next_suggested = tuple(build_suggested_prompts(
             snap.formation, snap.picks,
             clarifier_available=(allow_clarifier and clarifier_eff is None)))
