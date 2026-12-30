@@ -190,7 +190,16 @@ async def followup_entry(container, incoming: IncomingEvent,
             await messenger.send_text("当前群聊缺少可用的群标识，暂时无法使用追问；请私聊或在能识别群号的会话里再试。")
             return
         outcome = await svc.execute(key, text, umo=incoming.conversation_id)
-        await messenger.send_text(format_followup_reply(outcome))
+        reply = format_followup_reply(outcome)
+        try:
+            sent = await messenger.send_text(reply)
+        except Exception:
+            if outcome.ok:
+                svc.rollback_outcome(key, outcome)
+            raise
+        if outcome.ok and not sent:
+            svc.rollback_outcome(key, outcome)
+            log.warning("追问回答发送失败，已回滚本轮追问记录")
     except Exception as e:
         log.error(f"追问处理失败: {_exc_detail(e)}", exc_info=True)
         await messenger.send_text("这次追问断线了……本羽稍后再为你续上。")

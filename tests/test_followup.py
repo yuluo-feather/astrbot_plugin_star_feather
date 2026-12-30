@@ -327,3 +327,66 @@ def test_followup_entry_fails_closed_without_group_key():
     messenger = _Messenger()
     asyncio.run(handlers.followup_entry(container, incoming, messenger, "问题"))
     assert messenger.sent and "群标识" in messenger.sent[0]
+
+
+def test_followup_send_failure_rolls_back_turn():
+    from types import SimpleNamespace
+
+    from data.plugins.astrbot_plugin_star_feather.app import handlers
+
+    class _Messenger:
+        def __init__(self, ok):
+            self.ok = ok
+            self.sent = []
+
+        async def send_text(self, text):
+            self.sent.append(text)
+            return self.ok
+
+    svc, store, interp, _ = _service()
+    store.record(_snapshot(key="p:u1"))
+    container = SimpleNamespace(followup=svc)
+    incoming = SimpleNamespace(user_id="u1", conversation_scope="private",
+                               group_id="", conversation_id="umo")
+
+    failing = _Messenger(ok=False)
+    asyncio.run(handlers.followup_entry(container, incoming, failing, "第一问"))
+    assert failing.sent
+    snap = store.get_active("p:u1")
+    assert snap.turn_count == 0 and snap.turns == []
+    assert snap.last_turn_at == 0.0
+    assert snap.clarifier is None
+
+    ok_messenger = _Messenger(ok=True)
+    asyncio.run(handlers.followup_entry(container, incoming, ok_messenger, "第一问"))
+    snap = store.get_active("p:u1")
+    assert snap.turn_count == 1 and len(snap.turns) == 1
+    assert len(interp.calls) == 2
+
+
+def test_followup_send_exception_rolls_back_turn():
+    from types import SimpleNamespace
+
+    from data.plugins.astrbot_plugin_star_feather.app import handlers
+
+    class _Messenger:
+        def __init__(self):
+            self.sent = []
+
+        async def send_text(self, text):
+            self.sent.append(text)
+            if len(self.sent) == 1:
+                raise RuntimeError("send failed")
+            return True
+
+    svc, store, _, _ = _service()
+    store.record(_snapshot(key="p:u1"))
+    container = SimpleNamespace(followup=svc)
+    incoming = SimpleNamespace(user_id="u1", conversation_scope="private",
+                               group_id="", conversation_id="umo")
+    messenger = _Messenger()
+    asyncio.run(handlers.followup_entry(container, incoming, messenger, "补抽 第一问"))
+    snap = store.get_active("p:u1")
+    assert snap.turn_count == 0 and snap.turns == []
+    assert snap.clarifier is None
+    assert len(messenger.sent) == 2

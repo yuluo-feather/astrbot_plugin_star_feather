@@ -292,6 +292,8 @@ class FollowupOutcome:
     clarifier: dict | None = None
     clarifier_just_drawn: bool = False
     suggested: tuple[str, ...] = ()
+    _turn: FollowupTurn | None = field(default=None, repr=False, compare=False)
+    _snapshot: ReadingSnapshot | None = field(default=None, repr=False, compare=False)
 
 
 class FollowupStore:
@@ -361,6 +363,23 @@ class FollowupStore:
                 snap.turns = snap.turns[-self.max_turns:]
             snap.turn_count += 1
             snap.last_turn_at = now
+            self._items.set(key, snap)
+            return snap
+
+    def rollback_turn(self, key: str, turn: FollowupTurn, *,
+                      snapshot: ReadingSnapshot | None = None) -> ReadingSnapshot | None:
+        """回滚刚提交的一轮（发送失败时用）：只撤销同一快照上最后一轮同一条记录。"""
+        with self._lock:
+            snap = self._items.get(key)
+            if snap is None or (snapshot is not None and snap is not snapshot):
+                return None
+            if not snap.turns or snap.turns[-1] is not turn:
+                return None
+            snap.turns.pop()
+            snap.turn_count = max(0, snap.turn_count - 1)
+            snap.last_turn_at = snap.turns[-1].ts if snap.turns else 0.0
+            if turn.clarifier is not None and snap.clarifier is turn.clarifier:
+                snap.clarifier = None
             self._items.set(key, snap)
             return snap
 
@@ -565,7 +584,16 @@ class FollowupService:
             clarifier=clarifier_eff,
             clarifier_just_drawn=clarifier_new is not None,
             suggested=next_suggested,
+            _turn=turn_obj,
+            _snapshot=updated,
         )
+
+    def rollback_outcome(self, key: str, outcome: FollowupOutcome) -> bool:
+        """把本轮提交回滚（交付失败时由入口调用）；不可回滚时返回 False。"""
+        if outcome._turn is None or outcome._snapshot is None:
+            return False
+        return self.store.rollback_turn(
+            key, outcome._turn, snapshot=outcome._snapshot) is not None
 
 
 def format_followup_reply(outcome: FollowupOutcome) -> str:
