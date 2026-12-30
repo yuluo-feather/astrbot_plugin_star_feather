@@ -52,11 +52,14 @@ DEFAULT_FOLLOWUP_WEBUI_ENABLED = True
 DEFAULT_FOLLOWUP_ALLOW_CLARIFIER = True
 DEFAULT_FOLLOWUP_TTL_MINUTES = 30
 MIN_FOLLOWUP_TTL_MINUTES = 5
+MAX_FOLLOWUP_TTL_MINUTES = 24 * 60
 DEFAULT_FOLLOWUP_MAX_TURNS = 3
 MAX_FOLLOWUP_MAX_TURNS = 10
 DEFAULT_FOLLOWUP_COOLDOWN_SECONDS = 5
+MAX_FOLLOWUP_COOLDOWN_SECONDS = 300
 DEFAULT_FOLLOWUP_BUDGET_SECONDS = 20
 MIN_FOLLOWUP_BUDGET_SECONDS = 5
+MAX_FOLLOWUP_BUDGET_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -304,17 +307,24 @@ def parse(config) -> Settings:
             enabled=_cfg_bool(config, "followup", "enabled", DEFAULT_FOLLOWUP_ENABLED),
             webui_enabled=_cfg_bool(config, "followup", "webui_enabled", DEFAULT_FOLLOWUP_WEBUI_ENABLED),
             allow_clarifier=_cfg_bool(config, "followup", "allow_clarifier", DEFAULT_FOLLOWUP_ALLOW_CLARIFIER),
-            ttl_minutes=_cfg_int(
-                config, "followup", "ttl_minutes", DEFAULT_FOLLOWUP_TTL_MINUTES,
-                floor=MIN_FOLLOWUP_TTL_MINUTES),
+            ttl_minutes=min(
+                MAX_FOLLOWUP_TTL_MINUTES,
+                _cfg_int(config, "followup", "ttl_minutes", DEFAULT_FOLLOWUP_TTL_MINUTES,
+                         floor=MIN_FOLLOWUP_TTL_MINUTES),
+            ),
             max_turns=min(
                 MAX_FOLLOWUP_MAX_TURNS,
                 _cfg_int(config, "followup", "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS, floor=1),
             ),
-            cooldown_seconds=_cfg_int_non_negative(
-                config, "followup", "cooldown_seconds", DEFAULT_FOLLOWUP_COOLDOWN_SECONDS),
-            budget_seconds=_cfg_int(
-                config, "followup", "budget_seconds", DEFAULT_FOLLOWUP_BUDGET_SECONDS,
-                floor=MIN_FOLLOWUP_BUDGET_SECONDS),
+            cooldown_seconds=min(
+                MAX_FOLLOWUP_COOLDOWN_SECONDS,
+                _cfg_int_non_negative(
+                    config, "followup", "cooldown_seconds", DEFAULT_FOLLOWUP_COOLDOWN_SECONDS),
+            ),
+            budget_seconds=min(
+                MAX_FOLLOWUP_BUDGET_SECONDS,
+                _cfg_int(config, "followup", "budget_seconds", DEFAULT_FOLLOWUP_BUDGET_SECONDS,
+                         floor=MIN_FOLLOWUP_BUDGET_SECONDS),
+            ),
         ),
     )

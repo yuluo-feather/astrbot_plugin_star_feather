@@ -14,6 +14,8 @@ import {
 import { initGrimoireIntro, replayGrimoireIntro } from "./feathers/grimoire-intro.js";
 import { initRippleFeedback, emitRipple } from "./feathers/ripple.js";
 import { buildSpiritWhisper, getPersonaMeta, SPIRIT_AVATAR_URL } from "./feathers/spirit.js";
+import { buildElementWeather } from "./feathers/element-weather.js";
+import { buildFollowupPanel } from "./feathers/followup-panel.js";
 
 const state = {
   items: [], selected: null, cards: [], spreads: [], reversed: false, suitFilter: "all", cardSearch: "",
@@ -161,35 +163,8 @@ function renderStats(data) {
   }
   box.append(cardBox);
 
-  const elements = data.elements || {};
-  const elemMeta = [
-    ["major", "大阿卡纳", "elem-major"],
-    ["wands", "火·权杖", "elem-wands"],
-    ["cups", "水·圣杯", "elem-cups"],
-    ["swords", "风·宝剑", "elem-swords"],
-    ["pentacles", "土·星币", "elem-pentacles"],
-  ];
-  const elemTotal = elemMeta.reduce((acc, [k]) => acc + Number(elements[k] || 0), 0);
-  if (elemTotal > 0) {
-    const elemWrap = el("div", "element-weather");
-    elemWrap.append(el("span", "element-weather-label", "今日星象气象"));
-    const bar = el("div", "element-bar");
-    const legend = el("div", "element-legend");
-    for (const [k, label, cls] of elemMeta) {
-      const count = Number(elements[k] || 0);
-      if (count <= 0) continue;
-      const pct = Math.max(4, Math.round((count / elemTotal) * 100));
-      const seg = el("span", `element-seg ${cls}`);
-      seg.style.width = `${pct}%`;
-      seg.title = `${label}：${count} 张（${pct}%）`;
-      bar.append(seg);
-      const item = el("span", `element-item ${cls}`);
-      item.append(el("i", "element-dot"), document.createTextNode(`${label} ${count}`));
-      legend.append(item);
-    }
-    elemWrap.append(bar, legend);
-    box.append(elemWrap);
-  }
+  const elemWeather = buildElementWeather(data.elements);
+  if (elemWeather) box.append(elemWeather);
 
   const stripBox = $("status-strip");
   if (stripBox) {
@@ -1201,124 +1176,6 @@ async function requestPreviewFollowup({ question = "", drawClarifier = false } =
   }
 }
 
-function buildFollowupPanel(preview) {
-  const maxTurns = Number(preview.ai?.max_turns || 3);
-  const history = Array.isArray(preview.followups) ? preview.followups : [];
-  const remaining = Math.max(0, maxTurns - history.length);
-  const suggested = Array.isArray(preview.followupSuggested)
-    ? preview.followupSuggested
-    : (Array.isArray(preview.ai?.suggested) ? preview.ai.suggested : []);
-
-  const wrap = el("div", "followup-panel");
-  const header = el("div", "followup-head");
-  header.append(el("span", "followup-title", "✦ 星羽追问"));
-  header.append(el("span", "followup-badge", `${history.length} / ${maxTurns}`));
-  wrap.append(header);
-
-  if (history.length) {
-    const thread = el("div", "followup-thread");
-    for (const item of history) {
-      const turnEl = el("article", "followup-turn");
-      const qLine = el("div", "followup-q", item.question);
-      turnEl.append(qLine);
-      if (item.clarifier && item.clarifier.id) {
-        const cBtn = el("button", "followup-clarifier");
-        cBtn.type = "button";
-        cBtn.append(makeThumb(item.clarifier.id, item.clarifier.upright, 72, item.clarifier.cn));
-        const meta = el("div", "followup-clarifier-meta");
-        meta.append(el("span", "followup-clarifier-label", "补抽指示牌"));
-        meta.append(el("strong", "", `${item.clarifier.cn} · ${item.clarifier.upright ? "正位" : "逆位"}`));
-        cBtn.append(meta);
-        cBtn.addEventListener("click", () =>
-          openCardDetail(item.clarifier, { upright: Boolean(item.clarifier.upright) }));
-        turnEl.append(cBtn);
-      }
-      turnEl.append(el("p", "followup-a", item.answer || ""));
-      thread.append(turnEl);
-    }
-    wrap.append(thread);
-  }
-
-  if (preview.followupError) {
-    wrap.append(el("p", "followup-error", preview.followupError));
-  }
-
-  if (remaining > 0 && state.aiEnabled) {
-    if (suggested.length) {
-      const chips = el("div", "followup-chips");
-      for (const s of suggested) {
-        const chip = el("button", "followup-chip", s);
-        chip.type = "button";
-        chip.disabled = Boolean(preview.followupBusy);
-        chip.addEventListener("click", () => {
-          preview.followupDraft = s;
-          requestPreviewFollowup({
-            question: s,
-            drawClarifier: Boolean(preview.followupDrawClarifier && !preview.clarifier),
-          });
-        });
-        chips.append(chip);
-      }
-      wrap.append(chips);
-    }
-
-    const form = el("div", "followup-form");
-    const input = el("input", "followup-input");
-    input.type = "text";
-    input.maxLength = 160;
-    input.placeholder = "接着这组牌，继续问本羽一个细节……";
-    input.value = preview.followupDraft || "";
-    input.disabled = Boolean(preview.followupBusy);
-    input.addEventListener("input", () => {
-      preview.followupDraft = input.value;
-    });
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        requestPreviewFollowup({
-          question: input.value,
-          drawClarifier: Boolean(preview.followupDrawClarifier && !preview.clarifier),
-        });
-      }
-    });
-
-    const allowClarifier = state.overview?.settings?.followup_allow_clarifier !== false;
-    const sendBtn = el("button", "primary followup-send");
-    sendBtn.type = "button";
-    sendBtn.disabled = Boolean(preview.followupBusy);
-    sendBtn.textContent = preview.followupBusy ? "细看中…" : "追问";
-    sendBtn.addEventListener("click", () => {
-      requestPreviewFollowup({
-        question: input.value,
-        drawClarifier: Boolean(allowClarifier && preview.followupDrawClarifier && !preview.clarifier),
-      });
-    });
-
-    if (allowClarifier) {
-      const clarifierBtn = el("button", "ghost followup-clarifier-toggle");
-      clarifierBtn.type = "button";
-      const usedClarifier = Boolean(preview.clarifier);
-      clarifierBtn.disabled = usedClarifier || Boolean(preview.followupBusy);
-      clarifierBtn.classList.toggle("active", Boolean(preview.followupDrawClarifier && !usedClarifier));
-      clarifierBtn.textContent = usedClarifier ? "已补抽" : "补抽指示牌";
-      clarifierBtn.title = usedClarifier
-        ? "本次牌局已补抽过 1 张指示牌"
-        : "从剩余牌堆中补抽 1 张指示牌辅助回答";
-      clarifierBtn.addEventListener("click", () => {
-        preview.followupDrawClarifier = !preview.followupDrawClarifier;
-        clarifierBtn.classList.toggle("active", Boolean(preview.followupDrawClarifier));
-      });
-      form.append(input, clarifierBtn, sendBtn);
-    } else {
-      form.append(input, sendBtn);
-    }
-    wrap.append(form);
-  } else if (remaining === 0) {
-    wrap.append(el("p", "followup-done", "这组牌的追问已圆满收尾，若有新的问题，重新抽一副牌吧。"));
-  }
-  return wrap;
-}
-
 function buildAiBlock(preview, animate = false) {
   const ai = el("section", "ai-result");
   if (animate) ai.classList.add("ai-reveal");
@@ -1326,7 +1183,14 @@ function buildAiBlock(preview, animate = false) {
     ai.append(el("h3", "", "AI 深度解读"));
     ai.append(el("p", "ai-text", preview.ai.text || ""));
     const fuEnabled = state.overview?.settings?.followup_enabled !== false;
-    if (fuEnabled) ai.append(buildFollowupPanel(preview));
+    if (fuEnabled) {
+      ai.append(buildFollowupPanel(preview, {
+        aiEnabled: state.aiEnabled,
+        allowClarifier: state.overview?.settings?.followup_allow_clarifier !== false,
+        onSubmit: requestPreviewFollowup,
+        onOpenCard: openCardDetail,
+      }));
+    }
   } else if (preview.aiError) {
     ai.append(el("p", "empty", preview.aiError));
   } else {

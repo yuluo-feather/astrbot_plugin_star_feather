@@ -87,6 +87,81 @@ def _pick_items(reading) -> list[dict]:
     return items
 
 
+@dataclass(frozen=True)
+class FollowupConfigView:
+    """统一的追问配置视图，避免聊天端与 WebUI 各自重复 getattr 读取。"""
+
+    enabled: bool = True
+    webui_enabled: bool = True
+    allow_clarifier: bool = True
+    ttl_minutes: int = int(DEFAULT_FOLLOWUP_TTL // 60)
+    max_turns: int = DEFAULT_FOLLOWUP_MAX_TURNS
+    cooldown_seconds: int = int(DEFAULT_FOLLOWUP_COOLDOWN)
+    budget_seconds: float = DEFAULT_FOLLOWUP_BUDGET
+
+
+def followup_config_from(settings) -> FollowupConfigView:
+    fu = getattr(settings, "followup", None)
+    if fu is None:
+        return FollowupConfigView()
+    return FollowupConfigView(
+        enabled=bool(getattr(fu, "enabled", True)),
+        webui_enabled=bool(getattr(fu, "webui_enabled", True)),
+        allow_clarifier=bool(getattr(fu, "allow_clarifier", True)),
+        ttl_minutes=int(getattr(fu, "ttl_minutes", int(DEFAULT_FOLLOWUP_TTL // 60))),
+        max_turns=int(getattr(fu, "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS)),
+        cooldown_seconds=int(getattr(fu, "cooldown_seconds", int(DEFAULT_FOLLOWUP_COOLDOWN))),
+        budget_seconds=float(getattr(fu, "budget_seconds", DEFAULT_FOLLOWUP_BUDGET)),
+    )
+
+
+def card_to_preview(card: dict, upright: bool) -> dict:
+    """把牌库条目转成前端/追问通用的轻量结构。"""
+    side = card.get("up" if upright else "down", {})
+    return {
+        "id": card["id"],
+        "cn": card["cn"],
+        "en": card.get("en", ""),
+        "suit": card.get("suit", ""),
+        "num": str(card.get("num", "")),
+        "upright": bool(upright),
+        "keywords": list(side.get("keywords", [])),
+        "what": str(side.get("what", "")),
+        "advice": str(side.get("how", "") or side.get("turn", "")),
+        "energy": str(side.get("energy", "")),
+    }
+
+
+def format_cards_text(picks: list[dict]) -> str:
+    """把已抽牌列表格式化为追问提示词里的紧凑摘要。"""
+    lines = []
+    for idx, item in enumerate(picks, 1):
+        orient = "正位" if item.get("upright", True) else "逆位"
+        pos = item.get("position") or f"第{idx}张"
+        cn = item.get("cn") or item.get("id", "")
+        lines.append(f"{idx}. {pos}：{cn}（{orient}）")
+    return "\n".join(lines)
+
+
+def format_history_brief(turns, limit: int = 2) -> str:
+    """把最近 limit 轮问答压缩成精简上下文（每轮问 ≤60 字、答 ≤90 字）。"""
+    if not turns or limit <= 0:
+        return ""
+    recent = turns[-limit:]
+    chunks = []
+    start = max(1, len(turns) - len(recent) + 1)
+    for idx, item in enumerate(recent, start):
+        if isinstance(item, dict):
+            q = str(item.get("question", "") or "").strip()[:60]
+            a = str(item.get("answer", "") or "").strip().replace("\n", " ")[:90]
+        else:
+            q = str(getattr(item, "question", "") or "").strip()[:60]
+            a = str(getattr(item, "answer", "") or "").strip().replace("\n", " ")[:90]
+        if q and a:
+            chunks.append(f"第{idx}轮问：{q}\n第{idx}轮答：{a}")
+    return "\n".join(chunks)
+
+
 def draw_clarifier_card(existing_ids: set[str], rng=None) -> dict:
     """从原牌局未抽到的剩余牌堆中抽取 1 张指示牌。"""
     pool = [c for c in TAROT_CARDS if c["id"] not in existing_ids]
@@ -199,30 +274,16 @@ class ReadingSnapshot:
         return ids
 
     def cards_summary_text(self) -> str:
-        lines = []
-        for idx, item in enumerate(self.picks, 1):
-            orient = "正位" if item.get("upright", True) else "逆位"
-            pos = item.get("position") or f"第{idx}张"
-            cn = item.get("cn") or item.get("id", "")
-            lines.append(f"{idx}. {pos}：{cn}（{orient}）")
-        return "\n".join(lines)
+        return format_cards_text(self.picks)
 
     def history_brief_text(self, limit: int = 2) -> str:
-        recent = self.turns[-limit:] if limit > 0 else []
-        if not recent:
-            return ""
-        chunks = []
-        for i, turn in enumerate(recent, max(1, len(self.turns) - len(recent) + 1)):
-            q = turn.question.strip()[:60]
-            a = turn.answer.strip().replace("\n", " ")[:90]
-            chunks.append(f"第{i}轮问：{q}\n第{i}轮答：{a}")
-        return "\n".join(chunks)
+        return format_history_brief(self.turns, limit=limit)
 
 
 @dataclass(frozen=True)
 class FollowupOutcome:
     ok: bool
-    status: str  # "ok" | "empty" | "expired" | "limit" | "cooldown" | "ai_failed"
+    status: str  # "ok" | "empty" | "expired" | "limit" | "cooldown" | "disabled" | "ai_failed"
     text: str
     turn: int = 0
     max_turns: int = DEFAULT_FOLLOWUP_MAX_TURNS
@@ -343,16 +404,16 @@ class FollowupService:
 
     async def execute(self, key: str, raw_text: str, *,
                       umo: str | None = None) -> FollowupOutcome:
-        fu_cfg = getattr(self.settings, "followup", None)
-        if fu_cfg is not None and not fu_cfg.enabled:
+        fu_cfg = followup_config_from(self.settings)
+        if not fu_cfg.enabled:
             return FollowupOutcome(
                 ok=False,
                 status="disabled",
                 text="追问功能当前已在配置中关闭。如有新疑问，可以直接用「/占卜」或「/单抽」。",
                 max_turns=self.store.max_turns,
             )
-        allow_clarifier = bool(getattr(fu_cfg, "allow_clarifier", True))
-        budget_sec = float(getattr(fu_cfg, "budget_seconds", DEFAULT_FOLLOWUP_BUDGET))
+        allow_clarifier = fu_cfg.allow_clarifier
+        budget_sec = fu_cfg.budget_seconds
         ttl_min = max(1, int(round(self.store.ttl / 60.0)))
 
         snap = self.store.get_active(key)

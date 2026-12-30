@@ -225,10 +225,10 @@
 | `followup.enabled` | bool | `true` | 启用聊天端 `/追问` 功能（别名 `/细问`、`/再问`）。开启后可在占卜或单抽送达后的有效期内围绕上一局牌面继续追问；关闭后追问入口回复已关闭。默认 true。 |
 | `followup.webui_enabled` | bool | `true` | 启用 WebUI 抽牌仪式的预览追问。关闭后预览页不可继续追问；预览追问接口独立无状态，不写聊天快照、不扣聊天次数。默认 true。 |
 | `followup.allow_clarifier` | bool | `true` | 允许每局追问补抽 1 张指示牌（从原牌局未抽到的剩余牌堆中抽取）。聊天端发送 `/追问 补抽 问题`，WebUI 点「补抽指示牌」。默认 true。 |
-| `followup.ttl_minutes` | int | `30` | 追问上下文有效期（分钟）。主占卜完成后多少分钟内允许追问，超时需重新占卜。最小 5，默认 30。 |
+| `followup.ttl_minutes` | int | `30` | 追问上下文有效期（分钟）。主占卜完成后多少分钟内允许追问，超时需重新占卜。范围 5~1440 分钟（最长 24 小时），默认 30。 |
 | `followup.max_turns` | int | `3` | 单局最多追问轮次（AI 失败或超时不计入轮次）。范围 1~10，默认 3。 |
-| `followup.cooldown_seconds` | int | `5` | 单用户连续追问的最小间隔（秒），防止连击刷屏；设为 0 关闭冷却。默认 5。 |
-| `followup.budget_seconds` | int | `20` | 单次追问的独立 AI 预算（秒），避免长等待拖慢对话。最小 5，默认 20。 |
+| `followup.cooldown_seconds` | int | `5` | 单用户连续追问的最小间隔（秒），防止连击刷屏；范围 0~300 秒（0 关闭冷却），默认 5。 |
+| `followup.budget_seconds` | int | `20` | 单次追问的独立 AI 预算（秒），避免长等待拖慢对话。范围 5~120 秒，默认 20。 |
 
 ## 📦 安装方法
 

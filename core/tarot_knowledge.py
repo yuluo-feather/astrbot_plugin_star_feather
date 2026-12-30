@@ -28,7 +28,8 @@ DOMAIN_ALIASES = {
     "事业": "事业", "工作": "事业", "求职": "事业", "跳槽": "事业", "升职": "事业",
     "职场": "事业", "学业": "事业", "考研": "事业", "考试": "事业", "答辩": "事业",
     "财务": "财务", "财运": "财务", "钱": "财务", "理财": "财务", "投资": "财务",
-    "消费": "财务", "攒钱": "财务", "副业": "财务", "合伙": "财务", "收入": "财务",
+    "消费": "财务", "攒钱": "财务", "副业": "财务", "分成": "财务", "收入": "财务",
+    "合伙生意": "财务", "合伙人": "人际", "合伙": "人际",
     "人际": "人际", "朋友": "人际", "家庭": "人际", "父母": "人际", "同事": "人际",
     "室友": "人际", "社交": "人际", "沟通": "人际", "合作": "人际", "关系": "人际",
     "抉择": "抉择", "选择": "抉择", "二选一": "抉择", "搬家": "抉择", "出国": "抉择",
@@ -984,38 +985,68 @@ REVERSED_ENERGY_REVIEWS = {
 }
 
 
-def _merge_v2_facets_and_dynamics() -> None:
-    """将 6 域全量分面与轻量动态标签合入 CARD_KNOWLEDGE（保持单一真相源）。"""
-    for card_id, entry in CARD_KNOWLEDGE.items():
-        if card_id in CARD_DYNAMICS:
-            entry["dynamics"] = dict(CARD_DYNAMICS[card_id])
-        extra = MAJOR_EXTRA_FACETS.get(card_id) or MINOR_FACETS.get(card_id)
-        if not extra:
-            continue
+def _build_knowledge_entry(card_id: str, raw: dict) -> dict:
+    """纯函数构造完整知识条目（不原地修改源字典），合并 6 域分面与动态标签。"""
+    entry = dict(raw)
+    if card_id in CARD_DYNAMICS:
+        entry["dynamics"] = dict(CARD_DYNAMICS[card_id])
+    extra = MAJOR_EXTRA_FACETS.get(card_id) or MINOR_FACETS.get(card_id)
+    if extra:
         for side_name in ("up", "down"):
             side = entry.get(side_name)
             add_facets = extra.get(side_name)
             if not side or not add_facets:
                 continue
+            new_side = dict(side)
             merged = dict(side.get("facets") or {})
             for domain, val in add_facets.items():
                 if domain not in merged:
                     merged[domain] = val
-            side["facets"] = merged
+            new_side["facets"] = merged
+            entry[side_name] = new_side
+    return entry
 
 
-_merge_v2_facets_and_dynamics()
+def build_card_knowledge(raw_cards: dict[str, dict]) -> dict[str, dict]:
+    """显式构建完整的 78 张牌知识映射（无原地修改副作用）。"""
+    return {cid: _build_knowledge_entry(cid, info) for cid, info in raw_cards.items()}
+
+
+CARD_KNOWLEDGE = build_card_knowledge(CARD_KNOWLEDGE)
+
+# 按关键词长度降序预先排序：避免短词/靠前词抢占更具体的多字词（如「合伙人」优先于「合伙」）。
+_SORTED_DOMAIN_ALIASES: tuple[tuple[str, str], ...] = tuple(
+    sorted(DOMAIN_ALIASES.items(), key=lambda kv: (-len(kv[0]), kv[0]))
+)
+
+
+def resolve_domains(text: str, *, limit: int = 2) -> list[str]:
+    """按最长匹配优先 + 词频权重返回最相关的核心问题域列表。"""
+    clean = str(text or "").strip()
+    if not clean or limit <= 0:
+        return []
+    scores: dict[str, int] = {}
+    matched_spans: list[tuple[int, int]] = []
+    for kw, domain in _SORTED_DOMAIN_ALIASES:
+        start = clean.find(kw)
+        if start == -1:
+            continue
+        end = start + len(kw)
+        # 已被更长具体词覆盖的区间不再重复计分
+        if any(s <= start and end <= e for s, e in matched_spans):
+            continue
+        matched_spans.append((start, end))
+        scores[domain] = scores.get(domain, 0) + len(kw)
+    if not scores:
+        return []
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], FACET_DOMAINS.index(kv[0])))
+    return [dom for dom, _ in ranked[:limit]]
 
 
 def resolve_domain(text: str) -> str | None:
-    """根据用户问题关键词映射到 6 个核心问题域之一；未命中返回 None。"""
-    clean = str(text or "").strip()
-    if not clean:
-        return None
-    for kw, domain in DOMAIN_ALIASES.items():
-        if kw in clean:
-            return domain
-    return None
+    """根据用户问题关键词映射到最匹配的 1 个核心问题域；未命中返回 None。"""
+    matched = resolve_domains(text, limit=1)
+    return matched[0] if matched else None
 
 
 def knowledge_for(card_id: str) -> dict | None:

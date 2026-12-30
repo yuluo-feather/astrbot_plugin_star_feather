@@ -4,13 +4,18 @@ import asyncio
 from data.plugins.astrbot_plugin_star_feather.core.settings import parse
 from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS
 from data.plugins.astrbot_plugin_star_feather.services.followup import (
+    FollowupConfigView,
     FollowupService,
     FollowupStore,
     FollowupTurn,
     ReadingSnapshot,
     build_suggested_prompts,
+    card_to_preview,
     draw_clarifier_card,
+    followup_config_from,
+    format_cards_text,
     format_followup_reply,
+    format_history_brief,
     parse_followup_input,
     scope_key,
 )
@@ -201,3 +206,40 @@ def test_service_cooldown_rejects_immediate_followup():
     assert len(interp.calls) == 1
     now[0] += 6.0
     assert asyncio.run(svc.execute(KEY, "第二问")).ok is True
+
+
+def test_format_helpers_share_chat_and_webui_shapes():
+    picks = [{"cn": "愚者", "upright": True, "position": "你的当下"},
+             {"id": "wands_01", "upright": False}]
+    text = format_cards_text(picks)
+    assert text == "1. 你的当下：愚者（正位）\n2. 第2张：wands_01（逆位）"
+    turns = [
+        FollowupTurn(question="q1", answer="a1"),
+        {"question": "q2", "answer": "a2\nline"},
+        FollowupTurn(question="q3", answer="a3"),
+    ]
+    brief = format_history_brief(turns, limit=2)
+    assert "q1" not in brief
+    assert "第2轮问：q2" in brief and "a2 line" in brief
+    assert "第3轮问：q3" in brief
+    assert format_history_brief(turns, limit=0) == ""
+    card = {"id": "major_00", "cn": "愚者", "en": "The Fool", "suit": "major",
+            "num": 0, "up": {"keywords": ["开始"], "what": "w", "how": "h"},
+            "down": {"keywords": ["冲动"], "turn": "t", "energy": "e"}}
+    preview = card_to_preview(card, False)
+    assert preview["id"] == "major_00" and preview["upright"] is False
+    assert preview["keywords"] == ["冲动"] and preview["advice"] == "t"
+
+
+def test_followup_config_view_defaults_and_overrides():
+    from types import SimpleNamespace
+    view = followup_config_from(None)
+    assert isinstance(view, FollowupConfigView)
+    assert (view.enabled, view.webui_enabled, view.allow_clarifier) == (True, True, True)
+    assert (view.ttl_minutes, view.max_turns, view.cooldown_seconds) == (30, 3, 5)
+    assert view.budget_seconds == 20.0
+    custom = followup_config_from(SimpleNamespace(followup=SimpleNamespace(
+        enabled=False, webui_enabled=False, allow_clarifier=False,
+        ttl_minutes=10, max_turns=2, cooldown_seconds=0, budget_seconds=15)))
+    assert (custom.enabled, custom.webui_enabled, custom.allow_clarifier) == (False, False, False)
+    assert (custom.ttl_minutes, custom.max_turns, custom.cooldown_seconds, custom.budget_seconds) == (10, 2, 0, 15.0)

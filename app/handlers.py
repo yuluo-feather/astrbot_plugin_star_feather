@@ -29,15 +29,6 @@ def _exc_detail(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-async def _deliver_memory(memory, event, enrollment_notified: bool):
-    """调用投递端口：新端口带 enrollment_notified；只有 publish 的旧替身照旧。"""
-    publisher = getattr(memory, "publish_event", None)
-    if publisher is None:
-        await memory.publish(event)
-        return None
-    return await publisher(event, enrollment_notified=enrollment_notified)
-
-
 async def _publish_memory(container, reading, incoming, version: str,
                           messenger=None) -> None:
     """委托给 container.memory_feed（若测试替身未提供则静默跳过）。"""

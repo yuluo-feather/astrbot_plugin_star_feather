@@ -300,3 +300,21 @@ class TestFollowupSettings:
         assert fu.cooldown_seconds == 5
         assert fu.ttl_minutes == 30
         assert fu.budget_seconds == 20
+
+
+def test_followup_upper_bounds_are_clamped():
+    from data.plugins.astrbot_plugin_star_feather.core.settings import (
+        MAX_FOLLOWUP_BUDGET_SECONDS,
+        MAX_FOLLOWUP_COOLDOWN_SECONDS,
+        MAX_FOLLOWUP_TTL_MINUTES,
+    )
+    assert (MAX_FOLLOWUP_TTL_MINUTES, MAX_FOLLOWUP_COOLDOWN_SECONDS,
+            MAX_FOLLOWUP_BUDGET_SECONDS) == (1440, 300, 120)
+    fu = parse({"followup": {
+        "ttl_minutes": 99999, "cooldown_seconds": 99999, "budget_seconds": 99999,
+        "max_turns": 99999,
+    }}).followup
+    assert fu.ttl_minutes == 1440
+    assert fu.cooldown_seconds == 300
+    assert fu.budget_seconds == 120
+    assert fu.max_turns == 10

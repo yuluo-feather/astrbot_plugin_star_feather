@@ -240,10 +240,10 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 | `followup.enabled` | bool | `true` | Enable the chat `/追问` follow-up command (aliases `/细问`, `/再问`). When on, users can continue asking around the previous spread after a delivered reading or single draw; when off, the follow-up entry replies that it is disabled. Default true. |
 | `followup.webui_enabled` | bool | `true` | Enable preview follow-ups in the WebUI draw ritual. When off, the preview panel refuses further follow-ups; the endpoint stays stateless and writes no chat snapshot or usage count. Default true. |
 | `followup.allow_clarifier` | bool | `true` | Allow each reading to draw one clarifier card from the cards not used in that reading. In chat send `/追问 补抽 QUESTION`; in the WebUI press the clarifier button. Default true. |
-| `followup.ttl_minutes` | int | `30` | How long a reading stays open for follow-ups (minutes) after the main reading is delivered; minimum 5, default 30. |
+| `followup.ttl_minutes` | int | `30` | How long a reading stays open for follow-ups (minutes) after the main reading is delivered; range 5–1440 (up to 24 hours), default 30. |
 | `followup.max_turns` | int | `3` | Maximum follow-up turns per reading (failed or timed-out AI calls do not consume a turn); range 1–10, default 3. |
-| `followup.cooldown_seconds` | int | `5` | Minimum interval between follow-ups from the same user (seconds) to stop rapid fire; set 0 to disable the cooldown. Default 5. |
-| `followup.budget_seconds` | int | `20` | Separate AI budget for one follow-up (seconds), so long waits do not stall the conversation; minimum 5, default 20. |
+| `followup.cooldown_seconds` | int | `5` | Minimum interval between follow-ups from the same user (seconds) to stop rapid fire; range 0–300 (0 disables), default 5. |
+| `followup.budget_seconds` | int | `20` | Separate AI budget for one follow-up (seconds), so long waits do not stall the conversation; range 5–120, default 20. |
 
 ## 📦 Installation
 

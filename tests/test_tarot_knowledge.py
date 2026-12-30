@@ -431,3 +431,28 @@ def test_followup_prompt_carries_clarifier_viewpoint():
     )
     assert "补抽指示牌：权杖王牌" not in plain
     assert "视角：" not in plain
+
+
+def test_resolve_domains_longest_match_and_ranking():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        resolve_domain,
+        resolve_domains,
+    )
+    assert resolve_domain("合伙人靠得住吗") == "人际"
+    assert resolve_domain("合伙生意怎么分成") == "财务"
+    both = resolve_domains("最近财运和感情都很乱", limit=2)
+    assert set(both) == {"感情", "财务"}
+    assert resolve_domains("今天吃什么") == []
+    assert resolve_domains("最近财运怎么样", limit=0) == []
+    assert resolve_domain("最近财运怎么样") == resolve_domains("最近财运怎么样", limit=1)[0]
+
+
+def test_render_detail_prioritizes_detected_domain():
+    minor = CARDS_BY_ID["wands_01"]
+    picks = [{"card": minor, "upright": True}]
+    finance = render_detail("羽签", ["你的当下"], picks, question="最近财运怎么样")
+    assert "问题域参考：财务—" in finance
+    plain = render_detail("羽签", ["你的当下"], picks)
+    assert "问题域参考：感情—" in plain
+    no_match = render_detail("羽签", ["你的当下"], picks, question="今天吃什么")
+    assert "问题域参考：感情—" in no_match

@@ -103,7 +103,8 @@ def _card_meta(card: dict, knowledge: dict) -> str:
 
 
 def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
-                     knowledge: dict, state: str) -> str:
+                     knowledge: dict, state: str,
+                     preferred_domain: str | None = None) -> str:
     side = knowledge.get("up" if upright else "down") or {}
     lines = [f"- 第{index}张【{pos_label}】「{card.get('cn', '')}」"
              f"{_card_meta(card, knowledge)} {state}"]
@@ -136,6 +137,9 @@ def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
         order = getattr(_knowledge, "FACET_DOMAINS", ()) if _knowledge else ()
         domains = [domain for domain in order if domain in facets]
         domains += [domain for domain in facets if domain not in domains]
+        if preferred_domain and preferred_domain in domains:
+            domains.remove(preferred_domain)
+            domains.insert(0, preferred_domain)
         lines.append("  问题域参考：" + "；".join(
             f"{domain}—{facets[domain]}" for domain in domains))
     return "\n".join(lines) + "\n"
@@ -160,8 +164,15 @@ def _fallback_block(index: int, pos_label: str, card: dict, upright: bool, state
     return "\n".join(lines) + "\n"
 
 
-def render_detail(formation: str, positions: list[str], picks: list[Pick]) -> str:
-    """送 AI 的牌面素材：只做查询与组装；未收录知识或模块缺失退回旧格式。"""
+def render_detail(formation: str, positions: list[str], picks: list[Pick],
+                  question: str = "") -> str:
+    """送 AI 的牌面素材：只做查询与组装；命中问题域时将其前置以便模型聚焦。"""
+    preferred_domain = None
+    if question and _knowledge is not None and hasattr(_knowledge, "resolve_domain"):
+        try:
+            preferred_domain = _knowledge.resolve_domain(question)
+        except Exception:
+            preferred_domain = None
     lines = []
     for i, (pos, pick) in enumerate(zip(positions, picks), 1):
         card = pick["card"]
@@ -171,7 +182,8 @@ def render_detail(formation: str, positions: list[str], picks: list[Pick]) -> st
         pos_label = _position_label(formation, pos)
         if knowledge is not None:
             lines.append(_knowledge_block(
-                i, pos_label, card, upright, knowledge, state))
+                i, pos_label, card, upright, knowledge, state,
+                preferred_domain=preferred_domain))
         else:
             lines.append(_fallback_block(i, pos_label, card, upright, state))
     return "".join(lines)
