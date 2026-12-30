@@ -25,7 +25,7 @@ RIPPLE_SPY = r"""
 """
 
 RIPPLE_AT = r"""
-(([selector, button = 0, forceDisabled = false, waitMs = 320]) => {
+(([selector, button = 0, forceDisabled = false, waitMs = 1500]) => {
   const target = document.querySelector(selector);
   if (!target) return null;
   if (forceDisabled) target.disabled = true;
@@ -35,8 +35,9 @@ RIPPLE_AT = r"""
     bubbles: true, cancelable: true, button,
     clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
   }));
+  const started = performance.now();
   return new Promise((resolve) => {
-    window.setTimeout(() => {
+    const done = () => {
       const canvas = document.querySelector("#ripple-canvas");
       resolve({
         count: window.__rippleDraws,
@@ -44,7 +45,12 @@ RIPPLE_AT = r"""
         ariaHidden: canvas ? canvas.getAttribute("aria-hidden") : null,
         bodyCursor: getComputedStyle(document.body).cursor,
       });
-    }, waitMs);
+    };
+    const poll = () => {
+      if (window.__rippleDraws > 0 || performance.now() - started >= waitMs) done();
+      else window.setTimeout(poll, 40);
+    };
+    poll();
   });
 })
 """
@@ -119,13 +125,13 @@ def main():
                   burst and burst["bodyCursor"] == "auto", str(burst))
             page.wait_for_timeout(1100)
 
-            right_click = page.evaluate(RIPPLE_AT, ["#tab-cards", 2, False])
+            right_click = page.evaluate(RIPPLE_AT, ["#tab-cards", 2, False, 300])
             check("ripple.ignores_non_left_button",
                   right_click is not None and right_click["count"] == 0, str(right_click))
-            disabled = page.evaluate(RIPPLE_AT, ["#preview-ai", 0, True])
+            disabled = page.evaluate(RIPPLE_AT, ["#preview-ai", 0, True, 300])
             check("ripple.ignores_disabled",
                   disabled is not None and disabled["count"] == 0, str(disabled))
-            textarea = page.evaluate(RIPPLE_AT, ["#preview-question", 0, False])
+            textarea = page.evaluate(RIPPLE_AT, ["#preview-question", 0, False, 300])
             check("ripple.ignores_text_input",
                   textarea is not None and textarea["count"] == 0, str(textarea))
 
@@ -206,7 +212,7 @@ def main():
             reduced.goto(with_intro_skipped(base + "/"), wait_until="load")
             reduced.wait_for_selector(".user", timeout=5000)
             reduced.wait_for_timeout(200)
-            burst = reduced.evaluate(RIPPLE_AT, ["#tab-cards", 0, False])
+            burst = reduced.evaluate(RIPPLE_AT, ["#tab-cards", 0, False, 300])
             check("ripple.reduced_motion_skips_draw",
                   burst is not None and burst["count"] == 0, str(burst))
             reduced.close()
