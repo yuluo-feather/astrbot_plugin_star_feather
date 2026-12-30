@@ -28,6 +28,7 @@ BRIDGE = r"""
   const scenario = new URLSearchParams(location.search).get("scenario") || "drawStale";
   let drawCalls = 0;
   let aiCalls = 0;
+  let followupCalls = 0;
   let releaseDraw = null;
   let releaseAi = null;
   const drawGate = new Promise((resolve) => { releaseDraw = resolve; });
@@ -95,7 +96,16 @@ BRIDGE = r"""
           await aiGate;
           return ai("旧解读");
         }
+        if (scenario === "followupReset") {
+          return ai(aiCalls === 1 ? "首轮解读" : "二轮解读");
+        }
         return ai("新解读");
+      }
+      if (endpoint === "preview/followup") {
+        followupCalls += 1;
+        window.__followupCalls = followupCalls;
+        return { text: "追问回答", turn: 1, max_turns: 3, remaining_turns: 2,
+                 clarifier: null, clarifier_just_drawn: false, suggested: [] };
       }
       throw new Error("unexpected endpoint: " + endpoint);
     },
@@ -211,6 +221,24 @@ def run_scenario(browser, base_url, scenario):
                 timeout=8000)
             return {"scenario": scenario,
                     "phases": page.evaluate("window.__phaseLog || []")}
+        if scenario == "followupReset":
+            draw_once(page)
+            page.wait_for_function("!document.querySelector('#preview-ai').disabled", timeout=5000)
+            page.click("#preview-ai")
+            page.wait_for_function(
+                "document.querySelector('#preview-result .ai-text')?.textContent === '首轮解读'",
+                timeout=5000)
+            page.fill("#preview-result .followup-input", "第一问")
+            page.click("#preview-result .followup-send")
+            page.wait_for_selector("#preview-result .followup-turn", timeout=5000)
+            page.click("#preview-ai")
+            page.wait_for_function(
+                "document.querySelector('#preview-result .ai-text')?.textContent === '二轮解读'",
+                timeout=5000)
+            return {"scenario": scenario,
+                    "aiText": page.inner_text("#preview-result .ai-text"),
+                    "turns": page.locator("#preview-result .followup-turn").count(),
+                    "asked": page.evaluate("window.__followupCalls || 0")}
         if scenario == "failedRedraw":
             draw_once(page)
             page.wait_for_function(
@@ -265,6 +293,10 @@ def check(result):
     if result["scenario"] == "failedRedraw":
         return (result.get("phase") == "idle"
                 and "这次没有成功抽取" in result.get("status", ""))
+    if result["scenario"] == "followupReset":
+        return (result.get("aiText") == "二轮解读"
+                and result.get("turns") == 0
+                and result.get("asked") == 1)
     return result.get("flipped") is True
 
 
@@ -289,7 +321,7 @@ def main():
         with sync_playwright() as p:
             browser = launch(p)
             for scenario in ("drawStale", "aiStale", "flip", "reduced",
-                             "slowImages", "failedRedraw"):
+                             "slowImages", "failedRedraw", "followupReset"):
                 results.append(run_scenario(browser, base_url, scenario))
             browser.close()
     finally:

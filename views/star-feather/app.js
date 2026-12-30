@@ -961,6 +961,14 @@ async function requestPreviewAI() {
     }, { timeoutMs: 0 });  // AI 解读耗时由服务端预算控制，客户端不另设超时
     if (seq !== previewAiSeq || state.preview !== preview) return;
     preview.ai = data;
+    // 新的基础解读开启新的追问会话：清空旧追问、旧指示牌与在途状态。
+    preview.followups = [];
+    preview.followupSuggested = [];
+    preview.followupError = "";
+    preview.followupDraft = "";
+    preview.followupDrawClarifier = false;
+    preview.followupBusy = false;
+    preview.clarifier = null;
   } catch (error) {
     if (seq !== previewAiSeq || state.preview !== preview) return;
     preview.aiError = error.message || "AI 解读失败";
