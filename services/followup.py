@@ -13,6 +13,7 @@ import random
 import re
 import threading
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from ..core.log import log
@@ -427,7 +428,9 @@ class FollowupService:
             log.warning(f"登记追问快照失败（不影响主占卜）: {type(e).__name__}: {e}")
 
     async def execute(self, key: str, raw_text: str, *,
-                      umo: str | None = None) -> FollowupOutcome:
+                      umo: str | None = None,
+                      deliver: Callable[[FollowupOutcome], Awaitable[bool]] | None = None
+                      ) -> FollowupOutcome:
         fu_cfg = followup_config_from(self.settings)
         if not fu_cfg.enabled:
             return FollowupOutcome(
@@ -539,54 +542,66 @@ class FollowupService:
                 persona_eff=snap.persona_eff,
                 budget=budget,
             )
+            if not answer:
+                return FollowupOutcome(
+                    ok=False,
+                    status="ai_failed",
+                    text=_fallback_hint(snap.picks),
+                    turn=snap.turn_count,
+                    max_turns=self.store.max_turns,
+                    remaining_turns=snap.remaining_turns(self.store.max_turns),
+                    formation=snap.formation,
+                )
+
+            turn_obj = FollowupTurn(
+                question=question[:160],
+                answer=answer,
+                clarifier=clarifier_new,
+                ts=time.monotonic(),
+            )
+            updated = self.store.commit_turn(
+                key, turn_obj, clarifier=clarifier_new, snapshot=snap)
+            if updated is None:
+                return FollowupOutcome(
+                    ok=False,
+                    status="stale",
+                    text="这局牌已经翻篇啦（新的占卜已经开始或追问已超过有效期），本轮不计次，请对着当前牌面重新追问吧。",
+                    max_turns=self.store.max_turns,
+                    formation=snap.formation,
+                )
+            turn_no = updated.turn_count
+            rem = updated.remaining_turns(self.store.max_turns)
+            next_suggested = tuple(build_suggested_prompts(
+                snap.formation, snap.picks,
+                clarifier_available=(allow_clarifier and clarifier_eff is None)))
+            outcome = FollowupOutcome(
+                ok=True,
+                status="ok",
+                text=answer,
+                turn=turn_no,
+                max_turns=self.store.max_turns,
+                remaining_turns=rem,
+                formation=snap.formation,
+                clarifier=clarifier_eff,
+                clarifier_just_drawn=clarifier_new is not None,
+                suggested=next_suggested,
+                _turn=turn_obj,
+                _snapshot=updated,
+            )
+            # in-flight 一直持有到交付回调结束：并发请求无法在发送期间插入下一轮，
+            # 发送失败时回滚的必然是最后一轮。
+            if deliver is not None:
+                try:
+                    sent = await deliver(outcome)
+                except Exception:
+                    self.rollback_outcome(key, outcome)
+                    raise
+                if not sent:
+                    self.rollback_outcome(key, outcome)
+                    log.warning("追问回答发送失败，已回滚本轮追问记录")
+            return outcome
         finally:
             self._inflight.discard(key)
-        if not answer:
-            return FollowupOutcome(
-                ok=False,
-                status="ai_failed",
-                text=_fallback_hint(snap.picks),
-                turn=snap.turn_count,
-                max_turns=self.store.max_turns,
-                remaining_turns=snap.remaining_turns(self.store.max_turns),
-                formation=snap.formation,
-            )
-
-        turn_obj = FollowupTurn(
-            question=question[:160],
-            answer=answer,
-            clarifier=clarifier_new,
-            ts=time.monotonic(),
-        )
-        updated = self.store.commit_turn(
-            key, turn_obj, clarifier=clarifier_new, snapshot=snap)
-        if updated is None:
-            return FollowupOutcome(
-                ok=False,
-                status="stale",
-                text="这局牌已经翻篇啦（新的占卜已经开始或追问已超过有效期），本轮不计次，请对着当前牌面重新追问吧。",
-                max_turns=self.store.max_turns,
-                formation=snap.formation,
-            )
-        turn_no = updated.turn_count
-        rem = updated.remaining_turns(self.store.max_turns)
-        next_suggested = tuple(build_suggested_prompts(
-            snap.formation, snap.picks,
-            clarifier_available=(allow_clarifier and clarifier_eff is None)))
-        return FollowupOutcome(
-            ok=True,
-            status="ok",
-            text=answer,
-            turn=turn_no,
-            max_turns=self.store.max_turns,
-            remaining_turns=rem,
-            formation=snap.formation,
-            clarifier=clarifier_eff,
-            clarifier_just_drawn=clarifier_new is not None,
-            suggested=next_suggested,
-            _turn=turn_obj,
-            _snapshot=updated,
-        )
 
     def rollback_outcome(self, key: str, outcome: FollowupOutcome) -> bool:
         """把本轮提交回滚（交付失败时由入口调用）；不可回滚时返回 False。"""

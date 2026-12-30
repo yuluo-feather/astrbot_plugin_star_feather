@@ -390,3 +390,53 @@ def test_followup_send_exception_rolls_back_turn():
     assert snap.turn_count == 0 and snap.turns == []
     assert snap.clarifier is None
     assert len(messenger.sent) == 2
+
+
+def test_followup_inflight_held_through_delivery():
+    from types import SimpleNamespace
+
+    from data.plugins.astrbot_plugin_star_feather.app import handlers
+
+    async def go():
+        gate = asyncio.Event()
+
+        class _SlowMessenger:
+            def __init__(self):
+                self.sent = []
+
+            async def send_text(self, text):
+                self.sent.append(text)
+                await gate.wait()
+                return True
+
+        class _QuickMessenger:
+            def __init__(self):
+                self.sent = []
+
+            async def send_text(self, text):
+                self.sent.append(text)
+                return True
+
+        svc, store, interp, _ = _service()
+        store.record(_snapshot(key="p:u1"))
+        container = SimpleNamespace(followup=svc)
+        incoming = SimpleNamespace(user_id="u1", conversation_scope="private",
+                                   group_id="", conversation_id="umo")
+        slow = _SlowMessenger()
+        first = asyncio.create_task(
+            handlers.followup_entry(container, incoming, slow, "第一问"))
+        while not slow.sent:
+            await asyncio.sleep(0)
+        quick = _QuickMessenger()
+        await handlers.followup_entry(container, incoming, quick, "第二问")
+        assert quick.sent and "上一句追问" in quick.sent[0]
+        assert store.get_active("p:u1").turn_count == 1
+        gate.set()
+        await first
+        snap = store.get_active("p:u1")
+        assert snap.turn_count == 1 and len(snap.turns) == 1
+        assert snap.turns[0].question == "第一问"
+        assert len(interp.calls) == 1
+        assert len(slow.sent) == 1
+
+    asyncio.run(go())
