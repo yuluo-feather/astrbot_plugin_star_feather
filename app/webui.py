@@ -391,7 +391,7 @@ class WebUI:
         user_input = str(question or "").strip() or "（预览）"
         interp = await self.interpreter.interpret(
             None, spread, positions, picks, user_input,
-            render_detail(spread, positions, picks),
+            render_detail(spread, positions, picks, question=user_input),
             persona_eff=resolve_persona(self.settings.ai.persona),
             budget=self.interpreter.new_budget())
         if interp is None:

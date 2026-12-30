@@ -243,3 +243,31 @@ def test_followup_config_view_defaults_and_overrides():
         ttl_minutes=10, max_turns=2, cooldown_seconds=0, budget_seconds=15)))
     assert (custom.enabled, custom.webui_enabled, custom.allow_clarifier) == (False, False, False)
     assert (custom.ttl_minutes, custom.max_turns, custom.cooldown_seconds, custom.budget_seconds) == (10, 2, 0, 15.0)
+
+
+def test_service_rejects_concurrent_followup_for_same_key():
+    async def go():
+        gate = asyncio.Event()
+
+        class _SlowInterp(_Interp):
+            async def followup(self, **kwargs):
+                self.calls.append(kwargs)
+                await gate.wait()
+                return "第一轮回答"
+
+        store = FollowupStore(ttl=1800, max_turns=3, cooldown=0.0, clock=lambda: 1000.0)
+        interp = _SlowInterp()
+        svc = FollowupService(store=store, interpreter=interp, settings=parse(None))
+        store.record(_snapshot())
+        first = asyncio.create_task(svc.execute(KEY, "第一问"))
+        while not interp.calls:
+            await asyncio.sleep(0)
+        busy = await svc.execute(KEY, "第二问")
+        assert busy.ok is False and busy.status == "busy"
+        gate.set()
+        done = await first
+        assert done.ok is True and done.turn == 1
+        assert store.get_active(KEY).turn_count == 1
+        assert len(interp.calls) == 1
+
+    asyncio.run(go())

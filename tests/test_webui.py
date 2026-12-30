@@ -536,12 +536,14 @@ class _PreviewInterp:
     def __init__(self):
         self.calls = 0
         self.last_followup = None
+        self.last_interpret = None
 
     def new_budget(self):
         return types.SimpleNamespace(open_stage=lambda *args, **kwargs: None)
 
     async def interpret(self, *args, **kwargs):
         self.calls += 1
+        self.last_interpret = args
         text = "【第1张·你的当下】预览解读。"
         return Interpretation(text=text, sections=(text,), summary="")
 
@@ -767,3 +769,11 @@ def test_preview_followup_clarifier_switch_and_round_limit():
         "羽签", "问题", raw, followup_question="补抽 我该怎么做"))
     assert data2["clarifier"] is not None and data2["clarifier_just_drawn"] is True
     assert data2["clarifier"]["id"] != "major_00"
+
+
+def test_preview_interpret_passes_question_domain_to_detail():
+    ui, interp = _make_preview({})
+    raw = [{"id": "wands_01", "upright": True}]
+    asyncio.run(ui.interpret_preview("羽签", "最近财运怎么样", raw))
+    detail = interp.last_interpret[5]
+    assert "问题域参考：财务—" in detail

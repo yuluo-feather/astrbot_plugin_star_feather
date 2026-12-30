@@ -283,7 +283,7 @@ class ReadingSnapshot:
 @dataclass(frozen=True)
 class FollowupOutcome:
     ok: bool
-    status: str  # "ok" | "empty" | "expired" | "limit" | "cooldown" | "disabled" | "ai_failed"
+    status: str  # "ok" | "empty" | "expired" | "limit" | "cooldown" | "busy" | "disabled" | "ai_failed"
     text: str
     turn: int = 0
     max_turns: int = DEFAULT_FOLLOWUP_MAX_TURNS
@@ -370,6 +370,7 @@ class FollowupService:
         self.interpreter = interpreter
         self.settings = settings
         self.rng = rng
+        self._inflight: set[str] = set()
 
     def remember_reading(self, reading, incoming, *, question: str,
                          persona_eff: str | None = None,
@@ -488,20 +489,35 @@ class FollowupService:
                 formation=snap.formation,
             )
 
-        budget = self.interpreter.new_budget()
-        budget.open_stage("追问解读", budget_sec)
-        answer = await self.interpreter.followup(
-            umo=umo,
-            formation=snap.formation,
-            cards_text=snap.cards_summary_text(),
-            original_question=snap.question,
-            summary=snap.summary,
-            history_text=snap.history_brief_text(limit=2),
-            followup_question=question,
-            clarifier=clarifier_eff,
-            persona_eff=snap.persona_eff,
-            budget=budget,
-        )
+        if key in self._inflight:
+            return FollowupOutcome(
+                ok=False,
+                status="busy",
+                text="本羽还在细看你的上一句追问呢，稍等片刻再发吧~",
+                turn=snap.turn_count,
+                max_turns=self.store.max_turns,
+                remaining_turns=snap.remaining_turns(self.store.max_turns),
+                formation=snap.formation,
+            )
+
+        self._inflight.add(key)
+        try:
+            budget = self.interpreter.new_budget()
+            budget.open_stage("追问解读", budget_sec)
+            answer = await self.interpreter.followup(
+                umo=umo,
+                formation=snap.formation,
+                cards_text=snap.cards_summary_text(),
+                original_question=snap.question,
+                summary=snap.summary,
+                history_text=snap.history_brief_text(limit=2),
+                followup_question=question,
+                clarifier=clarifier_eff,
+                persona_eff=snap.persona_eff,
+                budget=budget,
+            )
+        finally:
+            self._inflight.discard(key)
         if not answer:
             return FollowupOutcome(
                 ok=False,

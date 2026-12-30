@@ -224,15 +224,20 @@ def build_followup_prompt(*, formation: str, cards_text: str,
     ]
     if clarifier:
         c_orient = "正位" if clarifier.get("upright", True) else "逆位"
-        c_kws = "、".join(str(k) for k in clarifier.get("keywords", [])[:3])
+        c_cn = _strip_fence_and_quotes(str(clarifier.get("cn", "") or ""))
+        c_kws = "、".join(
+            _strip_fence_and_quotes(str(k)) for k in clarifier.get("keywords", [])[:3] if str(k).strip()
+        )
         c_role = CLARIFIER_CONTEXT.get(formation, "")
-        c_line = f"补抽指示牌：{clarifier.get('cn', '')}（{c_orient}）"
+        c_line = f"补抽指示牌：{c_cn}（{c_orient}）"
         if c_role:
             c_line += f"｜视角：{c_role}"
         if c_kws:
             c_line += f"，关键词：{c_kws}"
         if clarifier.get("what"):
-            c_line += f"，核心：{str(clarifier['what'])[:80]}"
+            c_what = _strip_fence_and_quotes(str(clarifier["what"]))[:80]
+            if c_what:
+                c_line += f"，核心：{c_what}"
         parts.append(c_line)
     parts.append(f"原问题：{orig_q}")
     if sum_text:

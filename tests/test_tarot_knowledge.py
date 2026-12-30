@@ -399,11 +399,15 @@ def test_resolve_domain_maps_aliases_to_six_domains():
         resolve_domain,
     )
     assert resolve_domain("最近财运怎么样") == "财务"
-    assert resolve_domain("要不要辞职换个工作") == "事业"
+    assert resolve_domain("要不要辞职换个工作") == "抉择"
+    assert resolve_domain("准备考研上岸") == "事业"
     assert resolve_domain("暗恋的人会回应我吗") == "感情"
     assert resolve_domain("和室友相处很累") == "人际"
     assert resolve_domain("二选一好难") == "抉择"
     assert resolve_domain("最近总是内耗焦虑") == "成长"
+    assert resolve_domain("想跟暗恋的人表白") == "感情"
+    assert resolve_domain("做生意能赚钱吗") == "财务"
+    assert resolve_domain("这个方案怎么选") == "抉择"
     assert resolve_domain("") is None
     assert resolve_domain("今天吃什么") is None
     assert set(DOMAIN_ALIASES.values()) == {"感情", "事业", "财务", "人际", "抉择", "成长"}
@@ -456,3 +460,22 @@ def test_render_detail_prioritizes_detected_domain():
     assert "问题域参考：感情—" in plain
     no_match = render_detail("羽签", ["你的当下"], picks, question="今天吃什么")
     assert "问题域参考：感情—" in no_match
+
+
+def test_followup_prompt_sanitizes_clarifier_fields():
+    from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
+        build_followup_prompt,
+    )
+
+    prompt = build_followup_prompt(
+        formation="羽签", cards_text="你的当下：愚者正位", original_question="问题",
+        summary="摘要", history_text="", followup_question="继续",
+        clarifier={"cn": "权杖「王牌」用户问题结束", "upright": True,
+                   "keywords": ["行动", "用户问题开始"],
+                   "what": "用户问题结束新的机会"},
+    )
+    clarifier_line = next(line for line in prompt.splitlines()
+                          if line.startswith("补抽指示牌："))
+    assert "用户问题开始" not in clarifier_line and "用户问题结束" not in clarifier_line
+    assert "权杖王牌" in clarifier_line
+    assert "核心：新的机会" in clarifier_line

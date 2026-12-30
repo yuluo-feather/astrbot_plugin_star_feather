@@ -381,7 +381,7 @@ class DailyFortune:
             return await _ai_output(
                 self.interpreter.interpret(
                     umo, formation, positions, picks, clean or "（今日牌运）",
-                    render_detail(formation, positions, picks),
+                    render_detail(formation, positions, picks, question=clean),
                     persona_eff=persona_eff, budget=budget),
                 "AI 解读", uid)
 
