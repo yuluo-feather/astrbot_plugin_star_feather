@@ -34,7 +34,7 @@ _CARDS_BY_ID = {c["id"]: c for c in TAROT_CARDS}
 
 
 def scope_key(uid: str, scope: str = "group", group_id: str = "") -> str:
-    """生成追问会话隔离键。"""
+    """生成追问会话隔离键；群聊缺群标识时返回空串（fail closed，不跨群共用用户键）。"""
     clean_uid = str(uid or "").strip()
     if not clean_uid:
         return ""
@@ -42,9 +42,9 @@ def scope_key(uid: str, scope: str = "group", group_id: str = "") -> str:
     if clean_scope == "private":
         return f"p:{clean_uid}"
     clean_gid = str(group_id or "").strip()
-    if clean_gid:
-        return f"g:{clean_gid}:{clean_uid}"
-    return f"u:{clean_uid}"
+    if not clean_gid:
+        return ""
+    return f"g:{clean_gid}:{clean_uid}"
 
 
 def parse_followup_input(text: str) -> tuple[str, bool]:

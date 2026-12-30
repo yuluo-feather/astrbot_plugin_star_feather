@@ -186,6 +186,9 @@ async def followup_entry(container, incoming: IncomingEvent,
             getattr(incoming, "conversation_scope", "group"),
             getattr(incoming, "group_id", ""),
         )
+        if not key:
+            await messenger.send_text("当前群聊缺少可用的群标识，暂时无法使用追问；请私聊或在能识别群号的会话里再试。")
+            return
         outcome = await svc.execute(key, text, umo=incoming.conversation_id)
         await messenger.send_text(format_followup_reply(outcome))
     except Exception as e:

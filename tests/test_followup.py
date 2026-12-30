@@ -74,7 +74,7 @@ def test_parse_followup_input_detects_clarifier_prefix():
 def test_scope_key_isolates_private_group_and_user():
     assert scope_key("u1", "private") == "p:u1"
     assert scope_key("u1", "group", "g1") == "g:g1:u1"
-    assert scope_key("u1", "group", "") == "u:u1"
+    assert scope_key("u1", "group", "") == ""
     assert scope_key("", "private") == ""
     assert scope_key("u1", "private") != scope_key("u1", "group", "g1")
 
@@ -302,3 +302,28 @@ def test_service_stale_snapshot_does_not_contaminate_new_reading():
         assert current.question == "最近怎么样"
 
     asyncio.run(go())
+
+
+def test_followup_entry_fails_closed_without_group_key():
+    from types import SimpleNamespace
+
+    from data.plugins.astrbot_plugin_star_feather.app import handlers
+
+    class _Svc:
+        async def execute(self, *args, **kwargs):
+            raise AssertionError("缺少群键时不应调用追问服务")
+
+    class _Messenger:
+        def __init__(self):
+            self.sent = []
+
+        async def send_text(self, text):
+            self.sent.append(text)
+            return True
+
+    container = SimpleNamespace(followup=_Svc())
+    incoming = SimpleNamespace(user_id="u1", conversation_scope="group",
+                               group_id="", conversation_id="umo")
+    messenger = _Messenger()
+    asyncio.run(handlers.followup_entry(container, incoming, messenger, "问题"))
+    assert messenger.sent and "群标识" in messenger.sent[0]
