@@ -488,3 +488,15 @@ def test_render_detail_includes_dynamics():
     minor = CARDS_BY_ID["wands_10"]
     minor_detail = render_detail("羽时三刻", ["过去"], [{"card": minor, "upright": False}])
     assert "动态倾向：节奏=停滞；姿态=释放" in minor_detail
+
+
+def test_resolve_domains_counts_repeated_aliases():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        resolve_domain,
+        resolve_domains,
+    )
+    assert resolve_domain("工作工作工作和感情") == "事业"
+    ranked = resolve_domains("工作工作工作和感情", limit=2)
+    assert ranked == ["事业", "感情"]
+    assert resolve_domain("合伙生意怎么分成") == "财务"
+    assert resolve_domain("合伙生意合伙生意怎么分") == "财务"

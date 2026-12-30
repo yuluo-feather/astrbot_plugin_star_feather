@@ -1031,15 +1031,18 @@ def resolve_domains(text: str, *, limit: int = 2) -> list[str]:
     scores: dict[str, int] = {}
     matched_spans: list[tuple[int, int]] = []
     for kw, domain in _SORTED_DOMAIN_ALIASES:
-        start = clean.find(kw)
-        if start == -1:
-            continue
-        end = start + len(kw)
-        # 已被更长具体词覆盖的区间不再重复计分
-        if any(s <= start and end <= e for s, e in matched_spans):
-            continue
-        matched_spans.append((start, end))
-        scores[domain] = scores.get(domain, 0) + len(kw)
+        pos = 0
+        while True:
+            start = clean.find(kw, pos)
+            if start == -1:
+                break
+            end = start + len(kw)
+            pos = end
+            # 已被更长具体词覆盖的区间不再重复计分；同一别名多次出现按次数累加
+            if any(s <= start and end <= e for s, e in matched_spans):
+                continue
+            matched_spans.append((start, end))
+            scores[domain] = scores.get(domain, 0) + len(kw)
     if not scores:
         return []
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], FACET_DOMAINS.index(kv[0])))
