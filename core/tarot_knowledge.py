@@ -1023,9 +1023,14 @@ _SORTED_DOMAIN_ALIASES: tuple[tuple[str, str], ...] = tuple(
 )
 
 
+# 问题域匹配只看问题开头这么多字符：避免超长消息里重复别名把区间扫描拖成
+# 二次方开销（render_detail 收到的原始问题可能远长于送 AI 的截断上限）。
+_DOMAIN_SCAN_MAX_CHARS = 400
+
+
 def resolve_domains(text: str, *, limit: int = 2) -> list[str]:
-    """按最长匹配优先 + 词频权重返回最相关的核心问题域列表。"""
-    clean = str(text or "").strip()
+    """按最长匹配优先 + 出现次数权重返回最相关的核心问题域列表（仅扫描前 400 字）。"""
+    clean = str(text or "").strip()[:_DOMAIN_SCAN_MAX_CHARS]
     if not clean or limit <= 0:
         return []
     scores: dict[str, int] = {}

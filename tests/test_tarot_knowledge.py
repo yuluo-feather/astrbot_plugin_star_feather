@@ -505,3 +505,11 @@ def test_resolve_domains_counts_repeated_aliases():
     assert ranked == ["事业", "感情"]
     assert resolve_domain("合伙生意怎么分成") == "财务"
     assert resolve_domain("合伙生意合伙生意怎么分") == "财务"
+
+
+def test_resolve_domains_bounds_scan_length():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        resolve_domain,
+    )
+    assert resolve_domain("工作" * 5000) == "事业"
+    assert resolve_domain("今天吃什么" * 5000) is None
