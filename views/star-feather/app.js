@@ -963,7 +963,11 @@ async function requestPreviewAI() {
     preview.ai = data;
     // 新的基础解读开启新的追问会话：清空旧追问、旧指示牌与在途状态。
     preview.followups = [];
-    preview.followupSuggested = [];
+    if (Array.isArray(data.suggested)) {
+      preview.followupSuggested = data.suggested;
+    } else {
+      delete preview.followupSuggested;
+    }
     preview.followupError = "";
     preview.followupDraft = "";
     preview.followupDrawClarifier = false;

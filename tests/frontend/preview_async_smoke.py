@@ -97,7 +97,8 @@ BRIDGE = r"""
           return ai("旧解读");
         }
         if (scenario === "followupReset") {
-          return ai(aiCalls === 1 ? "首轮解读" : "二轮解读");
+          return { ...ai(aiCalls === 1 ? "首轮解读" : "二轮解读"),
+                   suggested: ["继续追问建议"] };
         }
         return ai("新解读");
       }
@@ -238,6 +239,7 @@ def run_scenario(browser, base_url, scenario):
             return {"scenario": scenario,
                     "aiText": page.inner_text("#preview-result .ai-text"),
                     "turns": page.locator("#preview-result .followup-turn").count(),
+                    "chips": page.locator("#preview-result .followup-chip").all_inner_texts(),
                     "asked": page.evaluate("window.__followupCalls || 0")}
         if scenario == "failedRedraw":
             draw_once(page)
@@ -296,6 +298,7 @@ def check(result):
     if result["scenario"] == "followupReset":
         return (result.get("aiText") == "二轮解读"
                 and result.get("turns") == 0
+                and result.get("chips") == ["继续追问建议"]
                 and result.get("asked") == 1)
     return result.get("flipped") is True
 
