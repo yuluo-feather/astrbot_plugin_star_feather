@@ -215,5 +215,54 @@
         "hint": "只写固定主题枚举，不写原始问题；此键预留给后续版本，当前不改变事件内容。默认 false。"
       }
     }
+  },
+  "followup": {
+    "type": "object",
+    "description": "[追问] 承接上一局牌面的深度追问",
+    "hint": "控制聊天端 /追问 与 WebUI 占卜预览追问的开关、补抽指示牌、有效期、最大轮次、冷却与独立 AI 预算。",
+    "items": {
+      "enabled": {
+        "description": "启用聊天端 /追问 功能",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后可用 /追问（别名 /细问、/再问）围绕最近一次占卜继续深挖，不重抽牌、不扣减每日占卜次数。默认 true。"
+      },
+      "webui_enabled": {
+        "description": "启用 WebUI 占卜预览追问",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后在「抽牌仪式」完成 AI 深度解读后可继续追问；独立无状态接口，不写聊天记录、不扣聊天次数。默认 true。"
+      },
+      "allow_clarifier": {
+        "description": "允许补抽 1 张指示牌（Clarifier）",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后每局追问可补抽 1 张剩余牌堆里的指示牌辅助解答（聊天端发送 /追问 补抽 问题，WebUI 点「补抽指示牌」按钮）。默认 true。"
+      },
+      "ttl_minutes": {
+        "description": "追问上下文有效期（分钟）",
+        "type": "int",
+        "default": 30,
+        "hint": "主占卜完成后多少分钟内允许追问，超时后自动失效并引导重新占卜。最小值 5 分钟，默认 30。"
+      },
+      "max_turns": {
+        "description": "单局最多追问轮次",
+        "type": "int",
+        "default": 3,
+        "hint": "同一副牌阵最多允许追问的轮数（AI 失败或超时不计入轮次）。范围 1~10，默认 3。"
+      },
+      "cooldown_seconds": {
+        "description": "单用户追问冷却（秒）",
+        "type": "int",
+        "default": 5,
+        "hint": "连续追问之间的最小间隔秒数，防止连击刷屏；设为 0 表示不冷却。默认 5。"
+      },
+      "budget_seconds": {
+        "description": "单次追问 AI 预算（秒）",
+        "type": "int",
+        "default": 20,
+        "hint": "追问阶段独立超时预算（秒），避免长等待拖慢对话；最小值 5 秒，默认 20。"
+      }
+    }
   }
 }

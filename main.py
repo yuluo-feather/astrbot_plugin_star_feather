@@ -83,24 +83,17 @@ class StarFeatherPlugin(Star):
 
     @filter.command("占卜", desc="78张塔罗牌 AI 占卜与深度解读")
     async def divine(self, event: AstrMessageEvent, text: str = ""):
-        await self._run_command(
-            event, text, version=VERSION,
-            err_tpl="哼，这场占卜断了。牌灵今天状态不好，换个时候再来问。",
-            fail_note="📖 解读：\n（AI 今天闹脾气不肯开口，牌面先给你，自己琢磨~）")
+        await self._run_command(event, text, version=VERSION)
 
     @filter.command("单抽", desc="快速抽一张牌（每次现抽，不按天固定）")
     async def single(self, event: AstrMessageEvent, text: str = ""):
-        await self._run_command(
-            event, text, version=VERSION,
-            err_tpl="单抽断线了。牌灵今天不太配合，晚点再试。",
-            intent_kind="single")
+        await self._run_command(event, text, version=VERSION, intent_kind="single")
 
     @filter.command("今日牌运", alias={"运势", "每日一签"},
                     desc="今天的固定牌运（同一天同一人始终同一张牌）")
     async def daily(self, event: AstrMessageEvent, text: str = ""):
         await self._run_command(
             event, text, version=VERSION,
-            err_tpl="今日牌运断线了。牌灵今天不太配合，晚点再试。",
             intent_kind="daily", empty_fallback="（今日牌运）")
 
     @filter.command("追问", alias={"细问", "再问"},

@@ -17,10 +17,25 @@ import hashlib
 import json
 
 from .tarot_data import SUIT_CN, TAROT_CARDS
+from .tarot_facets_data import CARD_DYNAMICS, MAJOR_EXTRA_FACETS, MINOR_FACETS
 
-KNOWLEDGE_SCHEMA = "star_feather.tarot_knowledge.v1"
+KNOWLEDGE_SCHEMA = "star_feather.tarot_knowledge.v2"
 REVERSED_ENERGY_TYPES = ("过度", "受阻", "内化", "松动")
-FACET_DOMAINS = ("感情", "事业", "成长")
+FACET_DOMAINS = ("感情", "事业", "财务", "人际", "抉择", "成长")
+DOMAIN_ALIASES = {
+    "感情": "感情", "爱情": "感情", "恋爱": "感情", "暗恋": "感情", "复合": "感情",
+    "暧昧": "感情", "婚姻": "感情", "伴侣": "感情", "桃花": "感情", "分手": "感情",
+    "事业": "事业", "工作": "事业", "求职": "事业", "跳槽": "事业", "升职": "事业",
+    "职场": "事业", "学业": "事业", "考研": "事业", "考试": "事业", "答辩": "事业",
+    "财务": "财务", "财运": "财务", "钱": "财务", "理财": "财务", "投资": "财务",
+    "消费": "财务", "攒钱": "财务", "副业": "财务", "合伙": "财务", "收入": "财务",
+    "人际": "人际", "朋友": "人际", "家庭": "人际", "父母": "人际", "同事": "人际",
+    "室友": "人际", "社交": "人际", "沟通": "人际", "合作": "人际", "关系": "人际",
+    "抉择": "抉择", "选择": "抉择", "二选一": "抉择", "搬家": "抉择", "出国": "抉择",
+    "去留": "抉择", "变动": "抉择", "转型": "抉择", "旅行": "抉择", "出行": "抉择",
+    "成长": "成长", "焦虑": "成长", "内耗": "成长", "情绪": "成长", "心态": "成长",
+    "复盘": "成长", "自我": "成长", "疗愈": "成长", "压力": "成长", "状态": "成长",
+}
 CORE_MAX_LEN = 40
 IMAGERY_MAX_ITEMS = 4
 IMAGERY_ITEM_MAX_LEN = 12
@@ -967,6 +982,40 @@ REVERSED_ENERGY_REVIEWS = {
     "pentacles_13": {"energy": "过度", "note": "核心写过度操劳、照料失衡或忽略自身，或把安全感寄托于付出与物质；先照顾自己，对应过度"},
     "pentacles_14": {"energy": "过度", "note": "核心写物质主义、贪婪或资源控制过度，把安全感押在财富地位；重审掌控欲，对应过度"},
 }
+
+
+def _merge_v2_facets_and_dynamics() -> None:
+    """将 6 域全量分面与轻量动态标签合入 CARD_KNOWLEDGE（保持单一真相源）。"""
+    for card_id, entry in CARD_KNOWLEDGE.items():
+        if card_id in CARD_DYNAMICS:
+            entry["dynamics"] = dict(CARD_DYNAMICS[card_id])
+        extra = MAJOR_EXTRA_FACETS.get(card_id) or MINOR_FACETS.get(card_id)
+        if not extra:
+            continue
+        for side_name in ("up", "down"):
+            side = entry.get(side_name)
+            add_facets = extra.get(side_name)
+            if not side or not add_facets:
+                continue
+            merged = dict(side.get("facets") or {})
+            for domain, val in add_facets.items():
+                if domain not in merged:
+                    merged[domain] = val
+            side["facets"] = merged
+
+
+_merge_v2_facets_and_dynamics()
+
+
+def resolve_domain(text: str) -> str | None:
+    """根据用户问题关键词映射到 6 个核心问题域之一；未命中返回 None。"""
+    clean = str(text or "").strip()
+    if not clean:
+        return None
+    for kw, domain in DOMAIN_ALIASES.items():
+        if kw in clean:
+            return domain
+    return None
 
 
 def knowledge_for(card_id: str) -> dict | None:

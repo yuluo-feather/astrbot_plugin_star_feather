@@ -16,7 +16,8 @@ test_config_freshness（配置新鲜度自证：进门读数与陈旧实例告�
 test_astrbot_contract（AstrBot 契约守卫：真框架面存活，没有框架时跳过）/
 test_import_model（导入模型红线：一份文件一个身份、插件根不碰 sys 机关、框架前缀清理删得干净）/
 test_webui（可视化视图后端：今日列表 / 详情 / 牌面缩略图 / 注册守卫）/
-test_adapters（宿主适配层：Provider 网关把空响应当空文本）/ test_memory_service（羽忆插件服务：服务探测 / 四方法 / 异常降级 / 群聊与每日标签），
+test_adapters（宿主适配层：Provider 网关把空响应当空文本）/ test_followup（追问服务：输入解析 / 快照 TTL 与轮次 / 开关门控 / 补抽指示牌）/
+test_memory_service（羽忆插件服务：服务探测 / 四方法 / 异常降级 / 群聊与每日标签），
 共享桩（FakeProvider / FakeContext / 牌常量）在 stubs.py。
 
 【导入约定】测试文件一律用 AstrBot 运行时的包路径（from data.plugins.

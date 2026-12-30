@@ -323,3 +323,63 @@
   color: var(--muted);
   font-style: italic;
 }
+
+/* 10. 观星大厅：今日星象元素分布条 */
+.element-weather {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(14, 19, 36, 0.5);
+  border: 1px solid rgba(230, 210, 156, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.element-weather-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgba(230, 210, 156, 0.85);
+}
+
+.element-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 2px;
+}
+
+.element-seg {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.element-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.element-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.element-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.elem-major, .elem-major .element-dot { background: #e6d29c; }
+.elem-wands, .elem-wands .element-dot { background: #e88e72; }
+.elem-cups, .elem-cups .element-dot { background: #7cb7e8; }
+.elem-swords, .elem-swords .element-dot { background: #a8b7d4; }
+.elem-pentacles, .elem-pentacles .element-dot { background: #8ac9a3; }

@@ -64,6 +64,7 @@
 | 🃏 Quick draw | `/单抽 [question]` | Draws one Feather Sign card, **fresh every time** — not fixed per day, and the reading is generated live with no cache. |
 | 🗓️ Daily fortune | `/今日牌运 [topic]` | Today's fixed card and reading, reset at midnight; asking again the same day changes nothing. Aliases: `/运势`, `/每日一签`. Renders the poster card (art, date, the spirit's line, sign-off). |
 | ❓ Help | `/占卜 帮助` / `/单抽 帮助` / `/今日牌运 帮助` | Show usage (`help` works too). |
+| 🔮 Follow up | `/追问 [补抽] [question]` | Continue from the previous spread within 30 minutes, up to 3 turns per reading; `/追问 补抽 question` draws one clarifier card from the unused cards. Aliases `/细问`, `/再问`. |
 
 > 💡 **How to trigger it**: in private chat, `占卜 问题` is enough (`/占卜 问题` works as well). In a group, @ the bot. Set a wake word under WebUI → Settings → Wake Words and `wake-word 占卜 问题` will do it. In a group, bare text with neither a wake word nor an @ stays quiet — the framework owns the gate; reading the cards is my job.
 
@@ -231,6 +232,18 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 | `memory.group_enabled` | bool | `true` | Group memory master switch. When on, group readings are recorded and injected under a group scope (`platform_id + group_id`) and group memory stays inside its group; when off, groups neither publish nor inject. |
 | `memory.daily_tag_enabled` | bool | `true` | Daily-fortune memory tag, recorded only for users already enrolled in memory. A delivered daily reading publishes a `kind=daily` event; Feather Memory records a "今日牌运" tag that expires at the next local 00:00 in Star Feather's "today" timezone. Same-day tag only: it never enters long-term topics or explicit memories and never stores the raw question; the daily reading never triggers the enrollment notice. Not available on older hosts or when the Feather Memory service is unavailable. |
 | `memory.share_topic_text` | bool | `false` | Reserved: only a fixed topic enum is stored, never the raw question; this key currently does not change event contents. |
+
+### [Follow-up] Continue from the previous spread
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `followup.enabled` | bool | `true` | Enable the chat `/追问` follow-up command (aliases `/细问`, `/再问`). When on, users can continue asking around the previous spread after a delivered reading or single draw; when off, the follow-up entry replies that it is disabled. Default true. |
+| `followup.webui_enabled` | bool | `true` | Enable preview follow-ups in the WebUI draw ritual. When off, the preview panel refuses further follow-ups; the endpoint stays stateless and writes no chat snapshot or usage count. Default true. |
+| `followup.allow_clarifier` | bool | `true` | Allow each reading to draw one clarifier card from the cards not used in that reading. In chat send `/追问 补抽 QUESTION`; in the WebUI press the clarifier button. Default true. |
+| `followup.ttl_minutes` | int | `30` | How long a reading stays open for follow-ups (minutes) after the main reading is delivered; minimum 5, default 30. |
+| `followup.max_turns` | int | `3` | Maximum follow-up turns per reading (failed or timed-out AI calls do not consume a turn); range 1–10, default 3. |
+| `followup.cooldown_seconds` | int | `5` | Minimum interval between follow-ups from the same user (seconds) to stop rapid fire; set 0 to disable the cooldown. Default 5. |
+| `followup.budget_seconds` | int | `20` | Separate AI budget for one follow-up (seconds), so long waits do not stall the conversation; minimum 5, default 20. |
 
 ## 📦 Installation
 

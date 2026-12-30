@@ -251,3 +251,52 @@ class TestSettingsDataclass:
         assert s.tool.llm_cooldown == 5
         assert s.limit.daily_count == 3
         assert (s.output.send_mode, s.output.segment_size) == ("plain", 120)
+
+
+class TestFollowupSettings:
+    """followup 配置组：默认值、范围夹取与坏值兜底。"""
+
+    def test_defaults(self):
+        from data.plugins.astrbot_plugin_star_feather.core.settings import (
+            DEFAULT_FOLLOWUP_ALLOW_CLARIFIER,
+            DEFAULT_FOLLOWUP_BUDGET_SECONDS,
+            DEFAULT_FOLLOWUP_COOLDOWN_SECONDS,
+            DEFAULT_FOLLOWUP_ENABLED,
+            DEFAULT_FOLLOWUP_MAX_TURNS,
+            DEFAULT_FOLLOWUP_TTL_MINUTES,
+            DEFAULT_FOLLOWUP_WEBUI_ENABLED,
+            MAX_FOLLOWUP_MAX_TURNS,
+            MIN_FOLLOWUP_BUDGET_SECONDS,
+            MIN_FOLLOWUP_TTL_MINUTES,
+        )
+        fu = parse(None).followup
+        assert fu.enabled is DEFAULT_FOLLOWUP_ENABLED is True
+        assert fu.webui_enabled is DEFAULT_FOLLOWUP_WEBUI_ENABLED is True
+        assert fu.allow_clarifier is DEFAULT_FOLLOWUP_ALLOW_CLARIFIER is True
+        assert (fu.ttl_minutes, fu.max_turns, fu.cooldown_seconds, fu.budget_seconds) == (
+            DEFAULT_FOLLOWUP_TTL_MINUTES, DEFAULT_FOLLOWUP_MAX_TURNS,
+            DEFAULT_FOLLOWUP_COOLDOWN_SECONDS, DEFAULT_FOLLOWUP_BUDGET_SECONDS)
+        assert (DEFAULT_FOLLOWUP_TTL_MINUTES, MIN_FOLLOWUP_TTL_MINUTES) == (30, 5)
+        assert (DEFAULT_FOLLOWUP_MAX_TURNS, MAX_FOLLOWUP_MAX_TURNS) == (3, 10)
+        assert (DEFAULT_FOLLOWUP_COOLDOWN_SECONDS, DEFAULT_FOLLOWUP_BUDGET_SECONDS,
+                MIN_FOLLOWUP_BUDGET_SECONDS) == (5, 20, 5)
+
+    def test_overrides_and_clamps(self):
+        fu = parse({"followup": {
+            "enabled": False, "webui_enabled": False, "allow_clarifier": False,
+            "ttl_minutes": 1, "max_turns": 99, "cooldown_seconds": 0,
+            "budget_seconds": 1,
+        }}).followup
+        assert fu.enabled is False and fu.webui_enabled is False
+        assert fu.allow_clarifier is False
+        assert (fu.ttl_minutes, fu.max_turns, fu.cooldown_seconds, fu.budget_seconds) == (5, 10, 0, 5)
+
+    def test_bad_values_fall_back_or_floor(self):
+        fu = parse({"followup": {
+            "max_turns": 0, "cooldown_seconds": -3, "ttl_minutes": "bad",
+            "budget_seconds": True,
+        }}).followup
+        assert fu.max_turns == 1
+        assert fu.cooldown_seconds == 5
+        assert fu.ttl_minutes == 30
+        assert fu.budget_seconds == 20

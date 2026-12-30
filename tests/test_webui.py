@@ -535,14 +535,20 @@ def test_register_needs_host_api_and_uses_plugin_prefix():
 class _PreviewInterp:
     def __init__(self):
         self.calls = 0
+        self.last_followup = None
 
     def new_budget(self):
-        return None
+        return types.SimpleNamespace(open_stage=lambda *args, **kwargs: None)
 
     async def interpret(self, *args, **kwargs):
         self.calls += 1
         text = "【第1张·你的当下】预览解读。"
         return Interpretation(text=text, sections=(text,), summary="")
+
+    async def followup(self, **kwargs):
+        self.calls += 1
+        self.last_followup = kwargs
+        return "追问回答"
 
 
 def _make_preview(kv, enable_ai=True):
@@ -722,3 +728,42 @@ def test_strict_structure_failure_marks_record_stale():
     assert asyncio.run(ui.daily_detail("u1"))["stale"] is True
     assert asyncio.run(ui.daily_list())["items"][0]["stale"] is True
     assert asyncio.run(ui.overview())["stale"] == 1
+
+
+def _make_preview_with_followup(kv, **over):
+    ui, interp = _make_preview(kv)
+    options = {"webui_enabled": True, "allow_clarifier": True,
+               "max_turns": 2, "budget_seconds": 20.0}
+    options.update(over)
+    ui.settings.followup = types.SimpleNamespace(**options)
+    return ui, interp
+
+
+def test_preview_followup_respects_webui_switch():
+    ui, interp = _make_preview_with_followup({}, webui_enabled=False)
+    with pytest.raises(RuntimeError, match="配置中关闭"):
+        asyncio.run(ui.followup_preview(
+            "羽签", "问题", [{"id": "major_00", "upright": True}],
+            followup_question="继续"))
+    assert interp.calls == 0
+
+
+def test_preview_followup_clarifier_switch_and_round_limit():
+    raw = [{"id": "major_00", "upright": True}]
+    ui, interp = _make_preview_with_followup({}, allow_clarifier=False, max_turns=1)
+    data = asyncio.run(ui.followup_preview(
+        "羽签", "问题", raw, followup_question="补抽 我该怎么做"))
+    assert data["text"] == "追问回答"
+    assert data["clarifier"] is None and data["clarifier_just_drawn"] is False
+    assert interp.last_followup["clarifier"] is None
+    assert data["max_turns"] == 1
+    with pytest.raises(RuntimeError, match="上限（1/1 轮）"):
+        asyncio.run(ui.followup_preview(
+            "羽签", "问题", raw, followup_question="再问",
+            history=[{"question": "问", "answer": "答"}]))
+
+    ui2, _ = _make_preview_with_followup({}, allow_clarifier=True)
+    data2 = asyncio.run(ui2.followup_preview(
+        "羽签", "问题", raw, followup_question="补抽 我该怎么做"))
+    assert data2["clarifier"] is not None and data2["clarifier_just_drawn"] is True
+    assert data2["clarifier"]["id"] != "major_00"

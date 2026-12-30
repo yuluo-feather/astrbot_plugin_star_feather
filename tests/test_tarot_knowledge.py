@@ -187,7 +187,9 @@ def test_render_detail_assembles_major_and_minor_knowledge():
     assert "花色倾向：权杖（行动、热情、意志）" in minor_part
     assert "逆位能量：" + minor_knowledge["down"]["energy"] in minor_part
     assert "阶位原型：" not in minor_part
-    assert "问题域参考：" not in minor_part
+    assert "问题域参考：感情—" in minor_part
+    for domain in ("事业", "财务", "人际", "抉择", "成长"):
+        assert domain + "—" in minor_part
 
 
 def test_render_detail_minor_court_uses_rank_archetype():
@@ -364,3 +366,68 @@ def test_prompts_missing_knowledge_queues_warning(monkeypatch):
     assert prompts_mod._load_knowledge_version() == prompts_mod._KNOWLEDGE_FALLBACK_VERSION
     assert len(queued) == 1
     assert "知识层" in queued[0] and "simulated missing knowledge module" in queued[0]
+
+
+def test_knowledge_v2_facets_and_dynamics_complete():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        CARD_DYNAMICS,
+        KNOWLEDGE_SCHEMA,
+    )
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        FACET_DOMAINS as domains,
+    )
+    assert KNOWLEDGE_SCHEMA == "star_feather.tarot_knowledge.v2"
+    assert domains == ("感情", "事业", "财务", "人际", "抉择", "成长")
+    tempos = {"fast", "steady", "slow", "stalled"}
+    stances = {"act", "observe", "communicate", "release"}
+    assert set(CARD_DYNAMICS) == set(CARD_KNOWLEDGE)
+    for card_id, item in CARD_KNOWLEDGE.items():
+        dynamics = item.get("dynamics")
+        assert isinstance(dynamics, dict), card_id
+        assert dynamics.get("tempo") in tempos, (card_id, dynamics)
+        assert dynamics.get("stance") in stances, (card_id, dynamics)
+        for side_name in ("up", "down"):
+            facets = item[side_name].get("facets") or {}
+            assert set(facets) == set(domains), (card_id, side_name, sorted(facets))
+            for domain, text in facets.items():
+                assert 0 < len(text) <= FACET_MAX_LEN, (card_id, side_name, domain, len(text))
+
+
+def test_resolve_domain_maps_aliases_to_six_domains():
+    from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
+        DOMAIN_ALIASES,
+        resolve_domain,
+    )
+    assert resolve_domain("最近财运怎么样") == "财务"
+    assert resolve_domain("要不要辞职换个工作") == "事业"
+    assert resolve_domain("暗恋的人会回应我吗") == "感情"
+    assert resolve_domain("和室友相处很累") == "人际"
+    assert resolve_domain("二选一好难") == "抉择"
+    assert resolve_domain("最近总是内耗焦虑") == "成长"
+    assert resolve_domain("") is None
+    assert resolve_domain("今天吃什么") is None
+    assert set(DOMAIN_ALIASES.values()) == {"感情", "事业", "财务", "人际", "抉择", "成长"}
+
+
+def test_followup_prompt_carries_clarifier_viewpoint():
+    from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
+        build_followup_prompt,
+    )
+    from data.plugins.astrbot_plugin_star_feather.core.spreads import CLARIFIER_CONTEXT
+
+    prompt = build_followup_prompt(
+        formation="羽镜", cards_text="现状：星星正位", original_question="要不要换工作",
+        summary="原解读摘要", history_text="", followup_question="我该先做什么？",
+        clarifier={"cn": "权杖王牌", "upright": True, "keywords": ["行动", "热情"],
+                   "what": "新的机会"},
+    )
+    assert "补抽指示牌：权杖王牌（正位）" in prompt
+    assert "视角：" + CLARIFIER_CONTEXT["羽镜"] in prompt
+    assert "关键词：行动、热情" in prompt
+    assert "核心：新的机会" in prompt
+    plain = build_followup_prompt(
+        formation="羽镜", cards_text="现状：星星正位", original_question="要不要换工作",
+        summary="", history_text="", followup_question="我该先做什么？",
+    )
+    assert "补抽指示牌：权杖王牌" not in plain
+    assert "视角：" not in plain

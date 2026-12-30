@@ -116,3 +116,47 @@ def build_followup_system_prompt(persona_eff: str | None) -> str:
         style = PERSONA_PROFILES[persona_eff]["signature_style"]
         return f"{base}\n语气参考（仅改口吻，不改事实）：{style}"
     return base
+
+
+_ERROR_TEXTS = {
+    "tsundere": {
+        "divine": "哼，这场占卜断了。牌灵今天状态不好，换个时候再来问。",
+        "single": "单抽断线了。本羽今天不太配合，晚点再试。",
+        "daily": "今日牌运断线了。本羽今天不太配合，晚点再试。",
+    },
+    "gentle": {
+        "divine": "这一局星光暂时散开了，别急，稍后再来重新抽一次吧。",
+        "single": "这张牌刚刚没能递到你手上，歇一会儿再试一次就好。",
+        "daily": "今日牌运暂时没连上，慢慢来，稍后再看吧。",
+    },
+    "mystic": {
+        "divine": "星轨一时隐没，这一卦暂未成形；待片刻后再问。",
+        "single": "牌阵的回响中断了，稍后再启一次单抽。",
+        "daily": "今日的月相讯息尚未浮现，片刻后再来观照。",
+    },
+    "neutral": {
+        "divine": "占卜暂时中断了，请稍后再试。",
+        "single": "单抽暂时中断了，请稍后再试。",
+        "daily": "今日牌运暂时中断了，请稍后再试。",
+    },
+}
+
+_FAIL_NOTES = {
+    "tsundere": "📖 解读：\n（AI 今天闹脾气不肯开口，牌面先给你，自己琢磨~）",
+    "gentle": "📖 解读：\n（AI 暂时没接上，先陪你看牌面与基础牌义，晚点再问也可以。）",
+    "mystic": "📖 解读：\n（星象回声暂弱，且先以牌面与本义映照此刻。）",
+    "neutral": "📖 解读：\n（AI 解读暂时不可用，已为你展示牌面与内置牌义。）",
+}
+
+
+def error_text_for(persona_eff: str | None, kind: str = "divine") -> str:
+    """按当前生效人设返回对应语气的错误提示文案。"""
+    key = persona_eff if persona_eff in _ERROR_TEXTS else "neutral"
+    bucket = _ERROR_TEXTS[key]
+    return bucket.get(kind, bucket["divine"])
+
+
+def fail_note_for(persona_eff: str | None) -> str:
+    """按当前生效人设返回 AI 降级回退本地牌义时的说明文案。"""
+    key = persona_eff if persona_eff in _FAIL_NOTES else "neutral"
+    return _FAIL_NOTES[key]

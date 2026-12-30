@@ -47,6 +47,16 @@ DEFAULT_DAILY_COUNT = 0         # 每用户每日占卜次数上限，0=关闭�
 DEFAULT_QUESTION_MAX_LEN = 200  # 送 AI 的问题长度上限（字符，0=不压缩）：ai.question_max_len
 DEFAULT_SEND_MODE = "forward"   # 输出呈现模式（见 SEND_MODES）：默认合并转发，占卜结果一条消息收齐
 SEND_MODES = ("plain", "forward", "text_only")  # 与 _conf_schema.json 的 options 一一对应
+DEFAULT_FOLLOWUP_ENABLED = True
+DEFAULT_FOLLOWUP_WEBUI_ENABLED = True
+DEFAULT_FOLLOWUP_ALLOW_CLARIFIER = True
+DEFAULT_FOLLOWUP_TTL_MINUTES = 30
+MIN_FOLLOWUP_TTL_MINUTES = 5
+DEFAULT_FOLLOWUP_MAX_TURNS = 3
+MAX_FOLLOWUP_MAX_TURNS = 10
+DEFAULT_FOLLOWUP_COOLDOWN_SECONDS = 5
+DEFAULT_FOLLOWUP_BUDGET_SECONDS = 20
+MIN_FOLLOWUP_BUDGET_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -107,14 +117,28 @@ class MemorySettings:
 
 
 @dataclass(frozen=True)
+class FollowupSettings:
+    """followup 组：聊天端 /追问 与 WebUI 预览追问参数。"""
+
+    enabled: bool = DEFAULT_FOLLOWUP_ENABLED
+    webui_enabled: bool = DEFAULT_FOLLOWUP_WEBUI_ENABLED
+    allow_clarifier: bool = DEFAULT_FOLLOWUP_ALLOW_CLARIFIER
+    ttl_minutes: int = DEFAULT_FOLLOWUP_TTL_MINUTES
+    max_turns: int = DEFAULT_FOLLOWUP_MAX_TURNS
+    cooldown_seconds: int = DEFAULT_FOLLOWUP_COOLDOWN_SECONDS
+    budget_seconds: int = DEFAULT_FOLLOWUP_BUDGET_SECONDS
+
+
+@dataclass(frozen=True)
 class Settings:
-    """一份配置的解析结果：四组值，不可变。"""
+    """一份配置的解析结果：六组值，不可变。"""
 
     ai: AiSettings = field(default_factory=AiSettings)
     tool: ToolSettings = field(default_factory=ToolSettings)
     limit: LimitSettings = field(default_factory=LimitSettings)
     output: OutputSettings = field(default_factory=OutputSettings)
     memory: MemorySettings = field(default_factory=MemorySettings)
+    followup: FollowupSettings = field(default_factory=FollowupSettings)
 
 
 def resolve_send_mode(config) -> str:
@@ -275,5 +299,22 @@ def parse(config) -> Settings:
             share_topic_text=_cfg_bool(config, "memory", "share_topic_text", False),
             group_enabled=_cfg_bool(config, "memory", "group_enabled", True),
             daily_tag_enabled=_cfg_bool(config, "memory", "daily_tag_enabled", True),
+        ),
+        followup=FollowupSettings(
+            enabled=_cfg_bool(config, "followup", "enabled", DEFAULT_FOLLOWUP_ENABLED),
+            webui_enabled=_cfg_bool(config, "followup", "webui_enabled", DEFAULT_FOLLOWUP_WEBUI_ENABLED),
+            allow_clarifier=_cfg_bool(config, "followup", "allow_clarifier", DEFAULT_FOLLOWUP_ALLOW_CLARIFIER),
+            ttl_minutes=_cfg_int(
+                config, "followup", "ttl_minutes", DEFAULT_FOLLOWUP_TTL_MINUTES,
+                floor=MIN_FOLLOWUP_TTL_MINUTES),
+            max_turns=min(
+                MAX_FOLLOWUP_MAX_TURNS,
+                _cfg_int(config, "followup", "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS, floor=1),
+            ),
+            cooldown_seconds=_cfg_int_non_negative(
+                config, "followup", "cooldown_seconds", DEFAULT_FOLLOWUP_COOLDOWN_SECONDS),
+            budget_seconds=_cfg_int(
+                config, "followup", "budget_seconds", DEFAULT_FOLLOWUP_BUDGET_SECONDS,
+                floor=MIN_FOLLOWUP_BUDGET_SECONDS),
         ),
     )

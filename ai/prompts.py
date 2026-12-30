@@ -17,7 +17,7 @@ import hashlib
 import re
 
 from ..core.log import defer_warning
-from ..core.spreads import SPREAD_VERSION
+from ..core.spreads import CLARIFIER_CONTEXT, SPREAD_VERSION
 from .persona import (  # noqa: F401  （persona 名字从这里可继续导入，保持单一入口）
     PERSONA_POOL,
     PERSONA_PROFILES,
@@ -225,7 +225,10 @@ def build_followup_prompt(*, formation: str, cards_text: str,
     if clarifier:
         c_orient = "正位" if clarifier.get("upright", True) else "逆位"
         c_kws = "、".join(str(k) for k in clarifier.get("keywords", [])[:3])
+        c_role = CLARIFIER_CONTEXT.get(formation, "")
         c_line = f"补抽指示牌：{clarifier.get('cn', '')}（{c_orient}）"
+        if c_role:
+            c_line += f"｜视角：{c_role}"
         if c_kws:
             c_line += f"，关键词：{c_kws}"
         if clarifier.get("what"):

@@ -936,3 +936,23 @@ class TestSpiritLineSwitch:
         renderer = FakeRenderer(daily_image="poster.jpg")
         self._read_daily(_settings(), renderer)
         assert renderer.daily_with_spirit is True
+
+
+class TestPersonaErrorTexts:
+    """错误提示与 AI 降级说明按当前人设选文案；未知/关闭人设回退中性。"""
+
+    def test_error_and_fail_note_texts_follow_persona(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.persona import (
+            error_text_for,
+            fail_note_for,
+        )
+        personas = ("tsundere", "gentle", "mystic")
+        for kind in ("divine", "single", "daily"):
+            texts = {p: error_text_for(p, kind) for p in personas}
+            assert len(set(texts.values())) == 3, (kind, texts)
+            assert error_text_for("off", kind) == error_text_for("neutral", kind)
+            assert error_text_for("unknown", kind) == error_text_for("neutral", kind)
+        assert len({fail_note_for(p) for p in personas}) == 3
+        assert fail_note_for("off") == fail_note_for("neutral")
+        assert fail_note_for(None) == fail_note_for("off")
+        assert "哼" in error_text_for("tsundere", "divine")

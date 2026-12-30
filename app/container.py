@@ -64,7 +64,11 @@ def build_container(context, plugin, config, version: str) -> Container:
     reading = ReadingService(
         settings=settings, clock=clock, daily=daily,
         interpreter=interpreter, renderer=renderer, memory_reader=memory)
-    followup_store = FollowupStore()
+    followup_store = FollowupStore(
+        ttl=settings.followup.ttl_minutes * 60.0,
+        max_turns=settings.followup.max_turns,
+        cooldown=float(settings.followup.cooldown_seconds),
+    )
     followup = FollowupService(
         store=followup_store, interpreter=interpreter, settings=settings)
     presenter = Presenter(Deliverer(

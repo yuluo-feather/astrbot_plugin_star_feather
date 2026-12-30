@@ -378,34 +378,25 @@ class AiInterpreter:
         """
         raw = self.ai_timeout if timeout is None else timeout
         limit = UNLIMITED_TIMEOUT if raw is None or float(raw) <= 0 else float(raw)
-        loop = asyncio.get_running_loop()
-        started = loop.time()
+        timeout_arg = None if limit == UNLIMITED_TIMEOUT else limit
+        acquired = False
         try:
-            # 调用本身也放进 try：同步抛异常（签名不匹配、参数校验失败）同样
-            # 只是「这个候选失败」，不许绕过 AI 失败的兜底边界带走整条卦
+            # 使用 Python 3.11+ 原生 asyncio.timeout 统一约束「排队 + 请求」的总时长。
             sem = self._semaphore_for(provider)
-            if sem is None:
-                resp = await self._await_chat(provider, prompt, system_prompt, limit)
-            else:
-                remaining = limit
-                if limit == UNLIMITED_TIMEOUT:
-                    await sem.acquire()
+            async with asyncio.timeout(timeout_arg):
+                if sem is None:
+                    resp = await self._await_chat(provider, prompt, system_prompt, UNLIMITED_TIMEOUT)
                 else:
+                    await sem.acquire()
+                    acquired = True
                     try:
-                        await asyncio.wait_for(sem.acquire(), timeout=limit)
-                    except asyncio.TimeoutError:
-                        logger.warning("AI 并发闸排队超时：拿到槽位前已耗尽本次预算，按本地原因放弃")
-                        return QUEUE_TIMEOUT
-                    remaining = limit - (loop.time() - started)
-                    if remaining <= 0:
+                        resp = await self._await_chat(provider, prompt, system_prompt, UNLIMITED_TIMEOUT)
+                    finally:
                         sem.release()
-                        logger.warning("AI 并发闸排队耗尽本次预算，按本地原因放弃")
-                        return QUEUE_TIMEOUT
-                try:
-                    resp = await self._await_chat(provider, prompt, system_prompt, remaining)
-                finally:
-                    sem.release()
-        except asyncio.TimeoutError:
+        except TimeoutError:
+            if not acquired and self._semaphore_for(provider) is not None:
+                logger.warning("AI 并发闸排队超时：拿到槽位前已耗尽本次预算，按本地原因放弃")
+                return QUEUE_TIMEOUT
             logger.warning(f"AI 解读超时（>{limit:g}s），放弃该提供商")
             return None
         except Exception as e:

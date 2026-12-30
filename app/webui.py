@@ -97,6 +97,7 @@ class WebUI:
 
     def _settings_summary(self) -> dict:
         s = self.settings
+        fu = getattr(s, "followup", None)
         return {
             "enable_ai": bool(s.ai.enable_ai),
             "spirit_line": bool(s.ai.spirit_line),
@@ -104,6 +105,9 @@ class WebUI:
             "persona": s.ai.persona,
             "send_mode": s.output.send_mode,
             "daily_card": bool(s.output.daily_card),
+            "followup_enabled": bool(getattr(fu, "webui_enabled", True)),
+            "followup_allow_clarifier": bool(getattr(fu, "allow_clarifier", True)),
+            "followup_max_turns": int(getattr(fu, "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS)),
         }
 
     async def overview(self) -> dict:
@@ -395,12 +399,15 @@ class WebUI:
              "upright": bool(p["upright"]), "position": positions[i]}
             for i, p in enumerate(picks)
         ]
+        fu = getattr(self.settings, "followup", None)
+        fu_max = int(getattr(fu, "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS))
+        fu_clar = bool(getattr(fu, "allow_clarifier", True))
         return {
             "text": interp.text,
             "sections": list(interp.sections),
             "summary": interp.summary,
-            "max_turns": DEFAULT_FOLLOWUP_MAX_TURNS,
-            "suggested": build_suggested_prompts(spread, pick_items, clarifier_available=True),
+            "max_turns": fu_max,
+            "suggested": build_suggested_prompts(spread, pick_items, clarifier_available=fu_clar),
         }
 
     async def followup_preview(self, spread: str, question, raw_picks, *,
@@ -410,6 +417,12 @@ class WebUI:
         """WebUI 预览追问：独立无状态接口，不写聊天快照、不扣聊天次数。"""
         if spread not in FORMATIONS:
             raise ValueError(f"未知牌阵: {spread!r}")
+        fu = getattr(self.settings, "followup", None)
+        if fu is not None and not fu.webui_enabled:
+            raise RuntimeError("WebUI 追问功能已在配置中关闭")
+        fu_max = int(getattr(fu, "max_turns", DEFAULT_FOLLOWUP_MAX_TURNS))
+        fu_clar = bool(getattr(fu, "allow_clarifier", True))
+        fu_budget = float(getattr(fu, "budget_seconds", DEFAULT_FOLLOWUP_BUDGET))
         if not self.settings.ai.enable_ai or self.interpreter is None:
             raise RuntimeError("AI 深度解读已关闭，无法发起追问")
         positions, picks = self._picks_from_payload(spread, raw_picks)
@@ -417,8 +430,8 @@ class WebUI:
         if not fq:
             raise ValueError("请输入你想追问的问题")
         history_list = history if isinstance(history, list) else []
-        if len(history_list) >= DEFAULT_FOLLOWUP_MAX_TURNS:
-            raise RuntimeError(f"本次预览追问已达上限（{DEFAULT_FOLLOWUP_MAX_TURNS}/{DEFAULT_FOLLOWUP_MAX_TURNS} 轮）")
+        if len(history_list) >= fu_max:
+            raise RuntimeError(f"本次预览追问已达上限（{fu_max}/{fu_max} 轮）")
 
         clarifier_eff = None
         clarifier_just_drawn = False
@@ -438,7 +451,7 @@ class WebUI:
                 "advice": str(c_side.get("how", "") or c_side.get("turn", "")),
                 "energy": str(c_side.get("energy", "")),
             }
-        elif draw_clarifier or wants_clarifier:
+        elif fu_clar and (draw_clarifier or wants_clarifier):
             used_ids = {p["card"]["id"] for p in picks}
             clarifier_eff = draw_clarifier_card(used_ids, random.Random())
             clarifier_just_drawn = True
@@ -457,7 +470,7 @@ class WebUI:
                 hist_chunks.append(f"第{idx}轮问：{q}\n第{idx}轮答：{a}")
 
         budget = self.interpreter.new_budget()
-        budget.open_stage("追问解读", DEFAULT_FOLLOWUP_BUDGET)
+        budget.open_stage("追问解读", fu_budget)
         answer = await self.interpreter.followup(
             umo=None,
             formation=spread,
@@ -481,12 +494,12 @@ class WebUI:
         return {
             "text": answer,
             "turn": turn,
-            "max_turns": DEFAULT_FOLLOWUP_MAX_TURNS,
-            "remaining_turns": max(0, DEFAULT_FOLLOWUP_MAX_TURNS - turn),
+            "max_turns": fu_max,
+            "remaining_turns": max(0, fu_max - turn),
             "clarifier": clarifier_eff,
             "clarifier_just_drawn": clarifier_just_drawn,
             "suggested": build_suggested_prompts(
-                spread, pick_items, clarifier_available=(clarifier_eff is None)),
+                spread, pick_items, clarifier_available=(fu_clar and clarifier_eff is None)),
         }
 
     def _thumb_key(self, card_id: str, upright: bool, width: int) -> tuple:

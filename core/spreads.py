@@ -75,3 +75,11 @@ def spread_fingerprint(*, formations=None, position_base=None, spread_context=No
 
 
 SPREAD_VERSION = spread_fingerprint()
+
+# 补抽指示牌视角：追问阶段从剩余牌堆补抽 1 张时，按原牌阵给出对应的解读侧重。
+CLARIFIER_CONTEXT = {
+    "羽签": "补抽指示牌：对主牌核心提示的进一步细化与行动落地",
+    "羽时三刻": "补抽指示牌：当前阶段最容易被忽略的转折点或关键变量",
+    "羽镜": "补抽指示牌：突破阻碍时最值得优先调整的一个动作",
+    "恋羽十字": "补抽指示牌：这段关系里尚未明说但真正影响走向的潜台词",
+}

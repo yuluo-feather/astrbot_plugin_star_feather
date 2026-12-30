@@ -49,6 +49,13 @@ def flatten(settings) -> dict[str, object]:
         "memory.group_enabled": settings.memory.group_enabled,
         "memory.daily_tag_enabled": settings.memory.daily_tag_enabled,
         "memory.share_topic_text": settings.memory.share_topic_text,
+        "followup.enabled": settings.followup.enabled,
+        "followup.webui_enabled": settings.followup.webui_enabled,
+        "followup.allow_clarifier": settings.followup.allow_clarifier,
+        "followup.ttl_minutes": settings.followup.ttl_minutes,
+        "followup.max_turns": settings.followup.max_turns,
+        "followup.cooldown_seconds": settings.followup.cooldown_seconds,
+        "followup.budget_seconds": settings.followup.budget_seconds,
     }
 
 

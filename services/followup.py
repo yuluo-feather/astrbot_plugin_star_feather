@@ -343,18 +343,31 @@ class FollowupService:
 
     async def execute(self, key: str, raw_text: str, *,
                       umo: str | None = None) -> FollowupOutcome:
+        fu_cfg = getattr(self.settings, "followup", None)
+        if fu_cfg is not None and not fu_cfg.enabled:
+            return FollowupOutcome(
+                ok=False,
+                status="disabled",
+                text="追问功能当前已在配置中关闭。如有新疑问，可以直接用「/占卜」或「/单抽」。",
+                max_turns=self.store.max_turns,
+            )
+        allow_clarifier = bool(getattr(fu_cfg, "allow_clarifier", True))
+        budget_sec = float(getattr(fu_cfg, "budget_seconds", DEFAULT_FOLLOWUP_BUDGET))
+        ttl_min = max(1, int(round(self.store.ttl / 60.0)))
+
         snap = self.store.get_active(key)
         if snap is None:
             return FollowupOutcome(
                 ok=False,
                 status="expired",
-                text="上一局的星光已经散了（还没有占卜记录，或已超过 30 分钟）。\n先用「/占卜 问题」或「/单抽」开一局，再来追问吧。",
+                text=f"上一局的星光已经散了（还没有占卜记录，或已超过 {ttl_min} 分钟）。\n先用「/占卜 问题」或「/单抽」开一局，再来追问吧。",
                 max_turns=self.store.max_turns,
             )
 
         question, wants_clarifier = parse_followup_input(raw_text)
         suggested = tuple(build_suggested_prompts(
-            snap.formation, snap.picks, clarifier_available=(snap.clarifier is None)))
+            snap.formation, snap.picks,
+            clarifier_available=(allow_clarifier and snap.clarifier is None)))
 
         if not question:
             tips = "\n".join(f"• {s}" for s in suggested)
@@ -364,7 +377,7 @@ class FollowupService:
                 text=(
                     f"你想接着「{snap.formation}」这组牌问什么呢？\n"
                     f"直接发送：/追问 你的问题（剩 {snap.remaining_turns(self.store.max_turns)}/{self.store.max_turns} 轮）\n"
-                    + ("想补抽一张指示牌：/追问 补抽 你的问题\n" if snap.clarifier is None else "")
+                    + ("想补抽一张指示牌：/追问 补抽 你的问题\n" if (allow_clarifier and snap.clarifier is None) else "")
                     + f"\n可以试试这样问：\n{tips}"
                 ),
                 turn=snap.turn_count,
@@ -399,7 +412,7 @@ class FollowupService:
 
         clarifier_new: dict | None = None
         clarifier_eff = snap.clarifier
-        if wants_clarifier and snap.clarifier is None:
+        if wants_clarifier and allow_clarifier and snap.clarifier is None:
             clarifier_new = draw_clarifier_card(snap.used_card_ids(), self.rng)
             clarifier_eff = clarifier_new
 
@@ -415,7 +428,7 @@ class FollowupService:
             )
 
         budget = self.interpreter.new_budget()
-        budget.open_stage("追问解读", DEFAULT_FOLLOWUP_BUDGET)
+        budget.open_stage("追问解读", budget_sec)
         answer = await self.interpreter.followup(
             umo=umo,
             formation=snap.formation,
@@ -449,7 +462,8 @@ class FollowupService:
         turn_no = updated.turn_count if updated else snap.turn_count + 1
         rem = updated.remaining_turns(self.store.max_turns) if updated else max(0, self.store.max_turns - turn_no)
         next_suggested = tuple(build_suggested_prompts(
-            snap.formation, snap.picks, clarifier_available=(clarifier_eff is None)))
+            snap.formation, snap.picks,
+            clarifier_available=(allow_clarifier and clarifier_eff is None)))
         return FollowupOutcome(
             ok=True,
             status="ok",

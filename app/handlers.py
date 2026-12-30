@@ -5,6 +5,7 @@
 - 工具入口 Presenter 直发结果后，入口返回一个字符串给 Agent Loop 生成收尾。
 """
 
+from ..ai.persona import error_text_for, fail_note_for
 from ..core.dto import DeliveryCapabilities, IncomingEvent
 from ..core.intent import build_request
 from ..core.log import log
@@ -62,12 +63,22 @@ def help_text(version: str) -> str:
     return f"🔮 星羽塔罗 {version}\n{HELP_TEXT}"
 
 
+def _entry_persona(container) -> str | None:
+    persona_cfg = getattr(getattr(container, "settings", None), "ai", None)
+    val = getattr(persona_cfg, "persona", None) if persona_cfg else None
+    return val if val in ("tsundere", "gentle", "mystic") else None
+
+
 async def command_entry(container, incoming: IncomingEvent,
                         caps: DeliveryCapabilities, messenger: ResultMessenger,
-                        text: str, *, version: str, err_tpl: str,
+                        text: str, *, version: str, err_tpl: str = "",
                         intent_kind: str = "auto", fail_note: str = "",
                         empty_fallback: str = EMPTY_FALLBACK) -> None:
     """命令入口公共流程（/占卜、/单抽、/今日牌运 共用）。"""
+    persona_eff = _entry_persona(container)
+    err_kind = intent_kind if intent_kind in ("single", "daily") else "divine"
+    eff_err = err_tpl or error_text_for(persona_eff, err_kind)
+    eff_fail_note = fail_note or (fail_note_for(persona_eff) if err_kind == "divine" else "")
     try:
         request = build_request(
             intent_kind, text, daily_enabled=container.settings.output.daily_fixed)
@@ -86,7 +97,7 @@ async def command_entry(container, incoming: IncomingEvent,
             prepared, ReadingContext(uid, incoming.conversation_id, messenger,
                                      getattr(incoming, "conversation_scope", "group"),
                                      getattr(incoming, "group_id", "")),
-            question=request.question, fail_note=fail_note,
+            question=request.question, fail_note=eff_fail_note,
             empty_fallback=empty_fallback, epilogue=True)
         delivered = await container.presenter.present(reading, messenger, caps)
         if delivered:
@@ -96,7 +107,7 @@ async def command_entry(container, incoming: IncomingEvent,
     except Exception as e:
         log.error(f"命令占卜失败: {_exc_detail(e)}", exc_info=True)
         # 异常细节只进日志：err_tpl 是纯友好文案
-        await messenger.send_text(err_tpl)
+        await messenger.send_text(eff_err)
 
 
 async def tool_entry(container, incoming: IncomingEvent,
