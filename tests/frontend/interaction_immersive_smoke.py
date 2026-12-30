@@ -10,25 +10,42 @@ from pathlib import Path
 
 DEFAULT_VIEW_DIR = Path(__file__).resolve().parents[2] / "views" / "star-feather"
 
-STARDUST_AT = r"""
-(([selector, button = 0, forceDisabled = false]) => {
+RIPPLE_SPY = r"""
+(() => {
+  window.__rippleDraws = 0;
+  const proto = CanvasRenderingContext2D.prototype;
+  for (const name of ["fill", "stroke", "arc", "drawImage"]) {
+    const original = proto[name];
+    proto[name] = function (...args) {
+      if (this.canvas && this.canvas.id === "ripple-canvas") window.__rippleDraws += 1;
+      return original.apply(this, args);
+    };
+  }
+})()
+"""
+
+RIPPLE_AT = r"""
+(([selector, button = 0, forceDisabled = false, waitMs = 320]) => {
   const target = document.querySelector(selector);
   if (!target) return null;
   if (forceDisabled) target.disabled = true;
   const r = target.getBoundingClientRect();
+  window.__rippleDraws = 0;
   target.dispatchEvent(new PointerEvent("pointerdown", {
     bubbles: true, cancelable: true, button,
     clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
   }));
-  const bursts = [...document.querySelectorAll(".stardust-burst")];
-  const burst = bursts[bursts.length - 1];
-  return {
-    count: bursts.length,
-    motes: burst ? burst.querySelectorAll(".stardust-mote").length : 0,
-    ariaHidden: burst ? burst.getAttribute("aria-hidden") : null,
-    classes: burst ? burst.className : "",
-    bodyCursor: getComputedStyle(document.body).cursor,
-  };
+  return new Promise((resolve) => {
+    window.setTimeout(() => {
+      const canvas = document.querySelector("#ripple-canvas");
+      resolve({
+        count: window.__rippleDraws,
+        canvas: Boolean(canvas),
+        ariaHidden: canvas ? canvas.getAttribute("aria-hidden") : null,
+        bodyCursor: getComputedStyle(document.body).cursor,
+      });
+    }, waitMs);
+  });
 })
 """
 
@@ -89,42 +106,38 @@ def main():
             browser = launch(p)
             page = browser.new_page(viewport={"width": 1180, "height": 900})
             page.add_init_script(FAKE_BRIDGE)
+            page.add_init_script(RIPPLE_SPY)
             page.goto(with_intro_skipped(base + "/"), wait_until="load")
             page.wait_for_selector(".user", timeout=5000)
+            page.wait_for_timeout(200)
 
-            burst = page.evaluate(STARDUST_AT, ["#tab-cards", 0, False])
-            check("stardust.burst_emitted", burst and burst["count"] == 1, str(burst))
-            check("stardust.seven_motes",
-                  burst and burst["motes"] == 7 and "stardust-soft" in burst["classes"], str(burst))
-            check("stardust.aria_hidden", burst and burst["ariaHidden"] == "true", str(burst))
-            check("stardust.no_custom_cursor",
+            burst = page.evaluate(RIPPLE_AT, ["#tab-cards", 0, False])
+            check("ripple.canvas_present",
+                  burst and burst["canvas"] and burst["ariaHidden"] == "true", str(burst))
+            check("ripple.emitted_on_click", burst and burst["count"] > 0, str(burst))
+            check("ripple.no_custom_cursor",
                   burst and burst["bodyCursor"] == "auto", str(burst))
-            page.wait_for_timeout(900)
-            check("stardust.burst_removed",
-                  page.evaluate("document.querySelectorAll('.stardust-burst').length") == 0)
+            page.wait_for_timeout(1100)
 
-            right_click = page.evaluate(STARDUST_AT, ["#tab-cards", 2, False])
-            check("stardust.ignores_non_left_button",
+            right_click = page.evaluate(RIPPLE_AT, ["#tab-cards", 2, False])
+            check("ripple.ignores_non_left_button",
                   right_click is not None and right_click["count"] == 0, str(right_click))
-            disabled = page.evaluate(STARDUST_AT, ["#preview-ai", 0, True])
-            check("stardust.ignores_disabled",
+            disabled = page.evaluate(RIPPLE_AT, ["#preview-ai", 0, True])
+            check("ripple.ignores_disabled",
                   disabled is not None and disabled["count"] == 0, str(disabled))
-            textarea = page.evaluate(STARDUST_AT, ["#preview-question", 0, False])
-            check("stardust.ignores_text_input",
+            textarea = page.evaluate(RIPPLE_AT, ["#preview-question", 0, False])
+            check("ripple.ignores_text_input",
                   textarea is not None and textarea["count"] == 0, str(textarea))
 
-            ritual = page.evaluate(STARDUST_AT, ["#preview-draw", 0, False])
-            check("stardust.ritual_kind",
-                  ritual and ritual["count"] == 1 and "stardust-ritual" in ritual["classes"], str(ritual))
-            page.wait_for_timeout(900)
+            ritual = page.evaluate(RIPPLE_AT, ["#preview-draw", 0, False])
+            check("ripple.ritual_emitted", ritual and ritual["count"] > 0, str(ritual))
+            page.wait_for_timeout(1100)
 
             page.click("#tab-cards")
             page.wait_for_selector(".card-cell", timeout=5000)
-            card_burst = page.evaluate(STARDUST_AT, [".card-cell", 0, False])
-            check("stardust.card_kind",
-                  card_burst and card_burst["motes"] == 7
-                  and "stardust-card" in card_burst["classes"], str(card_burst))
-            page.wait_for_timeout(900)
+            card_burst = page.evaluate(RIPPLE_AT, [".card-cell", 0, False])
+            check("ripple.card_emitted", card_burst and card_burst["count"] > 0, str(card_burst))
+            page.wait_for_timeout(1100)
 
             page.click(".card-cell")
             page.wait_for_selector("#card-modal:not(.hidden)", timeout=2000)
@@ -189,10 +202,12 @@ def main():
             reduced = browser.new_page(viewport={"width": 1180, "height": 900})
             reduced.emulate_media(reduced_motion="reduce")
             reduced.add_init_script(FAKE_BRIDGE)
+            reduced.add_init_script(RIPPLE_SPY)
             reduced.goto(with_intro_skipped(base + "/"), wait_until="load")
             reduced.wait_for_selector(".user", timeout=5000)
-            burst = reduced.evaluate(STARDUST_AT, ["#tab-cards", 0, False])
-            check("stardust.reduced_motion_skips_burst",
+            reduced.wait_for_timeout(200)
+            burst = reduced.evaluate(RIPPLE_AT, ["#tab-cards", 0, False])
+            check("ripple.reduced_motion_skips_draw",
                   burst is not None and burst["count"] == 0, str(burst))
             reduced.close()
             browser.close()

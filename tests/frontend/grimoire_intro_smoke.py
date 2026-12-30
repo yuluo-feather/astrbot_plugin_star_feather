@@ -179,6 +179,8 @@ def main():
             page.keyboard.press("Tab")
             check("intro.tab_order", page.evaluate("document.activeElement.id") == "intro-skip")
             page.keyboard.press("Tab")
+            check("intro.tab_order_remember", page.evaluate("document.activeElement.id") == "intro-remember")
+            page.keyboard.press("Tab")
             check("intro.tab_wrap", page.evaluate("document.activeElement.id") == "intro-open")
             page.keyboard.press("Escape")
             page.wait_for_function("!document.querySelector('#grimoire-intro').open", timeout=2500)

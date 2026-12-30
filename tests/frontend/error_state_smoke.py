@@ -316,7 +316,7 @@ def main():
             page.close()
 
             page = open_page(browser, "empty")
-            page.wait_for_selector("#daily-list .empty", timeout=5000)
+            page.wait_for_selector("#daily-list .spirit-empty-state", timeout=5000)
             check(
                 "empty.text",
                 "在聊天里抽一签" in page.locator("#daily-list").inner_text(),
