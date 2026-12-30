@@ -479,3 +479,12 @@ def test_followup_prompt_sanitizes_clarifier_fields():
     assert "用户问题开始" not in clarifier_line and "用户问题结束" not in clarifier_line
     assert "权杖王牌" in clarifier_line
     assert "核心：新的机会" in clarifier_line
+
+
+def test_render_detail_includes_dynamics():
+    major = CARDS_BY_ID["major_00"]
+    detail = render_detail("羽签", ["你的当下"], [{"card": major, "upright": True}])
+    assert "动态倾向：节奏=快；姿态=行动" in detail
+    minor = CARDS_BY_ID["wands_10"]
+    minor_detail = render_detail("羽时三刻", ["过去"], [{"card": minor, "upright": False}])
+    assert "动态倾向：节奏=停滞；姿态=释放" in minor_detail

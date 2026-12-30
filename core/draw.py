@@ -102,6 +102,20 @@ def _card_meta(card: dict, knowledge: dict) -> str:
     return "大阿卡纳"
 
 
+_DYNAMICS_TEMPO_CN = {
+    "fast": "快",
+    "steady": "稳",
+    "slow": "慢",
+    "stalled": "停滞",
+}
+_DYNAMICS_STANCE_CN = {
+    "act": "行动",
+    "observe": "观察",
+    "communicate": "沟通",
+    "release": "释放",
+}
+
+
 def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
                      knowledge: dict, state: str,
                      preferred_domain: str | None = None) -> str:
@@ -110,6 +124,17 @@ def _knowledge_block(index: int, pos_label: str, card: dict, upright: bool,
              f"{_card_meta(card, knowledge)} {state}"]
     if side.get("core"):
         lines.append(f"  核心：{side['core']}")
+    dynamics = knowledge.get("dynamics") or {}
+    if dynamics:
+        tempo = str(dynamics.get("tempo", "") or "").strip()
+        stance = str(dynamics.get("stance", "") or "").strip()
+        parts = []
+        if tempo:
+            parts.append("节奏=" + _DYNAMICS_TEMPO_CN.get(tempo, tempo))
+        if stance:
+            parts.append("姿态=" + _DYNAMICS_STANCE_CN.get(stance, stance))
+        if parts:
+            lines.append("  动态倾向：" + "；".join(parts))
     imagery = knowledge.get("imagery") or []
     if imagery:
         lines.append("  画面：" + "、".join(imagery))
