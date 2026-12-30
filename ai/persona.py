@@ -104,3 +104,15 @@ def build_system_prompt(persona: str | None) -> str:
     if p is None:
         return SYSTEM_PROMPT_DIVINE
     return SYSTEM_PROMPT_DIVINE + PERSONA_PROFILES[p]["system_extra"]
+
+
+def build_followup_system_prompt(persona_eff: str | None) -> str:
+    """追问专用的系统提示：保留人设口吻与安全护栏，不强制【第N张·位置】多段模板。"""
+    base = SYSTEM_PROMPT_DIVINE + (
+        "现在处于「追问」阶段：请围绕用户已经抽到的牌面回答追问，"
+        "直接输出 1~2 个自然短段（约 120~240 字），不要使用【第N张·位置】或 Markdown 表格。"
+    )
+    if persona_eff and persona_eff in PERSONA_PROFILES:
+        style = PERSONA_PROFILES[persona_eff]["signature_style"]
+        return f"{base}\n语气参考（仅改口吻，不改事实）：{style}"
+    return base

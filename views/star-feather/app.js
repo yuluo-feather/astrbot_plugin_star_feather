@@ -11,12 +11,14 @@ import { trap } from "./feathers/focus.js";
 import {
   thumbURL, ensureCardBack, getCardBackURL, loadThumb, makeThumb,
 } from "./feathers/card-images.js";
-import { initGrimoireIntro } from "./feathers/grimoire-intro.js";
+import { initGrimoireIntro, replayGrimoireIntro } from "./feathers/grimoire-intro.js";
+import { initRippleFeedback, emitRipple } from "./feathers/ripple.js";
+import { buildSpiritWhisper, getPersonaMeta, SPIRIT_AVATAR_URL } from "./feathers/spirit.js";
 
 const state = {
   items: [], selected: null, cards: [], spreads: [], reversed: false, suitFilter: "all", cardSearch: "",
   overview: null, cardDetail: null, detailUpright: true,
-  preview: null, aiEnabled: true,
+  preview: null, aiEnabled: true, activePersona: "random",
   listIndexedTotal: 0, listShown: 0, listTruncated: false,
   detailUid: "", cardsLoaded: false, spreadsLoaded: false,
   fetchedAt: { overview: 0, daily: 0, detail: 0, cards: 0, spreads: 0 },
@@ -157,13 +159,18 @@ function renderStats(data) {
     card.append(el("span", "stat-label", label), el("strong", "stat-value", String(value)));
     cardBox.append(card);
   }
-  const stripBox = el("div", "stat-strip");
-  for (const [label, value, cls] of strip) {
-    const item = el("span", `stat-item ${cls || ""}`);
-    item.append(el("span", "stat-label", label), el("strong", "stat-value", String(value)));
-    stripBox.append(item);
+  box.append(cardBox);
+
+  const stripBox = $("status-strip");
+  if (stripBox) {
+    stripBox.replaceChildren();
+    for (const [label, value, cls] of strip) {
+      const item = el("span", `stat-item ${cls || ""}`);
+      item.append(el("span", "stat-label", label), el("strong", "stat-value", String(value)));
+      stripBox.append(item);
+    }
   }
-  box.append(cardBox, stripBox);
+  applyPersonaCopy(settings.persona || "random");
 }
 
 // ---- 今日牌运 ----
@@ -180,7 +187,15 @@ function renderDailyList() {
     note.classList.add("hidden");
   }
   if (!state.items.length) {
-    list.append(el("p", "empty", "今天还没有牌运记录。在聊天里抽一签后这里会出现。"));
+    const empty = el("div", "spirit-empty-state");
+    const img = document.createElement("img");
+    img.src = SPIRIT_AVATAR_URL;
+    img.alt = "牌灵本羽";
+    img.width = 56;
+    img.height = 56;
+    img.loading = "lazy";
+    empty.append(img, el("p", "", "今天还没有牌运记录。在聊天里抽一签，本羽会替你记在这里。"));
+    list.append(empty);
     return;
   }
   for (const item of state.items) {
@@ -283,10 +298,7 @@ function renderDetail(data) {
   info.append(el("p", "detail-meta",
                  `日期 ${data.date} · 人设 ${PERSONA_NAMES[data.persona] || data.persona || "默认"}`));
   if (data.spirit) {
-    const spirit = el("blockquote", "detail-spirit");
-    spirit.append(el("span", "quote-mark", "“"));
-    spirit.append(el("span", "", data.spirit));
-    info.append(spirit);
+    info.append(buildSpiritWhisper(data.spirit, data.persona || state.activePersona));
   }
   head.append(info);
   box.append(head);
@@ -442,37 +454,49 @@ let cardImageSeq = 0;
 let cardOrientationTimer = 0;
 let cardSettleTimer = 0;
 
-// ---- 星尘点击反馈：短促、轻量，不拦截原生交互 ----
-let stardustEnabled = true;
-function emitStardust(x, y, kind = "soft") {
-  if (!stardustEnabled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const burst = el("span", `stardust-burst stardust-${kind}`);
-  burst.setAttribute("aria-hidden", "true");
-  burst.style.left = `${x}px`;
-  burst.style.top = `${y}px`;
-  for (let i = 0; i < 7; i += 1) {
-    const mote = el("i", "stardust-mote");
-    mote.style.setProperty("--mote-angle", `${(360 / 7) * i + (i % 2) * 11}deg`);
-    mote.style.setProperty("--mote-distance", `${18 + (i % 3) * 9}px`);
-    burst.append(mote);
-  }
-  document.body.append(burst);
-  window.setTimeout(() => burst.remove(), 760);
+// ---- 牌灵本羽人设文案联动 ----
+function applyPersonaCopy(persona) {
+  state.activePersona = persona || "random";
+  const meta = getPersonaMeta(state.activePersona);
+  const greeting = $("hero-spirit-greeting");
+  const ritualTag = $("ritual-persona-tag");
+  if (greeting) greeting.textContent = meta.greeting;
+  if (ritualTag) ritualTag.textContent = meta.tag;
 }
 
+// ---- 顶栏「观测状态」折叠浮层 ----
+function initStatusPopover() {
+  const toggle = $("status-toggle");
+  const popover = $("status-popover");
+  if (!toggle || !popover) return;
+  const setOpen = (open) => {
+    popover.classList.toggle("hidden", !open);
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setOpen(popover.classList.contains("hidden"));
+  });
+  document.addEventListener("click", (event) => {
+    if (popover.classList.contains("hidden")) return;
+    if (popover.contains(event.target) || toggle.contains(event.target)) return;
+    setOpen(false);
+  });
+  $("status-replay-intro")?.addEventListener("click", () => {
+    setOpen(false);
+    replayGrimoireIntro();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !popover.classList.contains("hidden")) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+}
+
+// ---- 星羽涟漪点击反馈（已重构至 feathers/ripple.js Canvas 引擎） ----
 function initStardustFeedback() {
-  document.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    const target = event.target instanceof Element
-      ? event.target.closest("button, a, .card-cell, .pick-card, .spread-card, .spread-choice")
-      : null;
-    if (!target || target.matches(":disabled, [aria-disabled='true']")
-        || target.closest(".stardust-burst, input, textarea, select")) return;
-    const kind = target.id === "preview-draw" ? "ritual"
-      : target.closest(".pick-card") ? "reveal"
-      : target.closest(".card-cell") ? "card" : "soft";
-    emitStardust(event.clientX, event.clientY, kind);
-  }, { passive: true });
+  initRippleFeedback();
 }
 
 function toggleCardImmersive(force) {
@@ -884,14 +908,19 @@ function setRitualPhase(phase, message = "", title = "") {
   stage.dataset.phase = phase;
   const titleNode = $("ritual-title");
   const statusNode = $("ritual-status");
+  const meta = getPersonaMeta(state.activePersona);
   const copy = {
-    idle: ["让问题在心中沉淀", "选择牌阵，准备好后开启抽牌仪式。"],
-    shuffling: ["洗去纷扰，聆听直觉", "正在整理牌序，等待牌面回应……"],
-    dealing: ["牌面正在展开", "每一张牌都已落入对应的位置。"],
-    revealed: ["牌已揭晓", "慢慢看向每张牌，留意它带给你的启示。"],
-  }[phase] || ["让问题在心中沉淀", "选择牌阵，准备好后开启抽牌仪式。"];
+    idle: ["让问题在心中沉淀", meta.idle],
+    shuffling: ["洗去纷扰，聆听直觉", meta.shuffling],
+    dealing: ["牌面正在展开", meta.dealing],
+    revealed: ["牌已揭晓", meta.revealed],
+  }[phase] || ["让问题在心中沉淀", meta.idle];
   if (titleNode) titleNode.textContent = title || copy[0];
   if (statusNode) statusNode.textContent = message || copy[1];
+  if (phase === "revealed") {
+    const rect = stage.getBoundingClientRect();
+    emitRipple(rect.left + rect.width * 0.25, rect.top + rect.height * 0.5, "reveal");
+  }
 }
 
 function resetPreview() {
@@ -1090,12 +1119,179 @@ function renderPreview({ animate = false, onRevealed = null } = {}) {
 
 }
 
+async function requestPreviewFollowup({ question = "", drawClarifier = false } = {}) {
+  const preview = state.preview;
+  if (!preview || !preview.ai || preview.followupBusy) return;
+  const maxTurns = Number(preview.ai.max_turns || 3);
+  const history = Array.isArray(preview.followups) ? preview.followups : [];
+  if (history.length >= maxTurns) return;
+  const fq = String(question || preview.followupDraft || "").trim();
+  if (!fq) {
+    showToast("先写下你想追问的问题吧");
+    return;
+  }
+  const seq = previewAiSeq;
+  preview.followupBusy = true;
+  preview.followupError = "";
+  preview.followupDraft = fq;
+  updateAiBlock({ animate: false });
+  try {
+    const data = await apiPost("preview/followup", {
+      spread: preview.spread,
+      question: preview.question,
+      picks: preview.picks.map((pick) => ({ id: pick.id, upright: pick.upright })),
+      summary: preview.ai.summary || preview.ai.text || "",
+      followup_question: fq,
+      history: history.map((item) => ({ question: item.question, answer: item.answer })),
+      clarifier: preview.clarifier
+        ? { id: preview.clarifier.id, upright: preview.clarifier.upright }
+        : null,
+      draw_clarifier: Boolean(drawClarifier && !preview.clarifier),
+    }, { timeoutMs: 0 });
+    if (seq !== previewAiSeq || state.preview !== preview) return;
+    if (!Array.isArray(preview.followups)) preview.followups = [];
+    if (data.clarifier && !preview.clarifier) preview.clarifier = data.clarifier;
+    preview.followups.push({
+      question: fq,
+      answer: data.text || "",
+      clarifier: data.clarifier_just_drawn ? data.clarifier : null,
+      turn: data.turn || preview.followups.length + 1,
+    });
+    if (Array.isArray(data.suggested)) preview.followupSuggested = data.suggested;
+    preview.followupDraft = "";
+    preview.followupDrawClarifier = false;
+  } catch (error) {
+    if (seq !== previewAiSeq || state.preview !== preview) return;
+    preview.followupError = error.message || "追问暂时没接上，本轮未计次";
+  } finally {
+    if (seq === previewAiSeq && state.preview === preview) {
+      preview.followupBusy = false;
+      updateAiBlock({ animate: true });
+    }
+  }
+}
+
+function buildFollowupPanel(preview) {
+  const maxTurns = Number(preview.ai?.max_turns || 3);
+  const history = Array.isArray(preview.followups) ? preview.followups : [];
+  const remaining = Math.max(0, maxTurns - history.length);
+  const suggested = Array.isArray(preview.followupSuggested)
+    ? preview.followupSuggested
+    : (Array.isArray(preview.ai?.suggested) ? preview.ai.suggested : []);
+
+  const wrap = el("div", "followup-panel");
+  const header = el("div", "followup-head");
+  header.append(el("span", "followup-title", "✦ 星羽追问"));
+  header.append(el("span", "followup-badge", `${history.length} / ${maxTurns}`));
+  wrap.append(header);
+
+  if (history.length) {
+    const thread = el("div", "followup-thread");
+    for (const item of history) {
+      const turnEl = el("article", "followup-turn");
+      const qLine = el("div", "followup-q", item.question);
+      turnEl.append(qLine);
+      if (item.clarifier && item.clarifier.id) {
+        const cBtn = el("button", "followup-clarifier");
+        cBtn.type = "button";
+        cBtn.append(makeThumb(item.clarifier.id, item.clarifier.upright, 72, item.clarifier.cn));
+        const meta = el("div", "followup-clarifier-meta");
+        meta.append(el("span", "followup-clarifier-label", "补抽指示牌"));
+        meta.append(el("strong", "", `${item.clarifier.cn} · ${item.clarifier.upright ? "正位" : "逆位"}`));
+        cBtn.append(meta);
+        cBtn.addEventListener("click", () =>
+          openCardDetail(item.clarifier, { upright: Boolean(item.clarifier.upright) }));
+        turnEl.append(cBtn);
+      }
+      turnEl.append(el("p", "followup-a", item.answer || ""));
+      thread.append(turnEl);
+    }
+    wrap.append(thread);
+  }
+
+  if (preview.followupError) {
+    wrap.append(el("p", "followup-error", preview.followupError));
+  }
+
+  if (remaining > 0 && state.aiEnabled) {
+    if (suggested.length) {
+      const chips = el("div", "followup-chips");
+      for (const s of suggested) {
+        const chip = el("button", "followup-chip", s);
+        chip.type = "button";
+        chip.disabled = Boolean(preview.followupBusy);
+        chip.addEventListener("click", () => {
+          preview.followupDraft = s;
+          requestPreviewFollowup({
+            question: s,
+            drawClarifier: Boolean(preview.followupDrawClarifier && !preview.clarifier),
+          });
+        });
+        chips.append(chip);
+      }
+      wrap.append(chips);
+    }
+
+    const form = el("div", "followup-form");
+    const input = el("input", "followup-input");
+    input.type = "text";
+    input.maxLength = 160;
+    input.placeholder = "接着这组牌，继续问本羽一个细节……";
+    input.value = preview.followupDraft || "";
+    input.disabled = Boolean(preview.followupBusy);
+    input.addEventListener("input", () => {
+      preview.followupDraft = input.value;
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        requestPreviewFollowup({
+          question: input.value,
+          drawClarifier: Boolean(preview.followupDrawClarifier && !preview.clarifier),
+        });
+      }
+    });
+
+    const clarifierBtn = el("button", "ghost followup-clarifier-toggle");
+    clarifierBtn.type = "button";
+    const usedClarifier = Boolean(preview.clarifier);
+    clarifierBtn.disabled = usedClarifier || Boolean(preview.followupBusy);
+    clarifierBtn.classList.toggle("active", Boolean(preview.followupDrawClarifier && !usedClarifier));
+    clarifierBtn.textContent = usedClarifier ? "已补抽" : "补抽指示牌";
+    clarifierBtn.title = usedClarifier
+      ? "本次牌局已补抽过 1 张指示牌"
+      : "从剩余牌堆中补抽 1 张指示牌辅助回答";
+    clarifierBtn.addEventListener("click", () => {
+      preview.followupDrawClarifier = !preview.followupDrawClarifier;
+      clarifierBtn.classList.toggle("active", Boolean(preview.followupDrawClarifier));
+    });
+
+    const sendBtn = el("button", "primary followup-send");
+    sendBtn.type = "button";
+    sendBtn.disabled = Boolean(preview.followupBusy);
+    sendBtn.textContent = preview.followupBusy ? "细看中…" : "追问";
+    sendBtn.addEventListener("click", () => {
+      requestPreviewFollowup({
+        question: input.value,
+        drawClarifier: Boolean(preview.followupDrawClarifier && !preview.clarifier),
+      });
+    });
+
+    form.append(input, clarifierBtn, sendBtn);
+    wrap.append(form);
+  } else if (remaining === 0) {
+    wrap.append(el("p", "followup-done", "这组牌的追问已圆满收尾，若有新的问题，重新抽一副牌吧。"));
+  }
+  return wrap;
+}
+
 function buildAiBlock(preview, animate = false) {
   const ai = el("section", "ai-result");
   if (animate) ai.classList.add("ai-reveal");
   if (preview.ai) {
     ai.append(el("h3", "", "AI 深度解读"));
     ai.append(el("p", "ai-text", preview.ai.text || ""));
+    ai.append(buildFollowupPanel(preview));
   } else if (preview.aiError) {
     ai.append(el("p", "empty", preview.aiError));
   } else {
@@ -1664,6 +1860,8 @@ async function boot() {
   $("card-modal-close").addEventListener("click", closeCardDetail);
   $("card-immersive").addEventListener("click", () => toggleCardImmersive());
   initStardustFeedback();
+  initStatusPopover();
+  applyPersonaCopy(state.activePersona);
   $("card-modal").addEventListener("click", (event) => {
     if (event.target === $("card-modal")) closeCardDetail();
   });

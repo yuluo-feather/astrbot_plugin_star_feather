@@ -22,6 +22,7 @@ from .persona import (  # noqa: F401  （persona 名字从这里可继续导入�
     PERSONA_POOL,
     PERSONA_PROFILES,
     SYSTEM_PROMPT_DIVINE,
+    build_followup_system_prompt,
     build_system_prompt,
     resolve_persona,
 )
@@ -196,3 +197,52 @@ def compose_reading_prompt_version(prompt_rule: str = PROMPT_RULE_VERSION,
 
 
 READING_PROMPT_V = compose_reading_prompt_version()
+
+
+def _strip_fence_and_quotes(text: str) -> str:
+    """循环到不动点地剥除引号与用户问题分隔标记。"""
+    cleaned = _QUESTION_QUOTE_RE.sub("", text or "")
+    while (stripped := _FENCE_WORD_RE.sub("", cleaned)) != cleaned:
+        cleaned = stripped
+    return cleaned.strip()
+
+
+def build_followup_prompt(*, formation: str, cards_text: str,
+                          original_question: str, summary: str,
+                          history_text: str, followup_question: str,
+                          clarifier: dict | None = None) -> str:
+    """追问提示词：以精简上下文承接原牌局，支持可选补抽指示牌。"""
+    orig_q = _strip_fence_and_quotes(original_question) or "（未提具体问题）"
+    fq = _strip_fence_and_quotes(followup_question)
+    sum_text = _strip_fence_and_quotes(summary)[:260]
+    hist = _strip_fence_and_quotes(history_text)[:360]
+
+    parts = [
+        "你正在为刚才已经完成的塔罗占卜做深度追问解答。",
+        f"原牌阵：{formation}",
+        f"已抽牌面：\n{cards_text}",
+    ]
+    if clarifier:
+        c_orient = "正位" if clarifier.get("upright", True) else "逆位"
+        c_kws = "、".join(str(k) for k in clarifier.get("keywords", [])[:3])
+        c_line = f"补抽指示牌：{clarifier.get('cn', '')}（{c_orient}）"
+        if c_kws:
+            c_line += f"，关键词：{c_kws}"
+        if clarifier.get("what"):
+            c_line += f"，核心：{str(clarifier['what'])[:80]}"
+        parts.append(c_line)
+    parts.append(f"原问题：{orig_q}")
+    if sum_text:
+        parts.append(f"原解读摘要：{sum_text}")
+    if hist:
+        parts.append(f"此前追问：\n{hist}")
+    parts.extend([
+        "--- 用户问题开始 ---",
+        fq,
+        "--- 用户问题结束 ---",
+        "回答要求：",
+        "1. 紧扣上方已抽牌面（若有补抽指示牌必须结合说明），不得擅自发明未抽到的牌。",
+        "2. 直接回答用户的追问，不要重复完整牌义或原解读，也不要使用【第N张·位置】、【总结】等硬模板。",
+        "3. 输出 1~2 个自然短段（约 120~240 字），结尾给出一句温柔、具体、可执行的行动提示。",
+    ])
+    return "\n".join(parts)

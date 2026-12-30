@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-import pytest
 from data.plugins.astrbot_plugin_star_feather.adapters.clock import Clock
 from data.plugins.astrbot_plugin_star_feather.adapters.event import (
     incoming_from_event,
@@ -22,7 +21,6 @@ from data.plugins.astrbot_plugin_star_feather.adapters.memory_service import (
     MemoryServiceClient,
     PublishOutcome,
 )
-from data.plugins.astrbot_plugin_star_feather.app import handlers
 from data.plugins.astrbot_plugin_star_feather.app.handlers import _publish_memory
 from data.plugins.astrbot_plugin_star_feather.core.intent import build_request
 from data.plugins.astrbot_plugin_star_feather.core.memory_contracts import (
@@ -30,6 +28,9 @@ from data.plugins.astrbot_plugin_star_feather.core.memory_contracts import (
 )
 from data.plugins.astrbot_plugin_star_feather.core.settings import parse
 from data.plugins.astrbot_plugin_star_feather.core.texts import MEMORY_ENROLL_NOTICE
+from data.plugins.astrbot_plugin_star_feather.services.memory_feed import (
+    MemoryFeedService,
+)
 from data.plugins.astrbot_plugin_star_feather.services.reading import (
     ReadingContext,
     ReadingService,
@@ -39,15 +40,6 @@ from data.plugins.astrbot_plugin_star_feather.services.reading import (
 def _iso(delta_days: float) -> str:
     return (datetime.datetime.now(datetime.timezone.utc)
             + datetime.timedelta(days=delta_days)).isoformat().replace("+00:00", "Z")
-
-
-@pytest.fixture(autouse=True)
-def _reset_notice_state():
-    handlers._notice_sent.clear()
-    handlers._notice_locks.clear()
-    yield
-    handlers._notice_sent.clear()
-    handlers._notice_locks.clear()
 
 
 class _Service:
@@ -398,8 +390,10 @@ def _settings(**over):
 
 
 def _container(memory, *, clock=None, kv=None, **over):
-    return SimpleNamespace(settings=SimpleNamespace(memory=_settings(**over)),
-                           memory=memory, clock=clock, kv=kv)
+    settings = SimpleNamespace(memory=_settings(**over))
+    feed = MemoryFeedService(settings=settings, memory=memory, kv=kv, clock=clock)
+    return SimpleNamespace(settings=settings, memory=memory, clock=clock, kv=kv,
+                           memory_feed=feed)
 
 
 def _reading(kind="spread", day_key="", question="工作压力"):
@@ -730,7 +724,7 @@ class TestScopeIsolation:
                 continue
             text = path.read_text(encoding="utf-8")
             for needle in ("_shared/feather_memory", "feather_memory/v1",
-                           "memory_feed", "get_astrbot_plugin_data_path"):
+                           "memory_feed/", "get_astrbot_plugin_data_path"):
                 if needle in text:
                     hits.append(f"{path.relative_to(root)}: {needle}")
         assert not hits, "插件持久化不再写自身目录之外的共享路径：" + "；".join(hits)

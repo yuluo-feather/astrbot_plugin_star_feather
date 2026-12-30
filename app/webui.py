@@ -14,7 +14,7 @@ import copy
 import io
 import random
 import threading
-from collections import OrderedDict
+import time
 
 from PIL import Image
 
@@ -23,6 +23,7 @@ from ..ai.parse import interpretation_from_record, validate_interpret_structure_
 from ..ai.persona import resolve_persona
 from ..core.draw import draw, render_detail
 from ..core.log import log
+from ..core.runtime import BoundedLRU
 from ..core.settings import STRUCTURE_CHECK_STRICT
 from ..core.spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT, SPREAD_SCENARIOS
 from ..core.tarot_data import SUIT_CN, TAROT_CARDS
@@ -33,6 +34,13 @@ from ..core.tarot_knowledge import (
     SUIT_INFO,
 )
 from ..render.assets import asset_path_by_id, card_back_path
+from ..services.followup import (
+    DEFAULT_FOLLOWUP_BUDGET,
+    DEFAULT_FOLLOWUP_MAX_TURNS,
+    build_suggested_prompts,
+    draw_clarifier_card,
+    parse_followup_input,
+)
 from ..services.singleflight import SingleFlight
 
 PLUGIN_NAME = "astrbot_plugin_star_feather"
@@ -44,19 +52,24 @@ _THUMB_CACHE_MAX = 96
 # 概览要覆盖整个索引（最多 500），串行读会让一次刷新叠满读延迟；
 # 固定并发而非无上限 gather，避免把宿主 KV 打个措手不及。
 _OVERVIEW_READ_CONCURRENCY = 8
+_OVERVIEW_CACHE_TTL = 5.0
 
 
 class WebUI:
     """今日牌运浏览 + 牌面预览的只读数据面。"""
 
-    def __init__(self, daily, settings, clock, version: str = ""):
+    def __init__(self, daily, settings, clock, version: str = "",
+                 interpreter=None):
         self.daily = daily
         self.settings = settings
         self.clock = clock
         self.version = version
-        self._thumbs: OrderedDict[tuple, dict] = OrderedDict()
+        self.interpreter = interpreter if interpreter is not None else getattr(daily, "interpreter", None)
+        self._thumbs: BoundedLRU[tuple, dict] = BoundedLRU(_THUMB_CACHE_MAX)
         self._thumbs_lock = threading.Lock()
         self._thumb_flight = SingleFlight()
+        self._overview_flight = SingleFlight()
+        self._overview_cache: tuple[str, float, dict] | None = None
         self._cards_cache: list[dict] | None = None
         self._spreads_cache: list[dict] | None = None
 
@@ -75,6 +88,8 @@ class WebUI:
         register(f"{prefix}/preview/draw", self.h_preview_draw, ["POST"], "Preview draw")
         register(f"{prefix}/preview/interpret", self.h_preview_interpret, ["POST"],
                  "Preview AI reading")
+        register(f"{prefix}/preview/followup", self.h_preview_followup, ["POST"],
+                 "Preview AI follow-up reading")
         register(f"{prefix}/card-image", self.h_card_image, ["GET"], "Tarot card thumbnail")
         return True
 
@@ -93,31 +108,46 @@ class WebUI:
 
     async def overview(self) -> dict:
         today = self.clock.today()
-        # 统计覆盖整个索引（最多 500），列表才截到 _MAX_LIST
-        users = await self.daily.users_for(today)
-        records = await self._read_records_bounded(users)
-        active = 0
-        with_spirit = 0
-        stale = 0
-        topics = 0
-        for record in records:
-            if record is None or record.date != today:
-                continue
-            active += 1
-            if record.spirit_line:
-                with_spirit += 1
-            if self._record_stale(record):
-                stale += 1
-            topics += len(record.interps)
-        return {
-            "version": self.version,
-            "date": today,
-            "users": active,
-            "with_spirit": with_spirit,
-            "stale": stale,
-            "topics": topics,
-            "settings": self._settings_summary(),
-        }
+        now = time.monotonic()
+        cached = self._overview_cache
+        if cached is not None and cached[0] == today and now - cached[1] < _OVERVIEW_CACHE_TTL:
+            return cached[2]
+
+        async def _compute() -> dict:
+            # 统计覆盖整个索引（最多 500），列表才截到 _MAX_LIST
+            users = await self.daily.users_for(today)
+            records = await self._read_records_bounded(users)
+            active = 0
+            with_spirit = 0
+            stale = 0
+            topics = 0
+            elements = {"major": 0, "wands": 0, "cups": 0, "swords": 0, "pentacles": 0}
+            for record in records:
+                if record is None or record.date != today:
+                    continue
+                active += 1
+                if record.spirit_line:
+                    with_spirit += 1
+                if self._record_stale(record):
+                    stale += 1
+                topics += len(record.interps)
+                suit = str(_CARDS_BY_ID.get(record.card_id, {}).get("suit", "") or "")
+                if suit in elements:
+                    elements[suit] += 1
+            payload = {
+                "version": self.version,
+                "date": today,
+                "users": active,
+                "with_spirit": with_spirit,
+                "stale": stale,
+                "topics": topics,
+                "elements": elements,
+                "settings": self._settings_summary(),
+            }
+            self._overview_cache = (today, time.monotonic(), payload)
+            return payload
+
+        return await self._overview_flight.run(today, _compute)
 
     async def _read_records_bounded(self, uids: list[str]) -> list:
         """按固定并发上限读记录；返回顺序与 uids 一致。
@@ -209,7 +239,10 @@ class WebUI:
         }
 
     def _record_stale(self, record) -> bool:
-        """缓存是否已过期：提示词/人设不一致，或 strict 下已有解读不合规。"""
+        """复用 DailyFortune 的过期判定口径，避免与缓存层逻辑分叉。"""
+        checker = getattr(self.daily, "is_record_stale", None)
+        if callable(checker):
+            return checker(record)
         if (record.prompt_v != self.daily.prompt_version
                 or record.persona != self.daily.persona):
             return True
@@ -222,7 +255,7 @@ class WebUI:
         return False
 
     def cards(self) -> list[dict]:
-        """牌典索引：列表摘要也直接取自 AI 共用的知识层（静态数据只构建一次）。"""
+        """牌典索引：列表摘要也直接取自 AI 共用的知识层（静态只读数据只构建一次）。"""
         if self._cards_cache is not None:
             return copy.deepcopy(self._cards_cache)
         result = []
@@ -275,7 +308,7 @@ class WebUI:
         }
 
     def spreads(self) -> list[dict]:
-        """牌阵清单：场景与牌位说明与 AI 共用 core/spreads.py 的定义（静态数据只构建一次）。"""
+        """牌阵清单：场景与牌位说明与 AI 共用 core/spreads.py 的定义（静态只读数据只构建一次）。"""
         if self._spreads_cache is not None:
             return copy.deepcopy(self._spreads_cache)
         result = []
@@ -346,21 +379,114 @@ class WebUI:
         """预览解读：只在用户点击后调用；不读写任何缓存、不发送消息。"""
         if spread not in FORMATIONS:
             raise ValueError(f"未知牌阵: {spread!r}")
-        if not self.settings.ai.enable_ai or self.daily.interpreter is None:
+        if not self.settings.ai.enable_ai or self.interpreter is None:
             raise RuntimeError("AI 深度解读已关闭，预览可先看本地牌义")
         positions, picks = self._picks_from_payload(spread, raw_picks)
         user_input = str(question or "").strip() or "（预览）"
-        interp = await self.daily.interpreter.interpret(
+        interp = await self.interpreter.interpret(
             None, spread, positions, picks, user_input,
             render_detail(spread, positions, picks),
             persona_eff=resolve_persona(self.settings.ai.persona),
-            budget=self.daily.interpreter.new_budget())
+            budget=self.interpreter.new_budget())
         if interp is None:
             return None
+        pick_items = [
+            {"id": p["card"]["id"], "cn": p["card"]["cn"],
+             "upright": bool(p["upright"]), "position": positions[i]}
+            for i, p in enumerate(picks)
+        ]
         return {
             "text": interp.text,
             "sections": list(interp.sections),
             "summary": interp.summary,
+            "max_turns": DEFAULT_FOLLOWUP_MAX_TURNS,
+            "suggested": build_suggested_prompts(spread, pick_items, clarifier_available=True),
+        }
+
+    async def followup_preview(self, spread: str, question, raw_picks, *,
+                               summary: str = "", followup_question: str = "",
+                               history=None, clarifier=None,
+                               draw_clarifier: bool = False) -> dict | None:
+        """WebUI 预览追问：独立无状态接口，不写聊天快照、不扣聊天次数。"""
+        if spread not in FORMATIONS:
+            raise ValueError(f"未知牌阵: {spread!r}")
+        if not self.settings.ai.enable_ai or self.interpreter is None:
+            raise RuntimeError("AI 深度解读已关闭，无法发起追问")
+        positions, picks = self._picks_from_payload(spread, raw_picks)
+        fq, wants_clarifier = parse_followup_input(followup_question)
+        if not fq:
+            raise ValueError("请输入你想追问的问题")
+        history_list = history if isinstance(history, list) else []
+        if len(history_list) >= DEFAULT_FOLLOWUP_MAX_TURNS:
+            raise RuntimeError(f"本次预览追问已达上限（{DEFAULT_FOLLOWUP_MAX_TURNS}/{DEFAULT_FOLLOWUP_MAX_TURNS} 轮）")
+
+        clarifier_eff = None
+        clarifier_just_drawn = False
+        if isinstance(clarifier, dict) and clarifier.get("id") in _CARDS_BY_ID:
+            c_card = _CARDS_BY_ID[clarifier["id"]]
+            c_up = bool(clarifier.get("upright", True))
+            c_side = c_card.get("up" if c_up else "down", {})
+            clarifier_eff = {
+                "id": c_card["id"],
+                "cn": c_card["cn"],
+                "en": c_card.get("en", ""),
+                "suit": c_card.get("suit", ""),
+                "num": str(c_card.get("num", "")),
+                "upright": c_up,
+                "keywords": list(c_side.get("keywords", [])),
+                "what": str(c_side.get("what", "")),
+                "advice": str(c_side.get("how", "") or c_side.get("turn", "")),
+                "energy": str(c_side.get("energy", "")),
+            }
+        elif draw_clarifier or wants_clarifier:
+            used_ids = {p["card"]["id"] for p in picks}
+            clarifier_eff = draw_clarifier_card(used_ids, random.Random())
+            clarifier_just_drawn = True
+
+        cards_lines = [
+            f"{idx}. {positions[idx - 1]}：{p['card']['cn']}（{'正位' if p['upright'] else '逆位'}）"
+            for idx, p in enumerate(picks, 1)
+        ]
+        hist_chunks = []
+        for idx, item in enumerate(history_list[-2:], max(1, len(history_list) - 1)):
+            if not isinstance(item, dict):
+                continue
+            q = str(item.get("question", "") or "").strip()[:60]
+            a = str(item.get("answer", "") or "").strip().replace("\n", " ")[:90]
+            if q and a:
+                hist_chunks.append(f"第{idx}轮问：{q}\n第{idx}轮答：{a}")
+
+        budget = self.interpreter.new_budget()
+        budget.open_stage("追问解读", DEFAULT_FOLLOWUP_BUDGET)
+        answer = await self.interpreter.followup(
+            umo=None,
+            formation=spread,
+            cards_text="\n".join(cards_lines),
+            original_question=str(question or "").strip()[:200],
+            summary=str(summary or "").strip()[:260],
+            history_text="\n".join(hist_chunks),
+            followup_question=fq,
+            clarifier=clarifier_eff,
+            persona_eff=resolve_persona(self.settings.ai.persona),
+            budget=budget,
+        )
+        if not answer:
+            return None
+        turn = len(history_list) + 1
+        pick_items = [
+            {"id": p["card"]["id"], "cn": p["card"]["cn"],
+             "upright": bool(p["upright"]), "position": positions[i]}
+            for i, p in enumerate(picks)
+        ]
+        return {
+            "text": answer,
+            "turn": turn,
+            "max_turns": DEFAULT_FOLLOWUP_MAX_TURNS,
+            "remaining_turns": max(0, DEFAULT_FOLLOWUP_MAX_TURNS - turn),
+            "clarifier": clarifier_eff,
+            "clarifier_just_drawn": clarifier_just_drawn,
+            "suggested": build_suggested_prompts(
+                spread, pick_items, clarifier_available=(clarifier_eff is None)),
         }
 
     def _thumb_key(self, card_id: str, upright: bool, width: int) -> tuple:
@@ -374,10 +500,7 @@ class WebUI:
 
     def _thumb_cached(self, key: tuple) -> dict | None:
         with self._thumbs_lock:
-            cached = self._thumbs.get(key)
-            if cached is not None:
-                self._thumbs.move_to_end(key)
-            return cached
+            return self._thumbs.get(key)
 
     def card_image(self, card_id: str, upright: bool = True, width: int = 180) -> dict:
         """牌面缩略图（WebP base64）；同一尺寸只编码一次。`__back__` 返回牌背。
@@ -390,7 +513,10 @@ class WebUI:
             return cached
         path = card_back_path() if key[0] == _CARD_BACK_ID else asset_path_by_id(key[0])
         with Image.open(path) as src:
-            img = src.convert("RGBA")
+            has_alpha = src.mode in ("RGBA", "LA") or (
+                src.mode == "P" and "transparency" in src.info
+            )
+            img = src.convert("RGBA" if has_alpha else "RGB")
         if not key[1]:
             img = img.rotate(180)
         width = key[2]
@@ -408,11 +534,8 @@ class WebUI:
         with self._thumbs_lock:
             existing = self._thumbs.get(key)
             if existing is not None:
-                self._thumbs.move_to_end(key)
                 return existing
-            self._thumbs[key] = payload
-            while len(self._thumbs) > _THUMB_CACHE_MAX:
-                self._thumbs.popitem(last=False)
+            self._thumbs.set(key, payload)
         return payload
 
     async def card_image_async(self, card_id: str, upright: bool = True,
@@ -483,6 +606,29 @@ class WebUI:
             return {"status": "error", "message": "AI 本次没有产出解读，可先看本地牌义"}, 502
         return result
 
+    async def h_preview_followup(self):
+        payload = await json_body(default={})
+        payload = payload if isinstance(payload, dict) else {}
+        spread = str(payload.get("spread", "") or "")
+        try:
+            result = await self.followup_preview(
+                spread,
+                payload.get("question", ""),
+                payload.get("picks"),
+                summary=str(payload.get("summary", "") or ""),
+                followup_question=str(payload.get("followup_question", "") or ""),
+                history=payload.get("history"),
+                clarifier=payload.get("clarifier"),
+                draw_clarifier=bool(payload.get("draw_clarifier", False)),
+            )
+        except RuntimeError as e:
+            return {"status": "error", "message": str(e)}, 409
+        except ValueError as e:
+            return {"status": "error", "message": str(e)}, 400
+        if result is None:
+            return {"status": "error", "message": "本羽暂时没接上这次追问，本轮未计次，可稍后重试"}, 502
+        return result
+
     async def h_card_image(self):
         params = query_params()
         card_id = str(params.get("id", "") or "").strip()
@@ -502,5 +648,11 @@ class WebUI:
 
 def register_web_apis(context, container, version: str = "") -> bool:
     """装配处调用：把只读视图接口挂到宿主（宿主不支持时返回 False）。"""
-    ui = WebUI(container.daily, container.settings, container.clock, version)
+    ui = WebUI(
+        container.daily,
+        container.settings,
+        container.clock,
+        version,
+        interpreter=getattr(container, "interpreter", None),
+    )
     return ui.register(context)

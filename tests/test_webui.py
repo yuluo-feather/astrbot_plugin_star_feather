@@ -522,13 +522,14 @@ def test_register_needs_host_api_and_uses_plugin_prefix():
     host = _Host()
     assert ui.register(host) is True
     routes = [route for route, _methods, _desc in host.routes]
-    assert len(routes) == 9
+    assert len(routes) == 10
     assert all(route.startswith("/astrbot_plugin_star_feather/") for route in routes)
     assert "/astrbot_plugin_star_feather/daily/list" in routes
     assert "/astrbot_plugin_star_feather/card-detail" in routes
     assert "/astrbot_plugin_star_feather/spreads" in routes
     assert "/astrbot_plugin_star_feather/preview/draw" in routes
     assert "/astrbot_plugin_star_feather/preview/interpret" in routes
+    assert "/astrbot_plugin_star_feather/preview/followup" in routes
 
 
 class _PreviewInterp:
@@ -662,6 +663,7 @@ def test_overview_bounds_concurrent_record_reads(monkeypatch):
             interps={"事业": "x", "感情": "y"} if number % 5 == 0 else {},
             prompt_v="old" if number % 7 == 0 else daily.prompt_version,
             persona=daily.persona,
+            card_id="major_00" if number % 2 else "wands_01",
         )
 
     monkeypatch.setattr(daily, "users_for", users_for)

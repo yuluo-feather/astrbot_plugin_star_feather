@@ -1,0 +1,68 @@
+/* ==========================================================================
+   星羽塔罗 · Star Feather Design Tokens (唯一色彩与动效真相源)
+   提取自牌灵（本羽）logo.png 与星空主题：
+   - 星：雾感藏青靛蓝夜空、星座细连线、月光银辉
+   - 羽：香槟金羽毛、银白长发、柔雾玫瑰微腮
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 星空与羽织底色（雾感藏青，不再死黑） */
+  --bg: #0e1424;
+  --bg-deep: #090e1b;
+  --bg-night: #12182b;
+  --bg-indigo: #1b233a;
+
+  /* 羽衣半透明玻璃层 */
+  --panel: rgba(24, 32, 56, 0.76);
+  --panel-2: rgba(34, 44, 74, 0.64);
+  --panel-l3: rgba(232, 238, 250, 0.04);
+  --page-glass: rgba(22, 30, 52, 0.74);
+
+  /* 月光银白文字体系 */
+  --ink: #eef1f7;
+  --ink-warm: #f5efe0;
+  --muted: #9ea8c4;
+  --muted-soft: #7f8ba8;
+
+  /* 星座银线与淡金发丝描边 */
+  --line: rgba(218, 228, 248, 0.18);
+  --line-gold: rgba(230, 210, 156, 0.24);
+  --page-line: rgba(224, 212, 180, 0.20);
+
+  /* 牌灵核心强调色：香槟金羽 + 雾蓝星辉 + 柔雾玫瑰逆位 */
+  --gold: #e6d29c;
+  --gold-bright: #f4e6bf;
+  --gold-deep: #c9ae6f;
+  --indigo: #a7b8e6;
+  --starlight: #dce6fa;
+  --accent-soft: rgba(230, 210, 156, 0.12);
+  --rev: #d89ab0;
+  --rev-soft: rgba(216, 154, 176, 0.14);
+
+  /* 阴影与高光 */
+  --shadow: 0 20px 56px rgba(4, 8, 20, 0.44);
+  --page-glow: 0 18px 48px rgba(4, 8, 20, 0.28);
+  --inset-highlight: inset 0 1px 0 rgba(244, 238, 224, 0.08);
+  --spirit-ring: 0 0 0 1px rgba(230, 210, 156, 0.42), 0 0 22px rgba(230, 210, 156, 0.18);
+
+  /* 圆角体系 */
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+
+  /* 动效节奏 */
+  --motion-fast: 160ms;
+  --motion-base: 280ms;
+  --motion-slow: 460ms;
+  --ease-out: cubic-bezier(0.22, 0.68, 0.26, 1);
+  --ease-feather: cubic-bezier(0.18, 0.78, 0.28, 1);
+
+  /* 星空地平线 */
+  --horizon-y: 70vh;
+
+  /* 滚动条 */
+  scrollbar-color: rgba(230, 210, 156, 0.36) rgba(12, 18, 34, 0.36);
+}

@@ -2,6 +2,7 @@
 import { $ } from "./dom.js";
 
 const INTRO_SEEN_KEY = "star-feather:grimoire-intro-seen";
+const INTRO_DISMISSED_KEY = "star-feather:grimoire-intro-dismissed";
 const LEAF_DURATION = 680;
 const LEAF_STAGGER = 145;
 const LEAF_STEP = 1.6;
@@ -218,10 +219,13 @@ export function initGrimoireIntro({ tabs, motionIsReduced }) {
   const params = new URLSearchParams(window.location.search);
   const deepLinked = tabs instanceof Set ? tabs.has(params.get("tab")) : false;
   let alreadySeen = false;
-  try { alreadySeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1"; }
-  catch (_) { /* 宿主禁用存储时退回本次页面状态 */ }
+  let dismissedForever = false;
+  try {
+    alreadySeen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
+    dismissedForever = window.localStorage.getItem(INTRO_DISMISSED_KEY) === "1";
+  } catch (_) { /* 宿主禁用存储时退回本次页面状态 */ }
 
-  if (params.get("intro") === "skip" || deepLinked || alreadySeen) {
+  if (params.get("intro") === "skip" || deepLinked || alreadySeen || dismissedForever) {
     intro.classList.add("is-closed");
     intro.setAttribute("aria-hidden", "true");
     intro.inert = true;
@@ -241,13 +245,17 @@ export function initGrimoireIntro({ tabs, motionIsReduced }) {
   const onSkip = () => closeGrimoireIntro({ skip: true, motionIsReduced });
   $("intro-open")?.addEventListener("click", () => closeGrimoireIntro({ motionIsReduced }));
   $("intro-skip")?.addEventListener("click", onSkip);
+  $("intro-remember")?.addEventListener("click", () => {
+    try { window.localStorage.setItem(INTRO_DISMISSED_KEY, "1"); } catch (_) {}
+    onSkip();
+  });
   intro.addEventListener("cancel", (event) => {
     event.preventDefault();
     onSkip();
   });
   intro.addEventListener("keydown", (event) => {
     if (event.key !== "Tab") return;
-    const focusable = [$("intro-open"), $("intro-skip")]
+    const focusable = [$("intro-open"), $("intro-skip"), $("intro-remember")]
       .filter((node) => node && !node.disabled);
     if (!focusable.length) return;
     const first = focusable[0];
@@ -265,4 +273,15 @@ export function initGrimoireIntro({ tabs, motionIsReduced }) {
   }
   const initialFocus = $("intro-open");
   if (initialFocus) initialFocus.focus({ preventScroll: true });
+}
+
+export function replayGrimoireIntro() {
+  try {
+    window.sessionStorage.removeItem(INTRO_SEEN_KEY);
+    window.localStorage.removeItem(INTRO_DISMISSED_KEY);
+  } catch (_) {}
+  const url = new URL(window.location.href);
+  url.searchParams.delete("intro");
+  url.searchParams.delete("tab");
+  window.location.assign(url.toString());
 }

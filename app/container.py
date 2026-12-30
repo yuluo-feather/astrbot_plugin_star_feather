@@ -11,7 +11,9 @@ from ..ai.chain import AiInterpreter
 from ..core.settings import Settings, parse
 from ..render import new_instance_image_dir
 from ..services.daily import DailyFortune
+from ..services.followup import FollowupService, FollowupStore
 from ..services.gating import LimitGate
+from ..services.memory_feed import MemoryFeedService
 from ..services.reading import ReadingService
 from ..services.render import Renderer
 
@@ -28,6 +30,9 @@ class Container:
     reading: ReadingService
     presenter: Presenter
     memory: MemoryChannels
+    memory_feed: MemoryFeedService
+    followup_store: FollowupStore
+    followup: FollowupService
 
 
 def build_container(context, plugin, config, version: str) -> Container:
@@ -55,10 +60,15 @@ def build_container(context, plugin, config, version: str) -> Container:
     renderer = Renderer(new_instance_image_dir(), settings.output.send_mode)
     memory_service = MemoryServiceClient(context, version)
     memory = MemoryChannels(memory_service)
+    memory_feed = MemoryFeedService(settings=settings, memory=memory, kv=kv, clock=clock)
     reading = ReadingService(
         settings=settings, clock=clock, daily=daily,
         interpreter=interpreter, renderer=renderer, memory_reader=memory)
+    followup_store = FollowupStore()
+    followup = FollowupService(
+        store=followup_store, interpreter=interpreter, settings=settings)
     presenter = Presenter(Deliverer(
         settings.output.segment_size, settings.output.disclaimer))
     return Container(settings, clock, kv, interpreter, daily, gate, renderer,
-                     reading, presenter, memory)
+                     reading, presenter, memory, memory_feed,
+                     followup_store, followup)

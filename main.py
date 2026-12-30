@@ -103,6 +103,14 @@ class StarFeatherPlugin(Star):
             err_tpl="今日牌运断线了。牌灵今天不太配合，晚点再试。",
             intent_kind="daily", empty_fallback="（今日牌运）")
 
+    @filter.command("追问", alias={"细问", "再问"},
+                    desc="对最近一次占卜继续追问（支持 补抽 一张指示牌）")
+    async def followup(self, event: AstrMessageEvent, text: str = ""):
+        note_entry_binding(self, "command")
+        mark_handled(event)
+        incoming, _, messenger = self._entry_parts(event)
+        await handlers.followup_entry(self.container, incoming, messenger, text, version=VERSION)
+
     @filter.llm_tool(name="star_feather_divine")
     async def divine_tool(self, event: AstrMessageEvent, formation: str = ""):
         """星羽塔罗占卜：78 张塔罗牌抽牌，输出牌面图与解读。

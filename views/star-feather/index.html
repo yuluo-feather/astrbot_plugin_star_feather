@@ -3,12 +3,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0c1224" />
+  <meta name="theme-color" content="#12182b" />
   <meta name="description" content="星羽塔罗 · 在星辰与月相之间，探索牌面的启示。" />
   <title>星羽塔罗 · 月相秘典</title>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/fonts.css" />
+  <link rel="stylesheet" href="./styles/star-feather.css" />
+  <link rel="stylesheet" href="./styles/modules.css" />
 </head>
 <body>
+  <canvas id="ambient-feathers-canvas" class="ambient-feathers-canvas" aria-hidden="true"></canvas>
+  <canvas id="ripple-canvas" class="ripple-canvas" aria-hidden="true"></canvas>
+  <svg class="sky-constellation" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <g stroke="#dce6fa" stroke-width="0.9" stroke-opacity="0.32" fill="none">
+      <path d="M120 180 L195 145 L268 190 L330 132 M195 145 L215 245 L292 272" />
+      <path d="M1110 150 L1185 198 L1275 162 L1342 224 M1185 198 L1160 288 L1248 310" />
+      <path d="M68 620 L142 588 L208 648" />
+    </g>
+    <g fill="#f4e6bf" fill-opacity="0.7">
+      <circle cx="120" cy="180" r="2" /><circle cx="195" cy="145" r="2.6" />
+      <circle cx="268" cy="190" r="1.8" /><circle cx="330" cy="132" r="2.2" />
+      <circle cx="215" cy="245" r="1.6" /><circle cx="292" cy="272" r="2.1" />
+      <circle cx="1110" cy="150" r="2" /><circle cx="1185" cy="198" r="2.6" />
+      <circle cx="1275" cy="162" r="1.8" /><circle cx="1342" cy="224" r="2.2" />
+      <circle cx="1160" cy="288" r="1.6" /><circle cx="1248" cy="310" r="2" />
+    </g>
+  </svg>
   <div class="sky" aria-hidden="true">
     <div class="sky-hue">
       <div class="sky-nebula"></div>
@@ -86,19 +107,15 @@
     <div class="intro-actions">
       <button id="intro-open" class="intro-open" type="button" autofocus><span>开启秘典</span><b>✧</b></button>
       <button id="intro-skip" class="intro-skip" type="button">跳过序幕</button>
+      <button id="intro-remember" class="intro-remember" type="button">不再自动展开</button>
     </div>
     <span class="intro-footnote">TAKE A BREATH · FOLLOW THE STARS</span>
   </dialog>
 
   <header class="top">
     <div class="brand">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
-             stroke-linecap="round" aria-hidden="true">
-          <path d="M17.8 3.5c-5.9 1.1-10.2 5.8-10.2 11.1 0 3.2 1.7 5.2 4.1 5.9-5.3.5-9.2-3.2-9.2-8.1C2.5 6.8 7.2 2.5 12.8 2.5c1.8 0 3.5.4 5 1z" />
-          <path d="M12.2 21c1.5-5.3 4.4-9.5 8.8-12.4M14.3 15.1l-4.2-1.2M16.7 11.7l-.2-4.1" />
-          <path d="M19.8 3.2v3.2M18.2 4.8h3.2" />
-        </svg>
+      <span class="mark mark--spirit" title="牌灵 · 本羽">
+        <img class="mark-spirit-img" src="./assets/spirit.webp" alt="牌灵本羽" width="48" height="48" decoding="async" />
       </span>
       <div>
         <h1 id="heading">星羽塔罗</h1>
@@ -107,7 +124,20 @@
     </div>
     <div class="top-right">
       <span id="version" class="pill"></span>
-      <span id="freshness" class="pill" title="页面上次成功读取的时间"></span>
+      <div class="observatory-status-wrap">
+        <button id="status-toggle" class="status-toggle" type="button" aria-expanded="false" aria-controls="status-popover" title="查看数据刷新时间与运行状态">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>观测状态</span>
+        </button>
+        <div id="status-popover" class="status-popover hidden" role="dialog" aria-label="观测状态与运行参数">
+          <p class="status-popover-title">OBSERVATORY STATUS</p>
+          <p id="freshness" class="status-popover-meta" title="页面上次成功读取的时间"></p>
+          <div id="status-strip" class="stat-strip"></div>
+          <div class="status-popover-actions">
+            <button id="status-replay-intro" class="ghost status-replay-intro" type="button">✧ 重温序幕</button>
+          </div>
+        </div>
+      </div>
       <button id="refresh" class="ghost" type="button">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -172,6 +202,10 @@
           <h2>在星辰之间，<em>聆听牌的回响。</em></h2>
           <p>每一张牌，都是一面映照内心的星镜。愿你在此找到值得带走的启示。</p>
           <button id="hero-start" class="hero-cta" type="button"><span>✧</span> 开始一次占卜 <b>↗</b></button>
+          <div class="hero-spirit-line" id="hero-spirit-line">
+            <img src="./assets/spirit.webp" alt="" width="28" height="28" aria-hidden="true" />
+            <span id="hero-spirit-greeting">牌已替你理好，选一个牌阵就能开始。</span>
+          </div>
         </div>
         <div class="hero-moon-wrap">
           <div class="hero-moon" role="img" aria-label="今日月相">
@@ -286,9 +320,26 @@
         <div class="ritual-deck" aria-hidden="true">
           <span class="ritual-card ritual-card-back ritual-card-back-a"></span>
           <span class="ritual-card ritual-card-back ritual-card-back-b"></span>
-          <span class="ritual-card ritual-card-top"><i>✦</i><b>✧</b><small>STAR FEATHER</small></span>
+          <span class="ritual-card ritual-card-top ritual-card-top--ornate">
+            <svg class="ritual-card-back-svg" viewBox="0 0 120 180" fill="none" aria-hidden="true">
+              <rect x="4" y="4" width="112" height="172" rx="8" stroke="#e6d29c" stroke-width="1" stroke-opacity="0.72" />
+              <rect x="10" y="10" width="100" height="160" rx="5" stroke="#dce6fa" stroke-width="0.6" stroke-opacity="0.38" stroke-dasharray="2 3" />
+              <path d="M60 28 L88 90 L60 152 L32 90 Z" stroke="#e6d29c" stroke-width="0.9" stroke-opacity="0.58" />
+              <path d="M60 38 L78 90 L60 142 L42 90 Z" stroke="#dce6fa" stroke-width="0.5" stroke-opacity="0.34" />
+              <circle cx="60" cy="90" r="22" stroke="#e6d29c" stroke-width="0.8" stroke-opacity="0.52" />
+              <path d="M66 77a14 14 0 1 0 0 26a11 11 0 1 1 0-26z" fill="#f4e6bf" fill-opacity="0.86" />
+              <path d="M46 112c9-14 21-27 32-38" stroke="#e6d29c" stroke-width="1.2" stroke-linecap="round" />
+              <path d="M52 104c-2-5 0-11 5-14M58 96c2-6 8-9 14-8M64 88c1-5 5-9 10-10" stroke="#e6d29c" stroke-width="0.8" stroke-opacity="0.78" stroke-linecap="round" />
+              <path d="M60 20v6M57 23h6M60 154v6M57 157h6M22 90h6M25 87v6M92 90h6M95 87v6" stroke="#f4e6bf" stroke-width="0.9" stroke-linecap="round" />
+              <text x="60" y="167" text-anchor="middle" fill="#e6d29c" fill-opacity="0.72" font-size="6.5" letter-spacing="2.2">STAR FEATHER</text>
+            </svg>
+          </span>
         </div>
         <div class="ritual-copy">
+          <div class="ritual-spirit-badge">
+            <img src="./assets/spirit.webp" alt="" width="24" height="24" aria-hidden="true" />
+            <span id="ritual-persona-tag">牌灵 · 本羽</span>
+          </div>
           <span class="eyebrow">A QUIET MOMENT WITH THE CARDS</span>
           <strong id="ritual-title">让问题在心中沉淀</strong>
           <p id="ritual-status" aria-live="polite">选择牌阵，准备好后开启抽牌仪式。</p>

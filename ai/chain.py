@@ -7,12 +7,11 @@
 说人话：牌抽好了，怎么让 AI 好好讲话，这里管——但它的嘴要听话，由 hardening 管。
 """
 import asyncio
-import threading
 import time
-import weakref
 
 from ..core.log import log as logger
 from ..core.models import Interpretation
+from ..core.runtime import PerLoopRegistry
 from ..core.settings import (
     AI_BUDGET_MIN_ATTEMPT,
     DEFAULT_AI_BUDGET,
@@ -37,6 +36,8 @@ from .parse import (
 )
 from .prompts import (
     SYSTEM_PROMPT_DIVINE,
+    build_followup_prompt,
+    build_followup_system_prompt,
     build_reading_prompt,
     build_spirit_line_prompt,
     build_system_prompt,
@@ -50,6 +51,7 @@ _QUOTE_CHARS = "「」『』“”" + chr(34) + chr(39)
 # 阶段名：预算停手时进日志，也让调用方判断「本阶段是不是被预算掐掉的」
 _STAGE_SPIRIT = "牌灵的话"
 _STAGE_INTERPRET = "AI 解读"
+_STAGE_FOLLOWUP = "追问解读"
 
 class _QueueTimeout:
     """并发闸排队耗尽了本次请求预算（本地原因，不是 Provider 服务失败）。"""
@@ -103,12 +105,9 @@ class AiInterpreter:
         self.max_concurrency = max_concurrency
         # 并发闸按事件循环分开存。外层用弱引用键：未争用的闸不碰循环，循环回收后
         # 条目自动消失；争用的闸会反向持有循环，取闸时再清一遍已关闭循环的条目。
-        self._semaphores: weakref.WeakKeyDictionary[
-            asyncio.AbstractEventLoop, dict[str, asyncio.Semaphore]] = (
-            weakref.WeakKeyDictionary())
-        # 同一解释器可能被多个线程（各自跑一个事件循环）同时使用：
-        # 清理/查找/插入必须串行，否则迭代中改字典会抛 RuntimeError
-        self._semaphores_guard = threading.Lock()
+        self._semaphores: PerLoopRegistry[dict[str, asyncio.BoundedSemaphore]] = (
+            PerLoopRegistry(dict)
+        )
         # 是否在「指定 → 会话 → 全局默认」之后回退到全部已加载 Provider。
         # 默认关：未预期的模型不该被悄悄拉进来烧请求。
         self.all_providers_fallback = all_providers_fallback
@@ -305,12 +304,7 @@ class AiInterpreter:
         # 即使 ai_budget_seconds=0（总预算不限），这条阶段上限照样生效。
         bd = budget if budget is not None else self.new_budget()
         bd.open_stage(_STAGE_SPIRIT, DEFAULT_SPIRIT_STAGE_BUDGET)
-        # 清洗链与 interpret() 一致：归一化先行 → 截断 → 句式剥除（防御深度统一，
-        # topic 会整段拼进 prompt，不能只剥不档）
-        topic = normalize_injection_input(topic or "")
-        if self.max_question_len > 0:
-            topic = clip_question(topic, self.max_question_len)
-        topic = strip_injection_fragments(topic)
+        topic = self._sanitize_input(topic)
         prompt = build_spirit_line_prompt(
             [(card["cn"], upright) for card, upright in cards], topic, persona_eff)
         # system 用中立底稿而非 persona 段：persona 段夹带【第N张】解读格式约束，
@@ -347,29 +341,27 @@ class AiInterpreter:
                 f"牌灵的话候选[{pid}]输出不合规（len={len(line)}，只收 1~40 字），继续下一候选")
         return None
 
-    def _semaphore_for(self, provider) -> asyncio.Semaphore | None:
+    def _sanitize_input(self, text: str) -> str:
+        """统一输入清洗链：归一化（先行）→ 截断 → 注入句式剥除。"""
+        cleaned = normalize_injection_input(text or "")
+        if self.max_question_len > 0:
+            cleaned = clip_question(cleaned, self.max_question_len)
+        return strip_injection_fragments(cleaned)
+
+    def _semaphore_for(self, provider) -> asyncio.BoundedSemaphore | None:
         """该 Provider 的并发闸；0 = 不限制，返回 None。
 
-        按事件循环分开存：同一解释器可能被多个 asyncio.run 依次使用（测试与诊断
-        脚本），Semaphore 绑在创建它的循环上，跨循环复用会直接报错。
-        弱键 + 取闸时清理已关闭循环，保证登记表不会随循环更替一直增长。
+        按事件循环分开存，避免跨事件循环复用 Semaphore；使用 BoundedSemaphore 防止误多 release。
         """
         if self.max_concurrency <= 0:
             return None
-        loop = asyncio.get_running_loop()
-        with self._semaphores_guard:
-            for known in [lp for lp in self._semaphores if lp.is_closed()]:
-                self._semaphores.pop(known, None)
-            per_loop = self._semaphores.get(loop)
-            if per_loop is None:
-                per_loop = {}
-                self._semaphores[loop] = per_loop
-            pid = self._provider_id(provider)
-            sem = per_loop.get(pid)
-            if sem is None:
-                sem = asyncio.Semaphore(self.max_concurrency)
-                per_loop[pid] = sem
-            return sem
+        per_loop = self._semaphores.current()
+        pid = self._provider_id(provider)
+        sem = per_loop.get(pid)
+        if sem is None:
+            sem = asyncio.BoundedSemaphore(self.max_concurrency)
+            per_loop[pid] = sem
+        return sem
 
     async def _chat_once(self, provider, prompt: str, system_prompt: str,
                          timeout: float | None = None) -> str | None | _QueueTimeout:
@@ -470,11 +462,7 @@ class AiInterpreter:
         if not self.enable_ai:
             return None
         bd = budget if budget is not None else self.new_budget()
-        # 清洗链路顺序（技能规范）：归一化（先行）→ 截断 → 句式剥除
-        user_input = normalize_injection_input(user_input)  # 归一化先行：全角/零宽/bidi 绕行先失效
-        if self.max_question_len > 0:
-            user_input = clip_question(user_input, self.max_question_len)  # 超长压缩（0=不压缩）
-        user_input = strip_injection_fragments(user_input)  # 剥除夹带的越狱句式
+        user_input = self._sanitize_input(user_input)
         if memory_context:
             # 记忆也是用户来源的数据：走同一套归一化与剥除，且限长后再进提示词。
             memory_context = normalize_injection_input(memory_context)
@@ -535,4 +523,48 @@ class AiInterpreter:
                 logger.warning("所有可用提供商均未产出 AI 解读（已按 provider 记录失败冷却）")
         else:
             logger.warning("所有候选均产出但结构失格，回退本地牌义（不进入失败冷却）")
+        return None
+
+    async def followup(self, *, umo: str | None, formation: str,
+                       cards_text: str, original_question: str,
+                       summary: str, history_text: str,
+                       followup_question: str,
+                       clarifier: dict | None = None,
+                       persona_eff: str | None = None,
+                       budget: AiBudget | None = None) -> str | None:
+        """对已完成的占卜进行追问解读（自然短段，不走【第N张】结构校验）。"""
+        if not self.enable_ai:
+            return None
+        bd = budget if budget is not None else self.new_budget()
+        clean_q = self._sanitize_input(followup_question)
+        if not clean_q:
+            return None
+        prompt = build_followup_prompt(
+            formation=formation,
+            cards_text=cards_text,
+            original_question=self._sanitize_input(original_question),
+            summary=self._sanitize_input(summary),
+            history_text=self._sanitize_input(history_text),
+            followup_question=clean_q,
+            clarifier=clarifier,
+        )
+        eff = persona_eff if persona_eff is not None else resolve_persona(self.persona)
+        system_prompt = build_followup_system_prompt(eff)
+        for provider in await self._gather_candidates(umo, bd, _STAGE_FOLLOWUP):
+            pid = self._provider_id(provider)
+            if self._in_cooldown(pid):
+                continue
+            timeout = bd.step_timeout(self.ai_timeout, _STAGE_FOLLOWUP)
+            if timeout is None:
+                self._stage_stop(bd, _STAGE_FOLLOWUP)
+                break
+            text = await self._chat_once(provider, prompt, system_prompt, timeout)
+            if text is QUEUE_TIMEOUT:
+                continue
+            if not isinstance(text, str) or not text.strip():
+                self._mark_fail(pid)
+                continue
+            cleaned = text.strip().strip(_QUOTE_CHARS).strip()
+            if cleaned:
+                return cleaned
         return None

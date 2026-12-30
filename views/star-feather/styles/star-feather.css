@@ -1,0 +1,381 @@
+/* ==========================================================================
+   星羽塔罗 · 「星 × 羽」重构主题与组件层
+   保留星空、流星、水面倒影、真实月相与精装书序幕，
+   收束全色谱色相循环，统一到牌灵（本羽）的「雾感藏青 + 银白 + 香槟金羽」语言。
+   ========================================================================== */
+
+/* 1. 星空层色相收敛：告别 360° 彩虹乱闪，保持星羽标志性的藏青月夜 */
+@keyframes nebula-cycle {
+  0%, 100% { filter: hue-rotate(-8deg) saturate(0.92) brightness(0.94); }
+  50% { filter: hue-rotate(12deg) saturate(1.02) brightness(1.02); }
+}
+
+.sky-hue,
+.water-hue {
+  animation: nebula-cycle 24s ease-in-out infinite;
+}
+
+.sky::before {
+  background:
+    radial-gradient(ellipse 64% 48% at 78% 18%, rgba(230, 210, 156, 0.08), transparent 68%),
+    linear-gradient(180deg, rgba(10, 16, 34, 0.36) 0%, rgba(14, 20, 38, 0.24) 45%, rgba(10, 16, 30, 0.72) 100%);
+}
+
+/* 星座细连线氛围叠层（呼应牌灵羽织袖口纹样） */
+.sky-constellation {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.42;
+}
+
+/* 2. 全新 Canvas 星羽涟漪层 */
+.ripple-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 彻底停用旧版机械圆环 DOM 节点样式（保留注释以说明已迁移至 Canvas） */
+.stardust-burst,
+.stardust-mote {
+  display: none !important;
+}
+
+/* 3. 全局文字与背景底色统一至 tokens.css */
+html {
+  background: var(--bg-deep);
+}
+
+body {
+  color: var(--ink);
+}
+
+body::after {
+  background:
+    radial-gradient(ellipse at 82% 10%, rgba(154, 168, 214, 0.14), transparent 40%),
+    radial-gradient(ellipse at 12% 46%, rgba(72, 92, 146, 0.14), transparent 44%),
+    linear-gradient(180deg, rgba(12, 18, 34, 0.24), rgba(12, 18, 34, 0.78) 68%, var(--bg-deep) 100%);
+}
+
+/* 4. 顶栏牌灵徽章 + 观测状态折叠入口 */
+.top {
+  border-bottom-color: var(--line);
+}
+
+.mark.mark--spirit {
+  padding: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(230, 210, 156, 0.56);
+  background: radial-gradient(circle, rgba(230, 210, 156, 0.22), rgba(24, 32, 56, 0.9) 70%);
+  box-shadow:
+    0 0 0 4px rgba(230, 210, 156, 0.06),
+    0 0 24px rgba(230, 210, 156, 0.18),
+    var(--inset-highlight);
+  transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+}
+
+.mark.mark--spirit:hover {
+  transform: scale(1.04) rotate(-2deg);
+  box-shadow:
+    0 0 0 5px rgba(230, 210, 156, 0.12),
+    0 0 30px rgba(230, 210, 156, 0.28);
+}
+
+.mark-spirit-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+/* 观测状态折叠按钮与浮层（把运维信息收进浮层，前台保持纯粹的星羽氛围） */
+.observatory-status-wrap {
+  position: relative;
+}
+
+.status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(20, 28, 48, 0.62);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color var(--motion-fast), border-color var(--motion-fast), background var(--motion-fast);
+}
+
+.status-toggle:hover,
+.status-toggle[aria-expanded="true"] {
+  color: var(--gold-bright);
+  border-color: var(--line-gold);
+  background: rgba(34, 44, 74, 0.78);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(230, 210, 156, 0.7);
+}
+
+.status-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--line-gold);
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, rgba(24, 32, 56, 0.96), rgba(14, 20, 36, 0.97));
+  box-shadow: 0 18px 46px rgba(2, 6, 18, 0.56), var(--inset-highlight);
+  backdrop-filter: blur(12px);
+}
+
+.status-popover.hidden {
+  display: none;
+}
+
+.status-popover-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+.status-popover-meta {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.status-popover .stat-strip {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status-popover .stat-item {
+  border-color: var(--line);
+  background: rgba(12, 18, 34, 0.54);
+  font-size: 11px;
+}
+
+/* 5. 牌灵低语卡片（头像 + 本羽标签 + 柔和气泡） */
+.spirit-whisper {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--line-gold);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(230, 210, 156, 0.10), transparent 62%),
+    linear-gradient(135deg, rgba(32, 42, 70, 0.78), rgba(18, 25, 44, 0.82));
+  box-shadow: 0 10px 26px rgba(4, 8, 20, 0.24), var(--inset-highlight);
+}
+
+.spirit-whisper--compact {
+  margin-top: 0;
+  padding: 10px 13px;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(230, 210, 156, 0.08), transparent 64%),
+    rgba(20, 28, 50, 0.66);
+}
+
+.spirit-avatar-wrap {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1px solid rgba(230, 210, 156, 0.48);
+  background: rgba(16, 22, 40, 0.9);
+  box-shadow: 0 0 16px rgba(230, 210, 156, 0.16);
+  overflow: hidden;
+}
+
+.spirit-whisper--compact .spirit-avatar-wrap {
+  width: 38px;
+  height: 38px;
+}
+
+.spirit-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.spirit-whisper-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.spirit-whisper-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.spirit-whisper-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+
+.spirit-persona-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(218, 228, 248, 0.24);
+  background: rgba(218, 228, 248, 0.08);
+  color: var(--starlight);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.spirit-whisper-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-warm);
+}
+
+.spirit-whisper--compact .spirit-whisper-text {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* 6. Hero 区牌灵陪伴条 */
+.hero-spirit-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 6px 13px 6px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-gold);
+  background: rgba(18, 26, 48, 0.62);
+  color: var(--starlight);
+  font-size: 12.5px;
+  line-height: 1.4;
+  max-width: 100%;
+}
+
+.hero-spirit-line img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  border: 1px solid rgba(230, 210, 156, 0.5);
+  flex: 0 0 28px;
+}
+
+.hero-spirit-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 7. 观星大厅与卡片细节：轻盈雾蓝藏青 + 淡金发丝线 */
+.daily-hero {
+  border-color: rgba(230, 210, 156, 0.26);
+  background:
+    radial-gradient(ellipse 68% 92% at 86% 48%, rgba(230, 210, 156, 0.12), rgba(132, 152, 212, 0.10) 44%, transparent 72%),
+    radial-gradient(ellipse 52% 80% at 14% 100%, rgba(112, 128, 192, 0.14), transparent 65%),
+    linear-gradient(135deg, rgba(24, 34, 62, 0.90) 0%, rgba(15, 22, 42, 0.92) 58%, rgba(22, 26, 52, 0.90) 100%);
+}
+
+.stat-card {
+  border-color: var(--line);
+  background: linear-gradient(160deg, rgba(28, 38, 66, 0.84) 0%, rgba(16, 22, 42, 0.86) 100%);
+}
+
+.stat-card:hover {
+  border-color: rgba(230, 210, 156, 0.42);
+}
+
+.detail {
+  border-color: var(--line);
+  background: linear-gradient(155deg, rgba(26, 35, 62, 0.88) 0%, rgba(15, 22, 40, 0.92) 100%);
+}
+
+.tag.rev {
+  color: var(--rev);
+  background: var(--rev-soft);
+  border-color: rgba(216, 154, 176, 0.34);
+}
+
+/* 8. 抽牌仪式区：融入牌灵本羽头像徽章 */
+.ritual-spirit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 4px 11px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line-gold);
+  background: rgba(16, 24, 46, 0.68);
+  color: var(--gold-bright);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.ritual-spirit-badge img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  border: 1px solid rgba(230, 210, 156, 0.45);
+}
+
+/* 9. 减动效无障碍适配 */
+@media (prefers-reduced-motion: reduce) {
+  .sky-hue,
+  .water-hue {
+    animation: none !important;
+  }
+  .ripple-canvas {
+    display: none !important;
+  }
+  .mark.mark--spirit:hover {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 680px) {
+  .status-toggle span:not(.status-dot) {
+    display: none;
+  }
+  .hero-spirit-line {
+    font-size: 11.5px;
+    padding: 5px 11px 5px 5px;
+  }
+}

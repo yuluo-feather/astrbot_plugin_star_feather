@@ -1,0 +1,20 @@
+/* ==========================================================================
+   星羽塔罗 · 品牌字体（由项目根目录 fonts/StarFeather-*.otf 转制 woff2）
+   仅用于标题、牌名、牌阵名与仪式标题，正文保持高可读性系统无衬线。
+   ========================================================================== */
+
+@font-face {
+  font-family: "StarFeather";
+  src: url("../assets/fonts/StarFeather-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "StarFeather";
+  src: url("../assets/fonts/StarFeather-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

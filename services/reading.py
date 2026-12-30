@@ -139,22 +139,36 @@ class ReadingService:
                                                 today=prepared.today)
                        if picks and self.settings.ai.spirit_line else None)
 
-        if spirit_call is None:
-            spirit, interpretation = "", await interp_call
-        elif self.settings.ai.parallel_stages:
-            # TaskGroup：任一段抛异常时兄弟任务会被取消，不会在后台继续烧 AI 预算
-            async with asyncio.TaskGroup() as tg:
-                spirit_task = tg.create_task(spirit_call)
-                interp_task = tg.create_task(interp_call)
-            spirit, interpretation = spirit_task.result(), interp_task.result()
-        else:
-            # 顺序执行：同一 Provider 上不会同时压两个请求（单槽本地模型/限流严格）
-            try:
-                spirit = await spirit_call
-            except BaseException:
-                interp_call.close()  # 未 await 的协程要关掉，别在日志里留 never awaited
-                raise
-            interpretation = await interp_call
+        # 单张抽牌没有前置洗牌提示，仅在 AI 耗时超过 4 秒时补一条轻提示；快速返回则自动取消。
+        slow_hint_task: asyncio.Task | None = None
+        if (len(positions) == 1 and self.settings.ai.enable_ai
+                and self.settings.output.shuffle_lines):
+            slow_hint_task = asyncio.create_task(self._send_slow_hint(ctx))
+
+        try:
+            if spirit_call is None:
+                spirit, interpretation = "", await interp_call
+            elif self.settings.ai.parallel_stages:
+                # TaskGroup：任一段抛异常时兄弟任务会被取消，不会在后台继续烧 AI 预算
+                async with asyncio.TaskGroup() as tg:
+                    spirit_task = tg.create_task(spirit_call)
+                    interp_task = tg.create_task(interp_call)
+                spirit, interpretation = spirit_task.result(), interp_task.result()
+            else:
+                # 顺序执行：同一 Provider 上不会同时压两个请求（单槽本地模型/限流严格）
+                try:
+                    spirit = await spirit_call
+                except BaseException:
+                    interp_call.close()  # 未 await 的协程要关掉，别在日志里留 never awaited
+                    raise
+                interpretation = await interp_call
+        finally:
+            if slow_hint_task is not None and not slow_hint_task.done():
+                slow_hint_task.cancel()
+                try:
+                    await slow_hint_task
+                except asyncio.CancelledError:
+                    pass
 
         if spirit:
             preface = f"{preface}\n{spirit}" if preface else spirit
@@ -192,16 +206,19 @@ class ReadingService:
                         memory_context: str | None = None) -> Interpretation | None:
         """AI 结构化解读：牌面详情在这里格式化，解释器保持对塔罗结构零依赖。"""
         detail = render_detail(formation, positions, picks)
-        if memory_context is None:
-            result = await self.interpreter.interpret(
-                umo, formation, positions, picks, user_input, detail,
-                persona_eff=persona_eff, budget=budget)
-        else:
-            result = await self.interpreter.interpret(
-                umo, formation, positions, picks, user_input, detail,
-                persona_eff=persona_eff, budget=budget,
-                memory_context=memory_context)
+        result = await self.interpreter.interpret(
+            umo, formation, positions, picks, user_input, detail,
+            persona_eff=persona_eff, budget=budget,
+            memory_context=memory_context)
         return result if result is None or result.is_usable() else None
+
+    async def _send_slow_hint(self, ctx: ReadingContext, delay: float = 4.0) -> None:
+        """单抽 AI 解读超过 delay 秒仍未返回时，发一条轻量等待提示。"""
+        await asyncio.sleep(delay)
+        try:
+            await ctx.messenger.send_text("本羽正在细看这张牌的纹路，稍等片刻……")
+        except Exception:
+            pass
 
     def _shuffle_hint(self) -> str | None:
         if not self.settings.output.shuffle_lines:

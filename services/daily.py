@@ -13,9 +13,6 @@
 import asyncio
 import hashlib
 import random
-import threading
-import weakref
-from collections import OrderedDict
 
 from ..adapters.clock import Clock
 from ..adapters.kv_utils import kv_delete, kv_get, kv_put
@@ -30,6 +27,7 @@ from ..core.draw import render_detail
 from ..core.intent import norm_topic, topic_for_prompt
 from ..core.log import log
 from ..core.models import Interpretation
+from ..core.runtime import BoundedSet, PerLoopRegistry
 from ..core.settings import (
     DEFAULT_AI_PERSONA,
     DEFAULT_STRUCTURE_CHECK,
@@ -47,21 +45,11 @@ _INTERP_FLIGHT = SingleFlight()
 # 进程级写锁：同一代模块内所有 DailyFortune 共用，保护单键记录的「读—合并—写」；
 # 热重载会重建模块，新旧两代互不共享。锁按事件循环隔离、键用弱引用，
 # 取锁时清理已关闭循环的条目。边界与来历见 docs/design-notes/concurrency-and-locks.md。
-_KV_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
-    weakref.WeakKeyDictionary())
-_KV_LOCKS_GUARD = threading.Lock()
+_KV_LOCKS: PerLoopRegistry[asyncio.Lock] = PerLoopRegistry(asyncio.Lock)
 
 
 def _shared_kv_lock() -> asyncio.Lock:
-    loop = asyncio.get_running_loop()
-    with _KV_LOCKS_GUARD:
-        for known in [lp for lp in _KV_LOCKS if lp.is_closed()]:
-            _KV_LOCKS.pop(known, None)
-        lock = _KV_LOCKS.get(loop)
-        if lock is None:
-            lock = asyncio.Lock()
-            _KV_LOCKS[loop] = lock
-        return lock
+    return _KV_LOCKS.current()
 
 # 存储版本 = 解读版本（规则+知识+牌位） / 牌灵版本；两类缓存分别比较自己的部分。
 _PROMPT_V = f"{READING_PROMPT_V}/{SPIRIT_PROMPT_V}"
@@ -173,7 +161,7 @@ class DailyFortune:
         self.structure_check = structure_check
         # 旧版 sf_spirit_* 键只删一次：合并成单键后它们不会再被读，但会永久占着。
         # 有界 LRU：活跃用户保留，淘汰后重删幂等，不随用户数无限增长。
-        self._legacy_cleaned: OrderedDict[str, None] = OrderedDict()
+        self._legacy_cleaned: BoundedSet[str] = BoundedSet(_LEGACY_CLEANED_MAX)
         # 本进程今天已登记进日索引的用户：跨天清空，避免 (日期, 用户) 永久累积
         self._indexed: set[str] = set()
         self._indexed_day: str = ""
@@ -183,6 +171,19 @@ class DailyFortune:
     def prompt_version(self) -> str:
         """当前解读/牌灵合成指纹（可视化视图拿它判断缓存是否过期）。"""
         return _PROMPT_V
+
+    def is_record_stale(self, record) -> bool:
+        """判断缓存记录是否过期（供 WebUI 等只读视图复用，避免口径分叉）。"""
+        if (record.prompt_v != self.prompt_version
+                or record.persona != self.persona):
+            return True
+        if self.structure_check != STRUCTURE_CHECK_STRICT:
+            return False
+        for value in record.interps.values():
+            interp = interpretation_from_record(value)
+            if not validate_interpret_structure_strict(interp.text, 1)[0]:
+                return True
+        return False
 
     def _structure_ok(self, text: str, n_positions: int) -> bool:
         """缓存命中也复检结构：strict 下旧缓存不能绕过结构闸。
@@ -275,14 +276,10 @@ class DailyFortune:
         """
         if not uid:
             return
-        if uid in self._legacy_cleaned:
-            self._legacy_cleaned.move_to_end(uid)
+        if self._legacy_cleaned.touch(uid):
             return
         if await kv_delete(self.kv_store, f"sf_spirit_{uid}", "旧牌灵缓存"):
-            self._legacy_cleaned[uid] = None
-            self._legacy_cleaned.move_to_end(uid)
-            while len(self._legacy_cleaned) > _LEGACY_CLEANED_MAX:
-                self._legacy_cleaned.popitem(last=False)
+            self._legacy_cleaned.add(uid)
 
     async def pick_cached(self, uid: str, today: str | None = None) -> tuple | None:
         """今日固定抽牌：一个用户一条记录，按日期判失效。

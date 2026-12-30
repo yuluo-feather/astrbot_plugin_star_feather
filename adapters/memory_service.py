@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -17,6 +16,7 @@ from ..core.memory_contracts import (
     parse_service_context,
     parse_ts,
 )
+from ..core.runtime import BoundedSet
 
 FEATHER_PLUGIN_ID = "羽落/feather_memory"
 FEATHER_SERVICE_ID = "feather-memory"
@@ -49,7 +49,7 @@ class MemoryServiceClient:
         self.version = str(version)
         self.acquire_timeout = float(acquire_timeout)
         self.call_timeout = float(call_timeout)
-        self._warned: OrderedDict[str, None] = OrderedDict()
+        self._warned: BoundedSet[str] = BoundedSet(_WARNED_MAX)
 
     # ---- 服务发现 -----------------------------------------------------
 
@@ -241,12 +241,9 @@ class MemoryServiceClient:
             f"{type(payload).__name__}")
 
     def _warn_once(self, key: str, message: str) -> None:
-        if key in self._warned:
-            self._warned.move_to_end(key)
+        if self._warned.touch(key):
             return
-        self._warned[key] = None
-        while len(self._warned) > _WARNED_MAX:
-            self._warned.popitem(last=False)
+        self._warned.add(key)
         log.warning(message)
 
 
