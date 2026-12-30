@@ -503,9 +503,10 @@ class TestRunReading:
                 seen["interpret"] = persona_eff
                 return Interpretation(text="AI")
 
-        self._run(_service(daily=Daily(), interpreter=Interp()))
+        reading, _ = self._run(_service(daily=Daily(), interpreter=Interp()))
         assert seen["calls"] == 1
         assert seen["spirit"] == seen["interpret"] == "persona#1"
+        assert reading.persona_eff == "persona#1"
 
     def test_random_branch_ai(self):
         reading, messenger = self._run(
@@ -956,3 +957,28 @@ class TestPersonaErrorTexts:
         assert fail_note_for("off") == fail_note_for("neutral")
         assert fail_note_for(None) == fail_note_for("off")
         assert "哼" in error_text_for("tsundere", "divine")
+
+
+class TestRememberFollowupPersona:
+    def test_remember_followup_keeps_resolved_persona(self):
+        from data.plugins.astrbot_plugin_star_feather.core.settings import (
+            parse as parse_settings,
+        )
+        from data.plugins.astrbot_plugin_star_feather.services.followup import (
+            FollowupService,
+            FollowupStore,
+        )
+        store = FollowupStore(ttl=1800, max_turns=3, cooldown=0.0)
+        service = FollowupService(store=store, interpreter=None, settings=parse_settings(None))
+        container = types.SimpleNamespace(
+            settings=parse_settings({"ai": {"persona": "random"}}), followup=service)
+        reading = types.SimpleNamespace(
+            uid="u1", formation="羽签", positions=["你的当下"],
+            picks=({"card": {"id": "major_00", "cn": "愚者"}, "upright": True},),
+            interpretation=None, day_key="20261230", persona_eff="gentle")
+        incoming = types.SimpleNamespace(
+            user_id="u1", conversation_scope="private", group_id="")
+        handlers._remember_followup(container, reading, incoming,
+                                    question="q", source="spread")
+        snap = store.get_active("p:u1")
+        assert snap is not None and snap.persona_eff == "gentle"

@@ -74,3 +74,4 @@ class Reading:
     epilogue: str = ""
     spirit_line_present: bool = False
     day_key: str = ""
+    persona_eff: str | None = None

@@ -198,6 +198,7 @@ class ReadingService:
             epilogue=random.choice(RESULT_EPILOGUE) if epilogue else "",
             spirit_line_present=bool(spirit),
             day_key=prepared.today,
+            persona_eff=persona_eff,
         )
 
     async def interpret(self, umo: str | None, formation: str, positions: list[str],

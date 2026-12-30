@@ -44,9 +44,11 @@ def _remember_followup(container, reading, incoming, *, question: str,
     svc = getattr(container, "followup", None)
     if svc is None:
         return
-    persona_cfg = getattr(getattr(container, "settings", None), "ai", None)
-    persona_val = getattr(persona_cfg, "persona", None) if persona_cfg else None
-    persona_eff = persona_val if persona_val and persona_val not in ("random", "off") else None
+    persona_eff = getattr(reading, "persona_eff", None)
+    if persona_eff is None:
+        persona_cfg = getattr(getattr(container, "settings", None), "ai", None)
+        persona_val = getattr(persona_cfg, "persona", None) if persona_cfg else None
+        persona_eff = persona_val if persona_val and persona_val not in ("random", "off") else None
     svc.remember_reading(reading, incoming, question=question,
                          persona_eff=persona_eff, source=source)
 
