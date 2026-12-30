@@ -12,6 +12,10 @@ from .ports import Rng
 from .spreads import FORMATIONS, POSITION_BASE, SPREAD_CONTEXT
 from .tarot_data import SUIT_CN, TAROT_CARDS, meaning_text
 
+# 牌面素材（render_detail 输出）的格式/算法版本：改动了提示词素材的拼装规则、
+# dynamics 输出或问题域前置等行为时递增，READING_PROMPT_V 随之变化使旧缓存失效。
+RENDER_DETAIL_VERSION = "2"
+
 _knowledge: Any = None
 _knowledge_import_error: Exception | None = None
 _KNOWLEDGE_WARNED: set[str] = set()

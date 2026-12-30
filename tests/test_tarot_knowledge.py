@@ -26,6 +26,7 @@ from data.plugins.astrbot_plugin_star_feather.core.tarot_knowledge import (
     CARD_KNOWLEDGE,
     CORE_MAX_LEN,
     COURT_INFO,
+    DOMAIN_ALIASES,
     FACET_DOMAINS,
     FACET_MAX_LEN,
     IMAGERY_ITEM_MAX_LEN,
@@ -151,6 +152,9 @@ def test_knowledge_fingerprint_is_deterministic_and_content_sensitive():
     suit_names = copy.deepcopy(SUIT_CN)
     suit_names["wands"] = "改花色名"
     assert knowledge_fingerprint(suit_names=suit_names) != base
+    aliases = copy.deepcopy(DOMAIN_ALIASES)
+    aliases["测试别名"] = "成长"
+    assert knowledge_fingerprint(aliases=aliases) != base
     legacy = copy.deepcopy(TAROT_CARDS)
     legacy_card = next(card for card in legacy if card["id"] == "wands_01")
     legacy_card["up"]["what"] = "改一笔"
@@ -328,6 +332,7 @@ def test_reading_version_composes_all_three_versions():
     # 三部分任一改动都应传递到最终版本；纯组合函数不依赖全局可变状态
     assert compose_reading_prompt_version("a", "b", "c") == compose_reading_prompt_version("a", "b", "c")
     assert compose_reading_prompt_version("a", "b", "c") != compose_reading_prompt_version("a", "b", "d")
+    assert compose_reading_prompt_version("a", "b", "c", "r1") != compose_reading_prompt_version("a", "b", "c", "r2")
 
 
 def test_prompts_survive_missing_knowledge_module(monkeypatch):

@@ -1066,7 +1066,7 @@ def _canonical_json(data) -> str:
 
 
 def knowledge_fingerprint(*, cards=None, suits=None, numbers=None, courts=None,
-                          suit_names=None, legacy=None) -> str:
+                          suit_names=None, legacy=None, aliases=None) -> str:
     """对实际参与 AI 解读的素材计算内容指纹（不含本版本号与审查记录）。
 
     render_detail 对已收录牌仍从 TAROT_CARDS/SUIT_CN 读取牌名与花色展示名，这些
@@ -1091,6 +1091,7 @@ def knowledge_fingerprint(*, cards=None, suits=None, numbers=None, courts=None,
         "cards": effective_cards,
         "card_labels": covered_labels,
         "legacy": fallback_legacy,
+        "aliases": DOMAIN_ALIASES if aliases is None else aliases,
     }
     return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
 

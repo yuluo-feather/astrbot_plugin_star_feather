@@ -16,6 +16,7 @@
 import hashlib
 import re
 
+from ..core.draw import RENDER_DETAIL_VERSION
 from ..core.log import defer_warning
 from ..core.spreads import CLARIFIER_CONTEXT, SPREAD_VERSION
 from .persona import (  # noqa: F401  （persona 名字从这里可继续导入，保持单一入口）
@@ -190,9 +191,10 @@ PROMPT_RULE_VERSION = prompt_rule_fingerprint()
 
 def compose_reading_prompt_version(prompt_rule: str = PROMPT_RULE_VERSION,
                                    knowledge: str = KNOWLEDGE_VERSION,
-                                   spread: str = SPREAD_VERSION) -> str:
-    """合并提示词规则、知识层与牌位定义三项版本；任一变化都改变解读缓存版本。"""
-    raw = f"{prompt_rule}|{knowledge}|{spread}".encode("utf-8")
+                                   spread: str = SPREAD_VERSION,
+                                   renderer: str = RENDER_DETAIL_VERSION) -> str:
+    """合并提示词规则、知识层、牌位定义与牌面素材渲染版本；任一变化都改变解读缓存版本。"""
+    raw = f"{prompt_rule}|{knowledge}|{spread}|{renderer}".encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:16]
 
 
