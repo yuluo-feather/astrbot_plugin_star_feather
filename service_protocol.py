@@ -21,9 +21,9 @@ def _fallback_service_contract(_service_id: str) -> Callable[[_T], _T]:
 try:
     from astrbot.api.star import service_contract as _host_service_contract
 except Exception:  # noqa: BLE001 - 旧宿主没有插件服务契约装饰器
-    _host_service_contract = _fallback_service_contract
+    _host_service_contract = None
 
-service_contract: Any = _host_service_contract
+service_contract: Any = _host_service_contract or _fallback_service_contract
 
 
 @service_contract("star-feather")

@@ -104,7 +104,10 @@ def _adapter(settings=None, reading=None, renderer=None, gate=None):
     return StarFeatherServiceAdapter(container, "0.14.0"), container
 
 
-def test_star_feather_service_protocol_fallback_decorator_keeps_class():
+def test_star_feather_service_protocol_falls_back_on_legacy_hosts():
+    import importlib
+    import sys
+
     from data.plugins.astrbot_plugin_star_feather import (
         service_protocol as protocol_mod,
     )
@@ -112,7 +115,19 @@ def test_star_feather_service_protocol_fallback_decorator_keeps_class():
     class Sample:
         pass
 
-    assert protocol_mod._fallback_service_contract("star-feather")(Sample) is Sample
+    original = sys.modules["astrbot.api.star"]
+    missing = types.ModuleType("astrbot.api.star")
+    falsy = types.ModuleType("astrbot.api.star")
+    falsy.service_contract = None
+    try:
+        for fake in (missing, falsy):
+            sys.modules["astrbot.api.star"] = fake
+            reloaded = importlib.reload(protocol_mod)
+            assert reloaded.service_contract is reloaded._fallback_service_contract
+            assert reloaded.service_contract("star-feather")(Sample) is Sample
+    finally:
+        sys.modules["astrbot.api.star"] = original
+        importlib.reload(protocol_mod)
 
 
 def test_star_feather_service_state():
