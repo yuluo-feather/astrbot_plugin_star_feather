@@ -65,7 +65,8 @@ class StarFeatherPlugin(Star):
                 logger.warning(f"启动回收过期图片失败（不影响加载）: {e}")
         # 登记当前代并打一行 [cfg] LOAD：诊断可以失效，插件加载不能失败。
         register_instance(self)
-        # 对外插件服务：只返回结构化牌面，不调用 AI、不发送消息；旧宿主或残缺实例静默跳过。
+        # 对外插件服务：只返回结构化牌面，不调用 AI、不发送消息；
+        # 旧宿主或残缺实例静默跳过，注册表故障由 provide_service 记 warning。
         context = getattr(self, "context", None)
         container = getattr(self, "container", None)
         if context is not None and container is not None:

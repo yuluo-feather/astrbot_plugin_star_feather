@@ -2,7 +2,7 @@
 
 > 返回 [README.md](../README.md)
 
-- **对外插件服务 `star-feather`**（2027-01-01）：`service_protocol.py` 声明 `@service_contract("star-feather")`（provider ID `羽落/astrbot_plugin_star_feather`），`initialize()` 通过 `ctx.service.provide` 注册，`contract/star-feather/__init__.pyi` 供宿主发现。`prepare_reading`/`get_daily_fortune` 只返回结构化牌面（牌名、正逆位、牌位与提示、关键词、牌义参考、日期、可选牌面图本地路径），不调用 AI、不发送消息、不代写牌灵口吻；`get_latest_reading` 返回追问快照摘要，`get_service_state` 返回版本与开关；每日牌运复用 `ReadingService.prepare` 的每日固定牌缓存，`text_only` 不渲染图；任何异常折叠为 `ok=False` 或 `None`，不影响占卜主流程；调用方（如羽之心）可自行用主模型口吻解读。
+- **对外插件服务 `star-feather`**（2027-01-01）：`service_protocol.py` 声明 `@service_contract("star-feather")`（provider ID `羽落/astrbot_plugin_star_feather`），`initialize()` 通过 `ctx.service.provide` 注册，`contract/star-feather/__init__.pyi` 供宿主发现；AstrBot < 4.30.4 没有 `service_contract` 时退化为无操作装饰器并静默跳过注册，插件照常加载。`prepare_reading`/`get_daily_fortune` 只返回结构化牌面（牌名、正逆位、牌位与提示、关键词、牌义参考、日期、`fixed_for_day`、可选牌面图本地路径），不调用 AI、不发送消息、不代写牌灵口吻；`get_service_state` 返回版本与开关。`kind` 仅接受 `auto`/`single`/`daily`（非法返回 `invalid_kind`），与命令/工具入口共用每日配额（超限返回 `daily_limit_reached`），准备阶段限时 10 秒（超时返回 `timeout`），注册表故障记 warning；服务不暴露他人占卜快照查询，每日牌运是否按日固定遵循 `output.daily_fixed`，`text_only` 不渲染图；其他异常折叠为 `ok=False`，不影响占卜主流程；调用方（如羽之心）可自行用主模型口吻解读。
 
 - **代码结构（分层，依赖单向，无回边；每个模块一句话说清职责，纯逻辑均可独立单测）**：
   - 入口层：`main.py`（≤150 行，只注册命令/工具）→ `app/`（`container.py` 唯一装配、`handlers.py` 三入口、`diagnostics.py` 配置新鲜度、`webui.py` WebUI 后端）

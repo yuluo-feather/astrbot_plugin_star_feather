@@ -16,18 +16,9 @@ class StarFeatherService(Protocol):
         formation_hint: str = "",
         with_image: bool = True,
     ) -> dict[str, Any]:
-        """按意图抽牌并返回结构化牌面与可选牌面图路径。"""
+        """按意图抽牌并返回结构化牌面与可选牌面图路径；kind 非法时返回 ok=False。"""
         ...
 
     async def get_daily_fortune(self, user_key: str, with_image: bool = True) -> dict[str, Any]:
-        """返回今日固定牌运的结构化牌面。"""
-        ...
-
-    async def get_latest_reading(
-        self,
-        user_key: str,
-        conversation_scope: str = "private",
-        group_id: str = "",
-    ) -> dict[str, Any] | None:
-        """返回最近一次仍有效的占卜快照摘要。"""
+        """返回今日牌运的结构化牌面（是否按日固定遵循 output.daily_fixed）。"""
         ...

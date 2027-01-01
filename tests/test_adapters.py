@@ -2,7 +2,16 @@
 import asyncio
 import types
 
+from data.plugins.astrbot_plugin_star_feather.adapters import (
+    star_feather_service as service_mod,
+)
 from data.plugins.astrbot_plugin_star_feather.adapters.llm import AstrBotProviderGateway
+from data.plugins.astrbot_plugin_star_feather.adapters.star_feather_service import (
+    StarFeatherServiceAdapter,
+    provide_service,
+)
+from data.plugins.astrbot_plugin_star_feather.core.settings import parse
+from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS
 
 
 class _Handle:
@@ -27,13 +36,6 @@ def test_chat_treats_non_string_completion_as_empty_text():
 
 
 # ---------- star-feather 插件服务（只读结构化抽牌） ----------
-from data.plugins.astrbot_plugin_star_feather.adapters.star_feather_service import (  # noqa: E402
-    StarFeatherServiceAdapter,
-    provide_service,
-)
-from data.plugins.astrbot_plugin_star_feather.core.settings import parse  # noqa: E402
-from data.plugins.astrbot_plugin_star_feather.core.tarot_data import TAROT_CARDS  # noqa: E402
-
 
 class _FakeReading:
     def __init__(self, formed=None, error=None):
@@ -55,9 +57,24 @@ class _FakeReading:
         ]
         return types.SimpleNamespace(
             request=request, uid=uid, formation=request.spread, positions=positions,
-            picks=picks, is_daily=request.kind == "daily",
+            picks=picks, is_daily=request.kind == "daily" and request.fixed_for_day,
             today="20261217", date_text="12月17日",
         )
+
+
+class _HangingReading:
+    async def prepare(self, request, uid):
+        await asyncio.Event().wait()
+
+
+class _FakeGate:
+    def __init__(self, block=""):
+        self.block = block
+        self.checked = []
+
+    async def check_daily(self, uid):
+        self.checked.append(uid)
+        return self.block or None
 
 
 class _FakeRenderer:
@@ -76,25 +93,30 @@ class _FakeRenderer:
         return self.daily_img
 
 
-class _FakeStore:
-    max_turns = 3
-
-    def __init__(self, snap=None):
-        self.snap = snap
-
-    def get_active(self, key):
-        return self.snap if key == "p:aiocqhttp:1" else None
-
-
-def _adapter(settings=None, reading=None, renderer=None, store=None):
+def _adapter(settings=None, reading=None, renderer=None, gate=None):
     container = types.SimpleNamespace(
         settings=settings or parse({"output": {"send_mode": "plain", "daily_fixed": True,
                                                "daily_card": True}}),
         reading=reading or _FakeReading(),
         renderer=renderer or _FakeRenderer(),
-        followup_store=store or _FakeStore(),
+        gate=gate or _FakeGate(),
     )
     return StarFeatherServiceAdapter(container, "0.14.0"), container
+
+
+def test_star_feather_service_protocol_falls_back_without_host_decorator(monkeypatch):
+    from data.plugins.astrbot_plugin_star_feather import (
+        service_protocol as protocol_mod,
+    )
+    monkeypatch.setattr(
+        protocol_mod.importlib, "import_module", lambda name, package=None: types.SimpleNamespace(),
+    )
+    fallback = protocol_mod._resolve_service_contract()
+
+    class Sample:
+        pass
+
+    assert fallback("star-feather")(Sample) is Sample
 
 
 def test_star_feather_service_state():
@@ -124,13 +146,20 @@ def test_star_feather_service_prepare_reading_returns_structured_cards():
     assert no_img["image_path"] == "" and not renderer2.cards and not renderer2.daily_cards
 
 
-def test_star_feather_service_daily_and_latest_and_errors():
+def test_star_feather_service_daily_and_errors():
     daily_img = "C:/tmp/daily.png"
     renderer = _FakeRenderer(daily_img=daily_img)
     adapter, _container = _adapter(renderer=renderer)
     daily = asyncio.run(adapter.get_daily_fortune("aiocqhttp:1"))
-    assert daily["ok"] is True and daily["is_daily"] is True and daily["image_path"] == daily_img
+    assert daily["ok"] is True and daily["is_daily"] is True and daily["fixed_for_day"] is True
+    assert daily["image_path"] == daily_img
     assert renderer.with_spirit is False and len(renderer.daily_cards) == 1
+    # daily_fixed 关闭：显式 daily 仍按 daily 意图出牌，但不再按日固定
+    off_cfg = parse({"output": {"send_mode": "plain", "daily_fixed": False, "daily_card": True}})
+    off_adapter, _ = _adapter(settings=off_cfg)
+    daily_off = asyncio.run(off_adapter.get_daily_fortune("aiocqhttp:1"))
+    assert daily_off["kind"] == "daily" and daily_off["fixed_for_day"] is False
+    assert daily_off["is_daily"] is False
     # 每日卡渲染失败时回退普通牌面图
     renderer2 = _FakeRenderer(daily_img=None, card_img="C:/tmp/fallback.png")
     adapter2, _ = _adapter(renderer=renderer2)
@@ -140,21 +169,28 @@ def test_star_feather_service_daily_and_latest_and_errors():
     text_only_cfg = parse({"output": {"send_mode": "text_only", "daily_card": True}})
     adapter3, _ = _adapter(settings=text_only_cfg)
     assert asyncio.run(adapter3.get_daily_fortune("aiocqhttp:1"))["image_path"] == ""
-    # 参数错误 / help / 内部异常都返回 ok=False，不抛异常
+    # 参数错误 / kind 非法 / help / 内部异常都返回 ok=False，不抛异常
     assert asyncio.run(adapter.prepare_reading("")) == {"ok": False, "error": "missing_user_key"}
+    assert asyncio.run(adapter.prepare_reading("aiocqhttp:1", "算一卦", "bogus")) == {
+        "ok": False, "error": "invalid_kind"}
     assert asyncio.run(adapter.prepare_reading("aiocqhttp:1", "帮助"))["error"] == "help_requested"
     bad_adapter, _ = _adapter(reading=_FakeReading(error=RuntimeError("boom")))
     assert asyncio.run(bad_adapter.prepare_reading("aiocqhttp:1", "算一卦"))["error"] == "internal_error"
-    # 最新快照
-    snap = types.SimpleNamespace(
-        formation="羽签", picks=[{"id": "major_00", "cn": "愚者", "upright": True, "position": "你的当下"}],
-        question="问问工作", summary="简短总结", source="tool", turn_count=1,
-        day_key="", remaining_turns=lambda max_turns: max_turns - 1,
-    )
-    adapter4, _ = _adapter(store=_FakeStore(snap))
-    latest = asyncio.run(adapter4.get_latest_reading("aiocqhttp:1"))
-    assert latest is not None and latest["formation"] == "羽签" and latest["cards"][0]["name"] == "愚者"
-    assert asyncio.run(adapter4.get_latest_reading("aiocqhttp:2")) is None
+
+
+def test_star_feather_service_daily_quota_and_timeout(monkeypatch):
+    # 每日配额：被拦截时不触碰抽牌，配额判定键与命令/工具入口共用 user_key
+    gate = _FakeGate(block="今天已经问过牌灵 1 次啦~")
+    reading = _FakeReading()
+    adapter, _ = _adapter(reading=reading, gate=gate)
+    blocked = asyncio.run(adapter.prepare_reading("aiocqhttp:1", "算一卦"))
+    assert blocked == {"ok": False, "error": "daily_limit_reached"}
+    assert gate.checked == ["aiocqhttp:1"] and not reading.calls
+    # 存储挂起：准备阶段有界超时，返回明确错误而不是无限等待
+    monkeypatch.setattr(service_mod, "SERVICE_PREPARE_TIMEOUT_SECONDS", 0.01)
+    timeout_adapter, _ = _adapter(reading=_HangingReading())
+    timed = asyncio.run(timeout_adapter.prepare_reading("aiocqhttp:1", "算一卦"))
+    assert timed == {"ok": False, "error": "timeout"}
 
 
 def test_star_feather_service_provide_registers_contract():
@@ -176,3 +212,15 @@ def test_star_feather_service_provide_registers_contract():
     assert isinstance(impl, StarFeatherServiceAdapter)
     # 旧宿主没有 service 注册表：静默返回 False
     assert provide_service(types.SimpleNamespace(), container, "0.14.0") is False
+
+
+def test_star_feather_service_provide_logs_registry_failure(caplog):
+    class BrokenRegistry:
+        def provide(self, *items):
+            raise RuntimeError("registry down")
+
+    adapter, container = _adapter()
+    context = types.SimpleNamespace(service=BrokenRegistry())
+    with caplog.at_level("WARNING"):
+        assert provide_service(context, container, "0.14.0") is False
+    assert "star-feather 插件服务注册失败" in caplog.text

@@ -87,21 +87,26 @@ class LimitGate:
                 # 文案别把「为别人算」套在用户头上，用中性的“刚忙完，歇口气”。
                 return f"牌灵刚忙完一卦，让它歇 {remain} 秒再来问~"
         # ② 每用户每日次数（三入口统一）
-        if self.daily_count_limit > 0:
-            uid = incoming.user_id
-            if uid:
-                # 日期键走 clock（与今日牌运/牌灵的话同一口径）：会话节流那条时间戳另用
-                # time.time()，两者各管各的——一个是墙钟时长，一个是日期边界，别混
-                today = self.clock.today()
-                key = f"sf_cmd_cnt_{uid}"
-                async with self._kv_lock:  # 读-判-写原子化，防并发读旧值超发配额（渗透实测）
-                    data, ok = await kv_get(self.kv_store, key, None, "每日计数")
-                    data = (data or {}) if ok else None  # 读失败：放行且不计数
-                    if data is not None:
-                        remain = daily_remaining(self.daily_count_limit, data, today)
-                        if remain == 0:
-                            return (f"今天已经问过牌灵 {self.daily_count_limit} 次啦~ "
-                                    "明天零点牌运刷新后再来。")
-                        if remain > 0:
-                            await kv_put(self.kv_store, key, daily_touch(data, today), "每日计数")
+        return await self.check_daily(incoming.user_id)
+
+    async def check_daily(self, uid: str) -> str | None:
+        """每用户每日次数（命令/工具/对外服务统一）：None 放行并计数，文案表示拦截。"""
+        if self.daily_count_limit <= 0:
+            return None
+        if not uid:
+            return None
+        # 日期键走 clock（与今日牌运/牌灵的话同一口径）：会话节流那条时间戳另用
+        # time.time()，两者各管各的——一个是墙钟时长，一个是日期边界，别混
+        today = self.clock.today()
+        key = f"sf_cmd_cnt_{uid}"
+        async with self._kv_lock:  # 读-判-写原子化，防并发读旧值超发配额（渗透实测）
+            data, ok = await kv_get(self.kv_store, key, None, "每日计数")
+            data = (data or {}) if ok else None  # 读失败：放行且不计数
+            if data is not None:
+                remain = daily_remaining(self.daily_count_limit, data, today)
+                if remain == 0:
+                    return (f"今天已经问过牌灵 {self.daily_count_limit} 次啦~ "
+                            "明天零点牌运刷新后再来。")
+                if remain > 0:
+                    await kv_put(self.kv_store, key, daily_touch(data, today), "每日计数")
         return None

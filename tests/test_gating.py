@@ -179,6 +179,14 @@ class TestGateCheck:
         g = _gate(FakeKV(), cmd=100)
         assert asyncio.run(g.check(_evt(), for_command=False)) is None
 
+    def test_check_daily_direct_counts_and_blocks(self):
+        kv = FakeKV()
+        g = _gate(kv, cmd=0, daily=1)
+        assert asyncio.run(g.check_daily("qq:123")) is None
+        assert kv.store["sf_cmd_cnt_qq:123"]["count"] == 1
+        out = asyncio.run(g.check_daily("qq:123"))
+        assert out and "1 次" in out
+
     def test_daily_count_exceeded_blocks(self):
         kv = FakeKV()
         g = _gate(kv, cmd=0, daily=1)

@@ -42,7 +42,12 @@ _SKIP_DIRS = {"tests", "scripts", "tools", "__pycache__", ".git", ".ruff_cache",
 # 只在更高版本才有的框架面：低于门槛时缺失不算违约。
 # astrbot.api.web 是插件视图的后端接口，README 已注明视图需要 4.24.2+；
 # 更低版本的插件加载与聊天不受影响（app/webui.py 在 handler 内惰性导入）。
-VERSION_GATED_SURFACES = {"astrbot.api.web": "4.24.2"}
+# astrbot.api.star.service_contract 自 4.30.4 起才有；更旧宿主上插件服务按设计跳过，
+# service_protocol.py 已做无操作装饰器兜底，插件照常加载。
+VERSION_GATED_SURFACES = {
+    "astrbot.api.web": "4.24.2",
+    "astrbot.api.star.service_contract": "4.30.4",
+}
 
 
 def _runtime_sources():
@@ -145,10 +150,16 @@ def _check_surface(want: dict, framework: str = "unknown") -> tuple:
             checked += 1
             if hasattr(mod, name):
                 continue
+            surface = mod_name + "." + name
             try:                                      # 子模块也算存在
-                importlib.import_module(mod_name + "." + name)
+                importlib.import_module(surface)
+                continue
             except Exception:
-                missing.append(mod_name + "." + name)
+                pass
+            if _below_gate(surface, framework):
+                gated.append(surface)
+                continue
+            missing.append(surface)
     return checked, missing, gated
 
 
@@ -271,9 +282,25 @@ if __name__ == "__main__":
     print(json.dumps(probe(), ensure_ascii=False))
 
 
+def test_version_gated_name_missing_is_not_a_violation(monkeypatch):
+    import sys
+    import types
+
+    fake = types.ModuleType("astrbot_fake_gate_surface")
+    monkeypatch.setitem(sys.modules, "astrbot_fake_gate_surface", fake)
+    monkeypatch.setitem(VERSION_GATED_SURFACES, "astrbot_fake_gate_surface.thing", "9.0")
+    checked, missing, gated = _check_surface(
+        {"astrbot_fake_gate_surface": {"thing", "absent"}}, "1.0")
+    assert checked == 2
+    assert "astrbot_fake_gate_surface.thing" in gated
+    assert missing == ["astrbot_fake_gate_surface.absent"]
+
+
 def test_version_gates_match_declared_reality():
     """4.16 上缺 astrbot.api.web 是预期；4.24.2 起才算违约；版本读不出来按违约报。"""
     assert _below_gate("astrbot.api.web", "4.16.0") is True
     assert _below_gate("astrbot.api.web", "4.24.2") is False
     assert _below_gate("astrbot.api.web", "unknown") is False
+    assert _below_gate("astrbot.api.star.service_contract", "4.29.4") is True
+    assert _below_gate("astrbot.api.star.service_contract", "4.30.4") is False
     assert _below_gate("astrbot.api.unknown", "4.16.0") is False

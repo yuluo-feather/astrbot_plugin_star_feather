@@ -5,17 +5,18 @@
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from ..core.intent import build_request
 from ..core.log import log
 from ..core.models import KIND_HELP
 from ..core.spreads import POSITION_BASE, SPREAD_CONTEXT
-from ..core.tarot_data import SUIT_CN, TAROT_CARDS, meaning_text
+from ..core.tarot_data import SUIT_CN, meaning_text
 from ..service_protocol import StarFeatherService
-from ..services.followup import scope_key
 
-_CARDS_BY_ID = {c["id"]: c for c in TAROT_CARDS}
+_ALLOWED_KINDS = ("auto", "single", "daily")
+SERVICE_PREPARE_TIMEOUT_SECONDS = 10.0
 
 
 def _position_hint(formation: str, position: str) -> str:
@@ -85,6 +86,15 @@ class StarFeatherServiceAdapter(StarFeatherService):
             log.warning(f"star-feather 服务渲染牌面图失败: {type(exc).__name__}: {exc}")
             return ""
 
+    async def _prepare_with_quota(self, request: Any, key: str) -> Any:
+        gate = getattr(self._container, "gate", None)
+        check_daily = getattr(gate, "check_daily", None)
+        if callable(check_daily):
+            block = await check_daily(key)
+            if block:
+                return {"ok": False, "error": "daily_limit_reached"}
+        return await self._container.reading.prepare(request, key)
+
     async def prepare_reading(
         self,
         user_key: str,
@@ -96,7 +106,9 @@ class StarFeatherServiceAdapter(StarFeatherService):
         key = str(user_key or "").strip()
         if not key:
             return {"ok": False, "error": "missing_user_key"}
-        kind_norm = kind if kind in ("auto", "single", "daily") else "auto"
+        kind_norm = kind.strip().lower() if isinstance(kind, str) else ""
+        if kind_norm not in _ALLOWED_KINDS:
+            return {"ok": False, "error": "invalid_kind"}
         try:
             settings = self._container.settings
             request = build_request(
@@ -108,7 +120,12 @@ class StarFeatherServiceAdapter(StarFeatherService):
             )
             if request.kind == KIND_HELP:
                 return {"ok": False, "error": "help_requested"}
-            prepared = await self._container.reading.prepare(request, key)
+            prepared = await asyncio.wait_for(
+                self._prepare_with_quota(request, key),
+                timeout=SERVICE_PREPARE_TIMEOUT_SECONDS,
+            )
+            if isinstance(prepared, dict):
+                return prepared
             picks = [
                 _card_payload(
                     pick["card"], bool(pick["upright"]),
@@ -126,11 +143,15 @@ class StarFeatherServiceAdapter(StarFeatherService):
                 "picks": picks,
                 "question": request.question,
                 "is_daily": bool(prepared.is_daily),
+                "fixed_for_day": bool(request.fixed_for_day),
                 "today": prepared.today,
                 "date_text": prepared.date_text,
                 "image_path": image_path,
                 "source_version": self._version,
             }
+        except TimeoutError:
+            log.warning("star-feather 服务准备超时")
+            return {"ok": False, "error": "timeout"}
         except Exception as exc:  # noqa: BLE001 - 服务边界不向调用方抛异常
             log.warning(f"star-feather 服务抽牌失败: {type(exc).__name__}: {exc}")
             return {"ok": False, "error": "internal_error"}
@@ -140,65 +161,21 @@ class StarFeatherServiceAdapter(StarFeatherService):
             user_key, "今日运势", kind="daily", formation_hint="", with_image=with_image,
         )
 
-    async def get_latest_reading(
-        self,
-        user_key: str,
-        conversation_scope: str = "private",
-        group_id: str = "",
-    ) -> dict[str, Any] | None:
-        key = scope_key(str(user_key or ""), conversation_scope, group_id)
-        if not key:
-            return None
-        store = getattr(self._container, "followup_store", None)
-        if store is None:
-            return None
-        try:
-            snapshot = store.get_active(key)
-        except Exception:  # noqa: BLE001
-            return None
-        if snapshot is None:
-            return None
-        cards = []
-        for idx, item in enumerate(snapshot.picks):
-            card = _CARDS_BY_ID.get(str(item.get("id", "")), {})
-            upright = bool(item.get("upright", True))
-            pos = str(item.get("position") or f"第{idx + 1}张")
-            if card:
-                cards.append(_card_payload(card, upright, pos, snapshot.formation))
-            else:
-                cards.append({
-                    "id": str(item.get("id", "")),
-                    "name": str(item.get("cn", item.get("id", ""))),
-                    "upright": upright,
-                    "orientation": "正位" if upright else "逆位",
-                    "position": pos,
-                    "position_hint": _position_hint(snapshot.formation, pos),
-                    "keywords": [],
-                    "meaning": "",
-                })
-        return {
-            "ok": True,
-            "formation": snapshot.formation,
-            "question": snapshot.question,
-            "summary": snapshot.summary,
-            "source": snapshot.source,
-            "cards": cards,
-            "turn_count": int(snapshot.turn_count),
-            "remaining_turns": int(snapshot.remaining_turns(store.max_turns)),
-            "day_key": snapshot.day_key,
-        }
-
 
 def provide_service(context: Any, container: Any, version: str = "") -> bool:
-    """在 initialize() 内注册 star-feather 服务；失败只返回 False，不影响启动。"""
+    """在 initialize() 内注册 star-feather 服务；旧宿主静默跳过，注册表故障记 warning。"""
     try:
         registry = getattr(context, "service", None)
-        provide = getattr(registry, "provide", None)
-        if not callable(provide):
-            return False
+    except Exception:  # noqa: BLE001 - 旧宿主属性访问异常按无注册表处理
+        return False
+    provide = getattr(registry, "provide", None)
+    if not callable(provide):
+        return False
+    try:
         provide((StarFeatherService, StarFeatherServiceAdapter(container, version)))
         return True
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - 注册失败不影响插件启动，但要留痕
+        log.warning(f"star-feather 插件服务注册失败: {type(exc).__name__}: {exc}")
         return False
 
 
