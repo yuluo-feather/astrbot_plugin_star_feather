@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-import importlib
 from collections.abc import Callable
 from typing import Any, Protocol, TypeVar
 
@@ -19,15 +18,12 @@ def _fallback_service_contract(_service_id: str) -> Callable[[_T], _T]:
     return _decorator
 
 
-def _resolve_service_contract() -> Callable[[str], Callable[[_T], _T]]:
-    try:
-        star_api = importlib.import_module("astrbot.api.star")
-    except Exception:  # noqa: BLE001 - 宿主缺席时保证模块可导入
-        return _fallback_service_contract
-    return getattr(star_api, "service_contract", None) or _fallback_service_contract
+try:
+    from astrbot.api.star import service_contract as _host_service_contract
+except Exception:  # noqa: BLE001 - 旧宿主没有插件服务契约装饰器
+    _host_service_contract = _fallback_service_contract
 
-
-service_contract = _resolve_service_contract()
+service_contract: Any = _host_service_contract
 
 
 @service_contract("star-feather")

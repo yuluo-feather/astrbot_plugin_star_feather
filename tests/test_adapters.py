@@ -104,19 +104,15 @@ def _adapter(settings=None, reading=None, renderer=None, gate=None):
     return StarFeatherServiceAdapter(container, "0.14.0"), container
 
 
-def test_star_feather_service_protocol_falls_back_without_host_decorator(monkeypatch):
+def test_star_feather_service_protocol_fallback_decorator_keeps_class():
     from data.plugins.astrbot_plugin_star_feather import (
         service_protocol as protocol_mod,
     )
-    monkeypatch.setattr(
-        protocol_mod.importlib, "import_module", lambda name, package=None: types.SimpleNamespace(),
-    )
-    fallback = protocol_mod._resolve_service_contract()
 
     class Sample:
         pass
 
-    assert fallback("star-feather")(Sample) is Sample
+    assert protocol_mod._fallback_service_contract("star-feather")(Sample) is Sample
 
 
 def test_star_feather_service_state():
