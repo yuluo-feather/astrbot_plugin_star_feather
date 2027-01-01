@@ -2,10 +2,12 @@
 
 > 返回 [README.md](../README.md)
 
+- **对外插件服务 `star-feather`**（2027-01-01）：`service_protocol.py` 声明 `@service_contract("star-feather")`（provider ID `羽落/astrbot_plugin_star_feather`），`initialize()` 通过 `ctx.service.provide` 注册，`contract/star-feather/__init__.pyi` 供宿主发现。`prepare_reading`/`get_daily_fortune` 只返回结构化牌面（牌名、正逆位、牌位与提示、关键词、牌义参考、日期、可选牌面图本地路径），不调用 AI、不发送消息、不代写牌灵口吻；`get_latest_reading` 返回追问快照摘要，`get_service_state` 返回版本与开关；每日牌运复用 `ReadingService.prepare` 的每日固定牌缓存，`text_only` 不渲染图；任何异常折叠为 `ok=False` 或 `None`，不影响占卜主流程；调用方（如羽之心）可自行用主模型口吻解读。
+
 - **代码结构（分层，依赖单向，无回边；每个模块一句话说清职责，纯逻辑均可独立单测）**：
   - 入口层：`main.py`（≤150 行，只注册命令/工具）→ `app/`（`container.py` 唯一装配、`handlers.py` 三入口、`diagnostics.py` 配置新鲜度、`webui.py` WebUI 后端）
   - 编排层：`services/`（`reading.py` 占卜流水线、`render.py` 渲染与图片生命周期、`daily.py` 今日缓存、`gating.py` 限流闸门、`daily_store.py` 单键记录、`singleflight.py` 同键去重）
-  - 适配层：`adapters/`（`astrbot_io.py` KV 与消息、`event.py` 事件 DTO / 投递能力、`deliver.py` 分段、`presenter.py` 有序发送、`llm.py` Provider 网关、`clock.py` 日期边界、`kv_utils.py` KV 原语、`log.py` 中立日志绑定、`web.py` WebUI 请求适配、`memory_service.py` 羽忆插件服务通道）
+  - 适配层：`adapters/`（`astrbot_io.py` KV 与消息、`event.py` 事件 DTO / 投递能力、`deliver.py` 分段、`presenter.py` 有序发送、`llm.py` Provider 网关、`clock.py` 日期边界、`kv_utils.py` KV 原语、`log.py` 中立日志绑定、`web.py` WebUI 请求适配、`memory_service.py` 羽忆插件服务通道、`star_feather_service.py` 对外 `star-feather` 插件服务适配）
   - AI 层：`ai/`（`chain.py` 候选链、`gateway.py` Provider 端口、`budget.py` 预算、`prompts.py` / `persona.py` / `parse.py` / `hardening.py`）
   - 渲染实现：`render/`（`layout` / `assets` / `draw` / `store` / `fonts`）
   - 纯逻辑层：`core/`（`dto` / `models` / `draw` / `ports` / `intent` / `identity` / `limiter` / `spreads` / `dailylines` / `tarot_data` / `texts` / `config` / `settings` / `memory_contracts` / `memory_topic`，不 import astrbot——日志走中立门面 `log.py`；判据是「能否独立单测」）

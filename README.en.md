@@ -333,5 +333,7 @@ I grouped the options by purpose — configure them in the AstrBot plugin manage
 ## ⭐ Support & Thanks
 
 - Like it? A ⭐ on [GitHub](https://github.com/yuluo-feather/astrbot_plugin_star_feather) is all the motivation I need
+
+> Other plugins (such as Feather Heart) can call Star Feather's AstrBot plugin service `star-feather` for structured cards (`prepare_reading` / `get_daily_fortune` / `get_latest_reading` / `get_service_state`) and voice the reading in their own persona; this service never calls AI or sends messages. See [docs/technical.en.md](docs/technical.en.md).
 - Found a bug or want a feature? [Issues](https://github.com/yuluo-feather/astrbot_plugin_star_feather/issues) and pull requests are always welcome — I read every one of them.
 - **Thanks**: to 幻星集 for the card art, to Pixiv_ むっくー（成長中） for the starry-sky backdrop, to the AstrBot framework, and to everyone who filed an issue or left a star. The spirit remembers you.

@@ -16,6 +16,7 @@ from astrbot.api.star import Context, Star, register
 from .adapters.astrbot_io import messenger_for
 from .adapters.event import delivery_capabilities, incoming_from_event, mark_handled
 from .adapters.log import bind_host_logger
+from .adapters.star_feather_service import provide_service
 from .app import handlers
 from .app.container import build_container
 from .app.diagnostics import image_dir_of, note_entry_binding, register_instance
@@ -64,6 +65,15 @@ class StarFeatherPlugin(Star):
                 logger.warning(f"启动回收过期图片失败（不影响加载）: {e}")
         # 登记当前代并打一行 [cfg] LOAD：诊断可以失效，插件加载不能失败。
         register_instance(self)
+        # 对外插件服务：只返回结构化牌面，不调用 AI、不发送消息；旧宿主或残缺实例静默跳过。
+        context = getattr(self, "context", None)
+        container = getattr(self, "container", None)
+        if context is not None and container is not None:
+            try:
+                if provide_service(context, container, VERSION):
+                    logger.info("[星羽塔罗] 已提供插件服务 star-feather")
+            except Exception as exc:
+                logger.debug(f"star-feather 插件服务注册跳过: {exc}")
 
     def _help(self) -> str:
         return handlers.help_text(VERSION)

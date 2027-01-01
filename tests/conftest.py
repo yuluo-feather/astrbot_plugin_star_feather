@@ -177,6 +177,13 @@ def llm_tool(*args, **kwargs):
     return deco
 
 
+def service_contract(service_id):
+    """stub：与真实 astrbot.api.star.service_contract 一样返回类装饰器。"""
+    def deco(cls):
+        return cls
+    return deco
+
+
 class _Filter:
     llm_tool = staticmethod(llm_tool)
     command = staticmethod(command)
@@ -188,7 +195,8 @@ _FRAMEWORK_LOGGER = logging.getLogger("astrbot.plugin.astrbot_plugin_star_feathe
 
 _mk_module("astrbot")
 _mk_module("astrbot.api", logger=_FRAMEWORK_LOGGER, AstrBotConfig=AstrBotConfig)
-_mk_module("astrbot.api.star", Context=Context, Star=Star, register=register)
+_mk_module("astrbot.api.star", Context=Context, Star=Star, register=register,
+           service_contract=service_contract)
 _mk_module("astrbot.api.event", AstrMessageEvent=AstrMessageEvent,
            MessageChain=MessageChain, filter=_Filter())
 _mk_module("astrbot.api.message_components", At=At, Image=Image,

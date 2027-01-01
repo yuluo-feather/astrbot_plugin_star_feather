@@ -56,6 +56,8 @@
 
 > 用着顺手的话，记得去[羽忆仓库](https://github.com/yuluo-feather/astrbot_plugin_feather_memory)给它一颗 ⭐。
 
+> 其他插件（如「羽之心」）也可以通过 AstrBot 插件服务 `star-feather` 直接取结构化牌面（`prepare_reading` / `get_daily_fortune` / `get_latest_reading` / `get_service_state`），由调用方用自己的口吻解读；该服务不调用 AI、不发消息，详见 [docs/technical.md](docs/technical.md)。
+
 ## 🃏 命令手册
 
 | 功能 | 命令 | 描述 |
