@@ -1048,3 +1048,50 @@ class TestSoulHintInjection:
         self._run(svc2, scope="private")
         assert failing.calls == ["u1"]
         assert capture2["memory_context"] is None
+
+
+class TestSoulHintPromptBudget:
+    class _Soul:
+        def __init__(self, hint="牌灵状态参考（仅润色口吻）：当前心情：平静"):
+            self.hint = hint
+            self.calls = []
+
+        async def load_hint(self, uid):
+            self.calls.append(uid)
+            return self.hint
+
+    class _Memory:
+        def __init__(self, text):
+            self.text = text
+
+        async def load_context(self, uid, scope, group_id=""):
+            return self.text
+
+    @staticmethod
+    def _run(svc):
+        prepared = asyncio.run(svc.prepare(build_request("auto", "问感情"), "u1"))
+        ctx = ReadingContext("u1", "umo", FakeMessenger(), scope="private")
+        return asyncio.run(svc.run(prepared, ctx, question="问感情"))
+
+    def test_soul_hint_reserves_space_within_prompt_limit(self):
+        from data.plugins.astrbot_plugin_star_feather.ai.prompts import (
+            MEMORY_CONTEXT_MAX_CHARS,
+        )
+        capture = {}
+        soul = self._Soul()
+        svc = _service(interpreter=FakeInterpreter("AI", capture),
+                       memory_reader=self._Memory("记" * 600), soul_reader=soul)
+        self._run(svc)
+        merged = capture["memory_context"]
+        assert merged.endswith(soul.hint)
+        assert len(merged) <= MEMORY_CONTEXT_MAX_CHARS
+        assert merged.startswith("记")
+
+    def test_ai_disabled_skips_soul_lookup(self):
+        capture = {}
+        soul = self._Soul()
+        svc = _service(settings=_settings(ai={"enable_ai": False}),
+                       interpreter=FakeInterpreter("AI", capture), soul_reader=soul)
+        self._run(svc)
+        assert soul.calls == []
+        assert capture["memory_context"] is None

@@ -35,6 +35,7 @@ from .parse import (
     validate_interpret_structure_strict,
 )
 from .prompts import (
+    MEMORY_CONTEXT_MAX_CHARS,
     SYSTEM_PROMPT_DIVINE,
     build_followup_prompt,
     build_followup_system_prompt,
@@ -457,7 +458,7 @@ class AiInterpreter:
         if memory_context:
             # 记忆也是用户来源的数据：走同一套归一化与剥除，且限长后再进提示词。
             memory_context = normalize_injection_input(memory_context)
-            memory_context = strip_injection_fragments(memory_context)[:600]
+            memory_context = strip_injection_fragments(memory_context)[:MEMORY_CONTEXT_MAX_CHARS]
         if not user_input:
             logger.info("问题剥除注入句式后为空，回退本地牌义")
             return None

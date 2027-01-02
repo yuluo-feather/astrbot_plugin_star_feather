@@ -34,9 +34,10 @@ class SoulServiceClient:
         self._warned: BoundedSet[str] = BoundedSet(_WARNED_MAX)
 
     def _warn_once(self, key: str, message: str) -> None:
-        if key not in self._warned:
-            self._warned.add(key)
-            log.debug(message)
+        if self._warned.touch(key):
+            return
+        self._warned.add(key)
+        log.warning(message)
 
     def probe(self) -> bool:
         registry = getattr(self.context, "service", None)
@@ -71,10 +72,15 @@ class SoulServiceClient:
         except Exception as exc:  # noqa: BLE001
             self._warn_once("get_snapshot", f"羽之魂快照读取失败（按无魂状态处理）: {exc}")
             return None
-        if not isinstance(payload, dict) or payload.get("ok") is not True:
+        if not isinstance(payload, dict):
+            self._warn_once("invalid_response", "羽之魂服务返回非对象响应（按无魂状态处理）")
+            return None
+        if payload.get("ok") is not True:
+            self._warn_once("not_ok", "羽之魂服务返回未就绪响应（按无魂状态处理）")
             return None
         snap = payload.get("snapshot")
         if not isinstance(snap, dict):
+            self._warn_once("invalid_snapshot", "羽之魂快照格式不符（按无魂状态处理）")
             return None
         parts: list[str] = []
         mood = str(snap.get("mood") or "").strip()

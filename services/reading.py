@@ -15,6 +15,7 @@ import random
 from dataclasses import dataclass
 
 from ..ai.persona import resolve_persona
+from ..ai.prompts import MEMORY_CONTEXT_MAX_CHARS
 from ..core.draw import draw, render_detail
 from ..core.log import log
 from ..core.models import (
@@ -130,13 +131,18 @@ class ReadingService:
                              and self.settings.memory.group_enabled))):
                 memory_text = await self.memory_reader.load_context(
                     prepared.uid, ctx.scope, ctx.group_id)
-            if self.soul_reader is not None and ctx.scope == "private":
+            if (self.soul_reader is not None and ctx.scope == "private"
+                    and self.settings.ai.enable_ai):
                 try:
                     soul_hint = await self.soul_reader.load_hint(prepared.uid)
-                    if soul_hint:
-                        memory_text = f"{memory_text}\n{soul_hint}" if memory_text else soul_hint
                 except Exception:  # noqa: BLE001 - soul hint is optional
-                    pass
+                    soul_hint = None
+                if soul_hint:
+                    soul_hint = str(soul_hint).strip()[:MEMORY_CONTEXT_MAX_CHARS]
+                    if memory_text:
+                        allowed = max(0, MEMORY_CONTEXT_MAX_CHARS - len(soul_hint) - 1)
+                        memory_text = memory_text[:allowed].rstrip() or None
+                    memory_text = f"{memory_text}\n{soul_hint}" if memory_text else soul_hint
             interp_call = self.interpret(
                 ctx.umo, prepared.formation, positions, picks,
                 clean or empty_fallback, persona_eff, budget,

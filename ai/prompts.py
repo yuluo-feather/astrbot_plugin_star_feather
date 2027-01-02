@@ -29,6 +29,7 @@ from .persona import (  # noqa: F401  （persona 名字从这里可继续导入�
 )
 
 _KNOWLEDGE_FALLBACK_VERSION = "unavailable"
+MEMORY_CONTEXT_MAX_CHARS = 600
 
 
 def _load_knowledge_version() -> str:
@@ -125,7 +126,7 @@ def _memory_block(memory_context: str | None) -> str:
         if cleaned == text:
             break
         text = cleaned
-    text = text.strip()[:600]
+    text = text.strip()[:MEMORY_CONTEXT_MAX_CHARS]
     if not text:
         return ""
     return (

@@ -338,3 +338,21 @@ def test_soul_client_folds_errors_and_skips_empty_key():
     off = _SoulRegistry(_SoulHandle({"ok": True}), probe=False)
     assert asyncio.run(SoulServiceClient(types.SimpleNamespace(service=off)).load_hint("u1")) is None
     assert off.require_calls == []
+
+
+def test_soul_client_warns_once_on_invalid_contract_response(caplog):
+    for payload, expected in (
+        ({"ok": False}, "未就绪"),
+        ({"ok": True, "snapshot": "bad"}, "格式不符"),
+        ("not-a-dict", "非对象"),
+    ):
+        client = SoulServiceClient(types.SimpleNamespace(
+            service=_SoulRegistry(_SoulHandle(payload))))
+        with caplog.at_level("WARNING"):
+            assert asyncio.run(client.load_hint("u1")) is None
+            assert asyncio.run(client.load_hint("u1")) is None
+        messages = [record.getMessage() for record in caplog.records
+                    if "羽之魂" in record.getMessage()]
+        assert messages and expected in messages[0], messages
+        assert "bad" not in "".join(messages)
+        caplog.clear()
