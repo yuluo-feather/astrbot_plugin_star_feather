@@ -7,6 +7,7 @@ from ..adapters.deliver import Deliverer
 from ..adapters.llm import AstrBotProviderGateway
 from ..adapters.memory_service import MemoryChannels, MemoryServiceClient
 from ..adapters.presenter import Presenter
+from ..adapters.soul_service import SoulServiceClient
 from ..ai.chain import AiInterpreter
 from ..core.settings import Settings, parse
 from ..render import new_instance_image_dir
@@ -61,9 +62,11 @@ def build_container(context, plugin, config, version: str) -> Container:
     memory_service = MemoryServiceClient(context, version)
     memory = MemoryChannels(memory_service)
     memory_feed = MemoryFeedService(settings=settings, memory=memory, kv=kv, clock=clock)
+    soul_reader = SoulServiceClient(context)
     reading = ReadingService(
         settings=settings, clock=clock, daily=daily,
-        interpreter=interpreter, renderer=renderer, memory_reader=memory)
+        interpreter=interpreter, renderer=renderer, memory_reader=memory,
+        soul_reader=soul_reader)
     followup_store = FollowupStore(
         ttl=settings.followup.ttl_minutes * 60.0,
         max_turns=settings.followup.max_turns,

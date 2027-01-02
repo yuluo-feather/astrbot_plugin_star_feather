@@ -70,7 +70,8 @@ class ReadingService:
     def __init__(self, *, settings: Settings, clock, daily: DailyPort,
                  interpreter: InterpreterPort, renderer,
                  rng: Rng | None = None,
-                 memory_reader: MemoryContextReader | None = None):
+                 memory_reader: MemoryContextReader | None = None,
+                 soul_reader=None):
         self.settings = settings
         self.clock = clock
         self.daily = daily
@@ -78,6 +79,7 @@ class ReadingService:
         self.renderer = renderer
         self.rng = rng
         self.memory_reader = memory_reader
+        self.soul_reader = soul_reader
 
     async def prepare(self, request: ReadingRequest, uid: str) -> PreparedReading:
         """按意图抽牌：今日固定走缓存，其余自由随机。
@@ -128,6 +130,13 @@ class ReadingService:
                              and self.settings.memory.group_enabled))):
                 memory_text = await self.memory_reader.load_context(
                     prepared.uid, ctx.scope, ctx.group_id)
+            if self.soul_reader is not None and ctx.scope == "private":
+                try:
+                    soul_hint = await self.soul_reader.load_hint(prepared.uid)
+                    if soul_hint:
+                        memory_text = f"{memory_text}\n{soul_hint}" if memory_text else soul_hint
+                except Exception:  # noqa: BLE001 - soul hint is optional
+                    pass
             interp_call = self.interpret(
                 ctx.umo, prepared.formation, positions, picks,
                 clean or empty_fallback, persona_eff, budget,

@@ -6,6 +6,13 @@ from data.plugins.astrbot_plugin_star_feather.adapters import (
     star_feather_service as service_mod,
 )
 from data.plugins.astrbot_plugin_star_feather.adapters.llm import AstrBotProviderGateway
+from data.plugins.astrbot_plugin_star_feather.adapters.soul_service import (
+    ACQUIRE_TIMEOUT_SECONDS,
+    CALL_TIMEOUT_SECONDS,
+    SOUL_PLUGIN_ID,
+    SOUL_SERVICE_ID,
+    SoulServiceClient,
+)
 from data.plugins.astrbot_plugin_star_feather.adapters.star_feather_service import (
     StarFeatherServiceAdapter,
     provide_service,
@@ -235,3 +242,99 @@ def test_star_feather_service_provide_logs_registry_failure(caplog):
     with caplog.at_level("WARNING"):
         assert provide_service(context, container, "0.14.0") is False
     assert "star-feather 插件服务注册失败" in caplog.text
+
+
+# ---------- 羽之魂只读状态快照客户端 ----------
+
+class _SoulHandle:
+    def __init__(self, payload=None, *, error=None, delay=0.0):
+        self.payload = payload
+        self.error = error
+        self.delay = delay
+        self.calls = []
+
+    async def get_snapshot(self, key, allow_sensitive=True):
+        self.calls.append((key, allow_sensitive))
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        if self.error:
+            raise self.error
+        return self.payload
+
+
+class _SoulRegistry:
+    def __init__(self, handle=None, *, probe=True, probe_error=None, require_error=None):
+        self.handle = handle
+        self.probe_result = probe
+        self.probe_error = probe_error
+        self.require_error = require_error
+        self.probe_calls = []
+        self.require_calls = []
+
+    def probe(self, plugin_id, service_id):
+        self.probe_calls.append((plugin_id, service_id))
+        if self.probe_error:
+            raise self.probe_error
+        return self.probe_result
+
+    async def require(self, plugin_id, service_id, timeout=None):
+        self.require_calls.append((plugin_id, service_id, timeout))
+        if self.require_error:
+            raise self.require_error
+        return self.handle
+
+
+def test_soul_client_formats_snapshot_without_sensitive_fields():
+    handle = _SoulHandle({"ok": True, "snapshot": {
+        "mood": "平静", "slot": "夜晚", "relationship_stage": "熟悉"}})
+    registry = _SoulRegistry(handle)
+    client = SoulServiceClient(types.SimpleNamespace(service=registry))
+    assert client.probe() is True
+    hint = asyncio.run(client.load_hint("aiocqhttp:1"))
+    assert hint == "牌灵状态参考（仅润色口吻）：当前心情：平静；当前时段：夜晚；关系阶段：熟悉"
+    assert registry.probe_calls == [(SOUL_PLUGIN_ID, SOUL_SERVICE_ID)] * 2
+    assert registry.require_calls == [(SOUL_PLUGIN_ID, SOUL_SERVICE_ID, ACQUIRE_TIMEOUT_SECONDS)]
+    assert handle.calls == [("aiocqhttp:1", False)]
+    assert ACQUIRE_TIMEOUT_SECONDS == 0.0 and CALL_TIMEOUT_SECONDS == 1.5
+
+
+def test_soul_client_alt_keys_and_empty_payloads():
+    handle = _SoulHandle({"ok": True, "snapshot": {"time_slot": "清晨", "stage": "初识"}})
+    client = SoulServiceClient(types.SimpleNamespace(service=_SoulRegistry(handle)))
+    assert asyncio.run(client.load_hint("u1")) == (
+        "牌灵状态参考（仅润色口吻）：当前时段：清晨；关系阶段：初识")
+    for payload in ({"ok": False, "snapshot": {"mood": "平静"}},
+                    {"ok": True, "snapshot": {}},
+                    {"ok": True, "snapshot": "bad"},
+                    None,
+                    {"ok": True, "snapshot": {"mood": "  ", "slot": ""}}):
+        client2 = SoulServiceClient(types.SimpleNamespace(
+            service=_SoulRegistry(_SoulHandle(payload))))
+        assert asyncio.run(client2.load_hint("u1")) is None
+
+
+def test_soul_client_folds_errors_and_skips_empty_key():
+    # 老宿主没有 service 注册表 / probe 不可用
+    assert asyncio.run(SoulServiceClient(types.SimpleNamespace()).load_hint("u1")) is None
+    # 空用户键：不探测
+    registry = _SoulRegistry(_SoulHandle({"ok": True, "snapshot": {"mood": "平静"}}))
+    client = SoulServiceClient(types.SimpleNamespace(service=registry))
+    assert asyncio.run(client.load_hint("")) is None
+    assert registry.probe_calls == []
+    # probe 抛异常 / require 抛异常 / get_snapshot 抛异常 / 超时：全部静默 None
+    for registry in (
+        _SoulRegistry(probe_error=RuntimeError("probe")),
+        _SoulRegistry(_SoulHandle({"ok": True}), require_error=RuntimeError("require")),
+        _SoulRegistry(_SoulHandle(error=RuntimeError("snapshot"))),
+    ):
+        assert asyncio.run(SoulServiceClient(
+            types.SimpleNamespace(service=registry)).load_hint("u1")) is None
+    slow = SoulServiceClient(
+        types.SimpleNamespace(service=_SoulRegistry(_SoulHandle(
+            {"ok": True, "snapshot": {"mood": "平静"}}, delay=0.2))),
+        call_timeout=0.01)
+    assert asyncio.run(slow.load_hint("u1")) is None
+    # probe 返回 False：不调用 require
+    off = _SoulRegistry(_SoulHandle({"ok": True}), probe=False)
+    assert asyncio.run(SoulServiceClient(types.SimpleNamespace(service=off)).load_hint("u1")) is None
+    assert off.require_calls == []

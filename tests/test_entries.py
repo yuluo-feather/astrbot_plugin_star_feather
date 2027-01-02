@@ -97,7 +97,8 @@ class FakeInterpreter:
                         memory_context=None) -> Interpretation:
         if self.capture is not None:
             self.capture.update(umo=umo, user_input=user_input, detail=detail,
-                                persona_eff=persona_eff, budget=budget)
+                                persona_eff=persona_eff, budget=budget,
+                                memory_context=memory_context)
         return Interpretation(text=self.text)
 
 
@@ -122,11 +123,13 @@ class FakeRenderer:
         return img
 
 
-def _service(*, daily=None, interpreter=None, renderer=None, settings=None, rng=None):
+def _service(*, daily=None, interpreter=None, renderer=None, settings=None, rng=None,
+             memory_reader=None, soul_reader=None):
     return ReadingService(
         settings=settings or _settings(), clock=Clock(),
         daily=daily or FakeDaily(), interpreter=interpreter or FakeInterpreter(),
-        renderer=renderer or FakeRenderer(), rng=rng)
+        renderer=renderer or FakeRenderer(), rng=rng,
+        memory_reader=memory_reader, soul_reader=soul_reader)
 
 
 # ---------- 今日固定牌运 ----------
@@ -982,3 +985,66 @@ class TestRememberFollowupPersona:
                                     question="q", source="spread")
         snap = store.get_active("p:u1")
         assert snap is not None and snap.persona_eff == "gentle"
+
+
+class TestSoulHintInjection:
+    """羽之魂状态提示：仅私聊读取、追加在记忆上下文之后、任何失败静默忽略。"""
+
+    class _Soul:
+        def __init__(self, hint="牌灵状态参考（仅润色口吻）：当前心情：平静", error=None):
+            self.hint = hint
+            self.error = error
+            self.calls = []
+
+        async def load_hint(self, uid):
+            self.calls.append(uid)
+            if self.error:
+                raise self.error
+            return self.hint
+
+    class _Memory:
+        def __init__(self, text="本群近期话题"):
+            self.text = text
+            self.calls = []
+
+        async def load_context(self, uid, scope, group_id=""):
+            self.calls.append((uid, scope, group_id))
+            return self.text
+
+    @staticmethod
+    def _run(svc, *, scope="private", group_id=""):
+        prepared = asyncio.run(svc.prepare(build_request("auto", "问感情"), "u1"))
+        ctx = ReadingContext("u1", "umo", FakeMessenger(), scope=scope, group_id=group_id)
+        return asyncio.run(svc.run(prepared, ctx, question="问感情"))
+
+    def test_private_appends_soul_hint_after_memory(self):
+        capture = {}
+        soul, memory_reader = self._Soul(), self._Memory()
+        svc = _service(interpreter=FakeInterpreter("AI", capture),
+                       memory_reader=memory_reader, soul_reader=soul)
+        self._run(svc, scope="private")
+        assert soul.calls == ["u1"]
+        assert capture["memory_context"] == (
+            "本群近期话题\n牌灵状态参考（仅润色口吻）：当前心情：平静")
+
+    def test_group_does_not_read_soul_hint(self):
+        capture = {}
+        soul, memory_reader = self._Soul(), self._Memory()
+        svc = _service(interpreter=FakeInterpreter("AI", capture),
+                       memory_reader=memory_reader, soul_reader=soul)
+        self._run(svc, scope="group", group_id="aiocqhttp:9")
+        assert soul.calls == []
+        assert capture["memory_context"] == "本群近期话题"
+
+    def test_soul_only_private_without_memory_and_errors_are_swallowed(self):
+        capture = {}
+        soul = self._Soul()
+        svc = _service(interpreter=FakeInterpreter("AI", capture), soul_reader=soul)
+        self._run(svc, scope="private")
+        assert capture["memory_context"] == soul.hint
+        capture2 = {}
+        failing = self._Soul(error=RuntimeError("soul down"))
+        svc2 = _service(interpreter=FakeInterpreter("AI", capture2), soul_reader=failing)
+        self._run(svc2, scope="private")
+        assert failing.calls == ["u1"]
+        assert capture2["memory_context"] is None
